@@ -21,6 +21,7 @@ import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import type { EtatVoyant } from '../commun/voyants';
+import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import {
   basculerForcage,
@@ -531,7 +532,9 @@ function majAlerte(): void {
   const el = $<HTMLElement>('#alerte');
   const lignes = erreurDemarrage
     ? ['sc-xeneon cannot start:', erreurDemarrage]
-    : etat.erreursBoutons.length
+    : erreurLien
+      ? ['Bridge not reachable:', erreurLien]
+      : etat.erreursBoutons.length
       ? ['boutons.json is invalid:', ...etat.erreursBoutons]
       : [];
   el.hidden = lignes.length === 0;
@@ -817,17 +820,27 @@ function indexerVoyantsParAction(): void {
 const parametres = new URLSearchParams(location.search);
 const port = parametres.get('ws');
 const jeton = parametres.get('jeton');
+/** Le pont du PC du jeu, en mode réseau (#33) ; sinon la boucle locale. */
+const hote = parametres.get('hote') ?? '127.0.0.1';
 /** Le pont n'a pas pu démarrer : la coquille ouvre quand même l'écran, avec la raison. */
 const erreurDemarrage = parametres.get('erreur');
+/** Le lien vers le pont est inutilisable : il ne relève pas de boutons.json (#33). */
+let erreurLien: string | null = null;
 
 function brancher(): void {
   if (erreurDemarrage) return;
   if (!port || !jeton) {
-    etat.erreursBoutons = ['URL incomplète : ?ws=<port>&jeton=<jeton> attendus (le pont les affiche au démarrage).'];
+    erreurLien = 'incomplete URL: ?ws=<port>&jeton=<token> expected.';
     majAlerte();
     return;
   }
-  const ws = new WebSocket(`ws://127.0.0.1:${encodeURIComponent(port)}/?jeton=${encodeURIComponent(jeton)}`);
+  // Un hôte du LAN : une IPv4 privée, sur le port du pont réseau, le seul que la CSP lui permet.
+  if (!lienAccepte(hote, port)) {
+    erreurLien = `${hote}:${port} refused, a private IPv4 on port ${PORT_RESEAU} only.`;
+    majAlerte();
+    return;
+  }
+  const ws = new WebSocket(`ws://${hote}:${encodeURIComponent(port)}/?jeton=${encodeURIComponent(jeton)}`);
   ws.addEventListener('open', () => {
     etat.pontJoint = true;
     majPastille();

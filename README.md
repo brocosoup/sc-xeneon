@@ -6,7 +6,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 
 ## Ce que fait l'outil, et ce qu'il ne fait pas
 
-- Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse hors de la boucle locale. Seule `npm run proto:maj`, lancée à la main, sort sur Internet : elle télécharge le SDK depuis GitHub.
+- Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Par défaut, tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse de jeu hors de la boucle locale. Seul le mode réseau, à activer soi-même, envoie la télémétrie au PC de l'écran, sur le LAN : voir « Le jeu sur un autre PC ». Seule `npm run proto:maj`, lancée à la main, sort sur Internet : elle télécharge le SDK depuis GitHub.
 - Il ne déclenche une action de jeu que sur un appui du joueur, jamais en boucle, sur minuterie ou en réaction à la télémétrie. Le changement automatique de mode ne modifie que l'affichage.
 - Un bouton peut aussi taper un raccourci clavier, comme une touche StarDeck : une seule combinaison par appui, jamais une séquence, et seulement si Star Citizen est la fenêtre active. Ce chemin passe hors de l'API : voir « Les raccourcis clavier ».
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
@@ -128,7 +128,7 @@ Si le pont ne peut pas démarrer (configuration illisible, adresse refusée), l'
 
 Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un bouton qui ouvre une vue de l'appli (`vue`) porte « in app » et n'envoie rien au jeu. Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison. Si le jeu répond mais que la liste ne se lit pas, un cadre orange le dit en haut du journal. Le pont réessaie seul toutes les 5 s, et un appui sur le cadre relance la lecture, au plus une fois par seconde.
 
-L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. La page n'a aucun accès au système.
+L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. En mode réseau, le pont est celui du PC du jeu, avec un jeton fixe : voir « Le jeu sur un autre PC ». La page n'a aucun accès au système.
 
 ### Les boutons : `config/boutons.json`
 
@@ -274,6 +274,40 @@ npm run dev               # pont + Vite, rechargement à chaud ; ouvrir l'URL af
 npm run dev '--' --simu
 ```
 
+### Le jeu sur un autre PC
+
+Le jeu tourne sur un PC, le Xeneon est branché sur un autre, sur le même LAN (#33). Le pont tourne sur le PC du jeu : la passphrase n'en sort pas, et les raccourcis clavier s'y tapent, dans le jeu. L'appli du PC de l'écran se branche à lui.
+
+1. Tirer un jeton, sur l'un des deux PC : `npm run jeton`. Le même jeton va dans les deux fichiers.
+2. **PC du jeu**, `config/config.local.json` : son IPv4 du LAN (`ipconfig`) et le jeton.
+   ```json
+   { "reseau": { "ecoute": "192.168.1.61", "jeton": "<le jeton>" } }
+   ```
+   Puis `npm run pont:reseau`, ou `npm run pont:reseau '--' --simu` pour le faux jeu. Le pont écoute sur cette adresse, port 2953, et plus sur `127.0.0.1`. La passphrase se règle comme d'habitude sur ce PC.
+3. **PC de l'écran**, `config/config.local.json` : l'IPv4 du PC du jeu et le même jeton.
+   ```json
+   { "distant": { "hote": "192.168.1.61", "jeton": "<le jeton>" } }
+   ```
+   Puis `npm run app`. L'appli ne lance aucun pont : elle se branche à celui du PC du jeu. `--simu` reste local.
+
+Ce que garde le mode réseau :
+- **une seule adresse d'écoute**, une IPv4 privée (10.x, 172.16–31.x, 192.168.x) que porte une interface du PC. Jamais `0.0.0.0` : ni Tailscale, ni IPv6, ni un VPN ne sont ouverts. Le port est fixe, 2953. La CSP de la page ne permet un autre hôte que la boucle que sur ce port, mais elle ne sait pas distinguer une adresse privée d'une adresse publique : c'est la page qui refuse tout hôte hors des plages privées, avant d'ouvrir le WebSocket ;
+- **le jeton**, 32 caractères au moins. Une connexion sans lui reçoit `401`. Une connexion depuis une adresse non privée est refusée même avec lui (`403`) ;
+- **`reseau` et `distant` ne se lisent que dans `config.local.json`**, ignoré par git : le fichier suivi ne peut pas ouvrir le pont au LAN.
+
+Ce qu'il ne garde pas : le WebSocket n'est pas chiffré. Télémétrie, appuis et jeton passent en clair sur le LAN domestique. C'est le choix retenu, plutôt que Tailscale ou TLS.
+
+Le pare-feu de Windows doit laisser entrer Node sur le profil **Privé** du PC du jeu : Windows le demande au premier lancement.
+
+La licence du SDK (§ 5) dit de garder la télémétrie « on the player's device and connected local peripherals » : les deux PC sont ceux du joueur, sur son LAN, et le mode ne s'active que s'il le configure lui-même. C'est la lecture retenue par Stéphane ; aucune documentation du SDK ne traite ce cas.
+
+Vérifié le 2026-12-21, pont du faux jeu sur ce poste (`192.168.1.61`) :
+- depuis le NAS, autre machine du LAN : le bon jeton reçoit `101` puis la télémétrie ; un mauvais jeton ou aucun, `401` ;
+- sur le poste lui-même, `127.0.0.1:2953` ne répond plus ;
+- la page construite se branche par `hote`, `ws` et `jeton`, et refuse une adresse publique ou un autre port.
+
+Pas vérifié : l'appli sur un second PC Windows, avec le vrai jeu sur le premier.
+
 ## Développer sans le jeu : la simulation
 
 ```powershell
@@ -325,6 +359,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
 - le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne clique ; une page en grille tient en cinq groupes de huit boutons au plus ;
 - la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu retiré (#32) ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
+- le mode réseau (#33) : seules les IPv4 privées passent, jamais `0.0.0.0` ; un jeton court est refusé sans être cité ; `reseau` et `distant` ne se lisent que dans `config.local.json` ; une vraie écoute sur l'adresse du LAN de la machine sert le bon jeton, rend `401` au mauvais, et la boucle ne répond plus ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;
@@ -342,7 +377,7 @@ Pour regarder l'écran sans écran Xeneon : `npx electron . --simu --capture ecr
 
 - `src/pont/` : connexion gRPC (`@grpc/grpc-js`, `@grpc/proto-loader` à l'exécution), attente progressive, verrou de contrat, configuration.
 - `src/commun/` : ce que le pont transmet à l'interface, sans dépendance à Node : états, mode, contrat, événements.
-- `src/pont/pont.ts`, `serveur-interface.ts` : le pont complet et son WebSocket local.
+- `src/pont/pont.ts`, `serveur-interface.ts` : le pont complet et son WebSocket, local ou sur le LAN (`src/pont/reseau.ts`, `src/commun/reseau.ts`).
 - `src/interface/` : la page (HTML, CSS, TypeScript, construite par Vite), sans dépendance à Node. Les icônes sont dessinées pour ce projet : aucune image du jeu.
 - `src/electron/` : la coquille, regroupée par esbuild.
 - `src/pont/clavier.ts` : l'auxiliaire des raccourcis clavier.

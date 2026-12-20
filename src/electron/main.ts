@@ -6,8 +6,11 @@
 //   npm run app -- --fenetre         fenêtre 2560×720 au lieu du plein écran
 //   npm run app -- --capture f.png   capture la fenêtre après 8 s (--attente 9,20 : plusieurs), puis quitte
 //
+// Avec `distant` dans config.local.json (#33), l'appli ne lance aucun pont : la page se
+// branche à celui du PC du jeu (`npm run pont:reseau`). `--simu` reste local.
+//
 // La page n'a aucun accès à Node (contextIsolation, sandbox) : elle ne parle qu'au
-// WebSocket local du pont, avec le jeton qu'elle reçoit dans son URL.
+// WebSocket du pont, local ou celui du PC du jeu (#33), avec le jeton qu'elle reçoit dans son URL.
 //
 // La fenêtre ne prend jamais le focus : un toucher sur le Xeneon laisse Star Citizen au
 // premier plan. Sans cela, chaque appui sortirait le jeu du premier plan, et un raccourci
@@ -19,6 +22,8 @@ import path from 'node:path';
 import { lireArguments } from '../pont/arguments';
 import { app, BrowserWindow, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
+import { chargerConfig, type ConfigPont } from '../pont/config';
+import { PORT_RESEAU } from '../commun/reseau';
 import { racineProjet } from '../pont/racine';
 
 const { values } = lireArguments({
@@ -136,9 +141,19 @@ async function demarrer(): Promise<void> {
 
   poserIcone();
   let erreur: string | null = null;
+  let config: ConfigPont | undefined;
+  /** Ce que la page reçoit pour joindre le pont : local, ou celui du PC du jeu. */
+  let lien: { hote: string; ws: string; jeton: string } | undefined;
   try {
-    lance = await lancerPont({ simulation: values.simu === true, portInterface: 0 });
-    for (const ligne of lance.journal) console.log(ligne);
+    config = chargerConfig();
+    if (config.distant && values.simu !== true) {
+      lien = { hote: config.distant.hote, ws: String(PORT_RESEAU), jeton: config.distant.jeton };
+      console.log(`pont distant : ws://${config.distant.hote}:${PORT_RESEAU} (jeton de config.local.json, non affiché)`);
+    } else {
+      lance = await lancerPont({ simulation: values.simu === true, portInterface: 0 });
+      for (const ligne of lance.journal) console.log(ligne);
+      lien = { hote: '127.0.0.1', ws: String(lance.port), jeton: lance.jeton };
+    }
   } catch (e) {
     // Config illisible, adresse refusée, port pris… : l'écran le dit au lieu de rester noir.
     // Ces messages ne citent jamais le contenu de la configuration (voir config.ts).
@@ -146,7 +161,7 @@ async function demarrer(): Promise<void> {
     console.error(`Démarrage impossible : ${erreur}`);
   }
 
-  const forcerArg = typeof values.ecran === 'string' ? Number(values.ecran) : (lance?.config.ecran.forcer ?? null);
+  const forcerArg = typeof values.ecran === 'string' ? Number(values.ecran) : (config?.ecran.forcer ?? null);
   const { ecran, pourquoi } = choisirEcran(Number.isInteger(forcerArg) ? (forcerArg as number) : null);
   console.log(`affichage : ${pourquoi}`);
 
@@ -187,7 +202,7 @@ async function demarrer(): Promise<void> {
 
   const page = path.join(racineProjet(), 'dist', 'interface', 'index.html');
   if (!fs.existsSync(page)) throw new Error(`${page} absent : lancer « npm run build:interface »`);
-  await fenetre.loadFile(page, { query: lance ? { ws: String(lance.port), jeton: lance.jeton } : { erreur: erreur ?? 'inconnue' } });
+  await fenetre.loadFile(page, { query: lien && !erreur ? lien : { erreur: erreur ?? 'inconnue' } });
 
   if (typeof values.capture === 'string') {
     // --attente 9,20,30 : une capture à chaque instant (f-9.png, f-20.png…), comptés

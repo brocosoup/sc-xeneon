@@ -23,7 +23,9 @@ const TRACES: Record<string, string> = {
   haut: '<path d="M12 30l12-12 12 12M12 20l12-12 12 12"/>',
   bas: '<path d="M12 18l12 12 12-12M12 28l12 12 12-12"/>',
   baisser: '<path d="M8 14h24l4 3v3H18l-2 6h-4l1-6H8zM30 30v12M24 36l6 6 6-6"/>',
-  lacher: '<path d="M18 6h12v16H18zM24 26v16M17 35l7 7 7-7"/>',
+  lampe: '<path d="M8 18h14l6-6h6v24h-6l-6-6H8z"/><path d="M38 16l6-3M38 24h7M38 32l6 3"/>',
+  garde_a_vous: '<circle cx="24" cy="8" r="4"/><path d="M24 13v16M24 29l-3 14M24 29l3 14M24 15l-6 14M24 15l6 14"/>',
+  repos: '<circle cx="24" cy="8" r="4"/><path d="M24 13v16M24 29l-8 14M24 29l8 14M24 16l-8 8 8 2M24 16l8 8-8 2"/>',
   cle: '<path d="M30 8a10 10 0 0 0-8 14L8 36l4 4 14-14a10 10 0 0 0 14-8l-6 4-5-5z"/>',
   camera: '<rect x="6" y="14" width="36" height="24" rx="3"/><circle cx="24" cy="26" r="7"/><path d="M16 14l3-5h10l3 5"/>',
   pouce_haut: '<path d="M8 22h8v20H8zM16 22l8-14c4 0 5 3 4 7l-2 7h12c3 0 4 3 3 5l-4 12c-1 2-2 3-4 3H16"/>',
@@ -32,7 +34,6 @@ const TRACES: Record<string, string> = {
   stop: '<circle cx="24" cy="24" r="16"/><path d="M14 24h20"/>',
   gauche: '<path d="M42 24H8M20 12L8 24l12 12"/>',
   droite: '<path d="M6 24h34M28 12l12 12-12 12"/>',
-  sauvetage: '<circle cx="24" cy="24" r="16"/><path d="M24 15v18M15 24h18"/>',
   carte: '<path d="M24 4l4 14 14 6-14 6-4 14-4-14-14-6 14-6z"/><circle cx="38" cy="10" r="2"/>',
   // véhicule
   puissance: '<path d="M24 6v16"/><path d="M14 12a16 16 0 1 0 20 0"/>',

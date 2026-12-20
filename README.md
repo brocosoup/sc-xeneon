@@ -145,7 +145,8 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `note` : texte libre ;
 - `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;
 - `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier » ;
-- `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"carburant_qt"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé.
+- `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"carburant_qt"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé ;
+- `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu. Pit menu, à pied, ouvre ainsi la liste Actions de la page.
 
 Chaque page porte aussi :
 - `infos` : les sections du tableau de droite, toutes affichées ensemble. Une section a un `titre`, des `tuiles` et un `style` :
@@ -161,7 +162,7 @@ Une tuile inconnue est ignorée avec un avertissement en console. Le reste du fi
 
 Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs.
 
-Les noms d'action viennent du plugin StarDeck de CIG. Les 102 que nomme `boutons.json` (boutons, tuiles, voyants et groupes) figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste. Ceux des armes à main tapent la touche par défaut du jeu : Repool, Underbarrel, Reload UB, Lower, Customise, Zero ± (voir « Le combat »). Les autres restent grisés : Chat, Accept, Decline, Drop, Camera, Tractor ±, Rescue, Left, Right.
+Les noms d'action viennent du plugin StarDeck de CIG. Les 105 que nomme `boutons.json` (boutons, tuiles, voyants et groupes) figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : ils tapent la touche par défaut du jeu (voir « La page à pied »). Aucun bouton n'est laissé sans rien derrière : la maquette en avait deux que le jeu ne permet pas, Drop (aucune touche par défaut) et Rescue (aucune action). Ils ont été remplacés.
 
 ### Le panneau de droite : le tableau, le journal, les actions
 
@@ -208,7 +209,7 @@ Pour ce que l'API n'offre pas, un bouton peut taper une combinaison de touches, 
 { "libelle": "Scan", "action": null, "raccourci": "lalt+n" }
 ```
 
-- **Écriture** : les noms de touches de Star Citizen (ceux d'`actionmaps.xml`, sans `kb1_`), joints par `+`. Des modificateurs (`lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`) puis une seule touche : `f1`, `n`, `np_5`, `np_enter`, `pgup`, `up`, `insert`, `space`… La liste complète est dans [src/commun/raccourcis.ts](src/commun/raccourcis.ts). Une erreur d'écriture est signalée au chargement du fichier.
+- **Écriture** : les noms de touches de Star Citizen (ceux d'`actionmaps.xml`, sans `kb1_`), joints par `+`. Des modificateurs (`lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`) puis une seule touche : `f1`, `n`, `np_5`, `np_enter`, `pgup`, `up`, `insert`, `space`… À la place de la touche, `mwheel_up` ou `mwheel_down` envoie un cran de molette : le rayon tracteur à pied n'a que la molette. Les boutons de la souris (`mouse1`…) n'ont pas de nom : un raccourci ne tire pas. La liste complète est dans [src/commun/raccourcis.ts](src/commun/raccourcis.ts). Une erreur d'écriture est signalée au chargement du fichier.
 - **Position, pas lettre** : une touche se nomme par sa place sur un clavier QWERTY américain, puisque c'est son code de balayage qui part. Sur un clavier AZERTY, la touche marquée A s'écrit `q`, et Z s'écrit `w`. Pas vérifié dans le jeu : que Star Citizen nomme ses touches de la même façon.
 - **Les touches viennent du fichier** : l'écran envoie au pont l'identifiant du bouton, et le pont lit la combinaison dans `boutons.json`. Une page ne peut donc taper que ce que le fichier prévoit.
 - **Seulement dans le jeu** : juste avant d'envoyer, le pont vérifie que la fenêtre active appartient à `StarCitizen`. Sinon, rien n'est tapé et le bouton affiche « Game not focused ». C'est ce qui empêche une combinaison d'atterrir dans OBS ou dans une discussion.
@@ -226,12 +227,36 @@ Le combat n'est plus une page à part : il vit dans la page vol, avec le reste d
   - par l'API : Guns (`v_set_guns_mode`, allumé aux canons), Flight mode (`v_set_flight_mode`, allumé aux commandes de vol), Gimbals (`v_weapon_gimbals_state_toggle`, allumé quand les cardans sont verrouillés) ;
   - par le clavier : Decoy `h` et Noise `j` (lancer de leurre et de brouilleur, avec leurs charges restantes), Hostile `5` et Attacker `4` (cible hostile suivante, assaillant suivant), Unlock `lalt+t` (lâcher la cible).
 - **Section « Weapons » du tableau** : les réglages d'armes de l'API, en voyants qu'on touche (tir décalé, lignes de précision, pip unique, pip de retard, pip qui s'efface, interface agrandie), et le repli de la convergence.
-- **À pied** : les boutons des armes à main tapent aussi la touche par défaut : Repool `lalt+1`, Underbarrel `u`, Reload UB `lalt+b`, Zero + `pgup`, Zero − `pgdn`, Lower `lalt+r`, Customise `j`. Drop n'a aucune touche par défaut et reste grisé.
+- **À pied** : les armes à main aussi, voir « La page à pied ».
 
 Ce qui n'y est pas, et pourquoi :
 - **Le tir et le lancement de missile** : le jeu les met à la souris (`mouse1`), qu'un raccourci ne tape pas. Une touche se tient 50 ms et ne se répète pas : un tir maintenu n'est pas possible, et il ne le sera pas.
 - **Le mode missile** : l'API ne l'offre pas, et le jeu ne lui donne aucune touche par défaut.
 - Pas vérifié dans le jeu : que les leurres et les cycles de cible partent bien sur un appui de 50 ms. Le jeu déclenche le leurre à l'appui et le cycle de cible au relâcher, si l'appui dure moins de 0,25 s.
+
+### La page à pied
+
+Chaque bouton fait quelque chose (#30) :
+- **par l'API** : MobiGlas, Helmet, Wipe, la roue d'emotes (Hello, Cheer, Call, Taunt, Laugh, et Salute au centre), Yes, No, Forward, Stop, Attention, At ease, Flashlight (`toggle_flashlight`), Starmap ;
+- **par la touche par défaut du jeu** :
+
+  | Bouton | Touche | Action du jeu |
+  |---|---|---|
+  | Chat | `f12` | `toggle_chat` |
+  | Accept / Decline | `lbracket` / `rbracket` | `notification_accept` / `notification_decline` |
+  | Repool | `lalt+1` | `ammoRepool` |
+  | Underbarrel | `u` | `weapon_auxiliary_action` |
+  | Reload UB | `lalt+b` | `reloadSecondary` |
+  | Tractor + / − | molette haut / bas | `tractor_beam_increase_distance` / `…_decrease_distance` |
+  | Zero + / − | `pgup` / `pgdn` | `weapon_zeroing_increase` / `…_decrease` |
+  | Lower | `lalt+r` | `toggle_lowered` |
+  | Customise | `j` | `customize` |
+  | Camera | `f4` | `thirdperson` |
+  | Fire mode | `b` | `weapon_change_firemode` |
+
+- **dans l'appli** : Pit menu ouvre la liste Actions de la page, à droite. Rien ne part au jeu.
+
+Pas vérifié dans le jeu : que la molette envoyée par `SendInput` agisse sur le rayon tracteur.
 
 ### La liste réelle : `npm run actions:exporter`
 
@@ -298,7 +323,8 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - un double appui ne tape qu'une fois, et les raccourcis sont freinés avec les actions ;
   - rien n'est tapé en simulation ;
   - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
-- le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne vise la souris ; une page en grille tient en cinq groupes de huit boutons au plus ;
+- le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne clique ; une page en grille tient en cinq groupes de huit boutons au plus ;
+- la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu n'envoie rien au jeu ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;

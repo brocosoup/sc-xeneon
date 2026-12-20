@@ -64,9 +64,9 @@ html, body {
   height: 720px;
   padding-top: 80px;
   background:
-    /* Les graduations commencent sous l'arrondi du haut (rayon 60 px), qu'elles dépasseraient, et
-       s'arrêtent au-dessus de la pastille d'état (top 618 px), qu'elles traverseraient. */
-    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 60px / 26px 540px no-repeat;
+    /* Les graduations (x 121 à 147 px) s'arrêtent au-dessus de la pastille d'état (top 618 px),
+       qu'elles traverseraient. */
+    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 0 / 26px 600px no-repeat;
   border-right: 2px solid #23272d;
   border-radius: 0 60px 60px 0;
 }
@@ -105,7 +105,8 @@ html, body {
 .mode .etiquette {
   position: absolute;
   top: 4px;
-  right: 2px;
+  /* À gauche des graduations du rail (x 121 px et plus) : « AUTO » et « MANUAL » ne les recouvrent pas. */
+  right: 14px;
   font-size: 11px;
   color: var(--texte-doux);
 }

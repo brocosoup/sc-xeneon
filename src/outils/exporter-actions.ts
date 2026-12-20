@@ -9,7 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
+import { lireArguments } from '../pont/arguments';
 import { fileURLToPath } from 'node:url';
 import * as grpc from '@grpc/grpc-js';
 import { racineProjet } from '../pont/racine';
@@ -60,11 +60,13 @@ export function exporterActions(o: { adresse: string; passphrase: string | undef
         category: a.category ?? '',
         holdable: a.holdable === true,
       }));
+      // Le provisoire garde la fin « .json » : `actions-disponibles*.json` l'ignore aussi.
+      const provisoire = `${o.fichier.replace(/\.json$/i, '')}.provisoire-${process.pid}.json`;
       try {
-        const provisoire = `${o.fichier}.${process.pid}.tmp`;
         fs.writeFileSync(provisoire, `${JSON.stringify(actions, null, 1)}\n`, 'utf8');
         fs.renameSync(provisoire, o.fichier);
       } catch (e) {
+        fs.rmSync(provisoire, { force: true });
         resoudre({ ok: false, raison: `écriture impossible : ${(e as Error).message}` });
         return;
       }
@@ -84,7 +86,7 @@ export function resume(actions: ActionDisponible[]): string[] {
 }
 
 async function principal(): Promise<void> {
-  const { values } = parseArgs({ options: { sortie: { type: 'string' } } });
+  const { values } = lireArguments({ options: { sortie: { type: 'string' } } });
   let config;
   try {
     config = chargerConfig();
@@ -102,4 +104,12 @@ async function principal(): Promise<void> {
   console.log(`écrit dans ${r.fichier}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) void principal();
+/** Lancé en commande, pas importé. Sous Windows, la casse du lecteur (`c:` ou `C:`) varie. */
+function lanceEnCommande(): boolean {
+  if (!process.argv[1]) return false;
+  const a = path.resolve(process.argv[1]);
+  const b = fileURLToPath(import.meta.url);
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+if (lanceEnCommande()) void principal();

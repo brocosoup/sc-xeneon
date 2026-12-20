@@ -5,13 +5,13 @@
 //
 // L'URL affichée porte le jeton du WebSocket : sans lui, l'interface ne se branche pas.
 
-import { parseArgs } from 'node:util';
+import { lireArguments } from './arguments';
 import { createServer } from 'vite';
 import { lancerPont } from './lancement';
 import { racineProjet } from './racine';
 import path from 'node:path';
 
-const { values } = parseArgs({ options: { simu: { type: 'boolean', default: false } } });
+const { values } = lireArguments({ options: { simu: { type: 'boolean', default: false } } });
 
 const lance = await lancerPont({ simulation: values.simu });
 for (const ligne of lance.journal) console.log(ligne);

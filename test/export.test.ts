@@ -48,6 +48,16 @@ describe('export des actions', () => {
     expect(fs.readdirSync(dossier)).toEqual(['actions-disponibles.json']);
   });
 
+  it('écriture impossible : dit pourquoi, et ne laisse aucun provisoire', async () => {
+    faux = await demarrerFauxJeu({ port: 0, passphrase: 'secret', trames: [], actions: LISTE });
+    const fichier = fichierTemporaire();
+    fs.mkdirSync(fichier); // un dossier à la place du fichier : le renommage échoue
+    const r = await exporterActions({ adresse: faux.adresse, passphrase: 'secret', fichier });
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.raison).toMatch(/^écriture impossible/);
+    expect(fs.readdirSync(dossier)).toEqual(['actions-disponibles.json']);
+  });
+
   it('jeu fermé, ou sans passphrase : un refus clair, sans appel', async () => {
     const fichier = fichierTemporaire();
     const ferme = await exporterActions({ adresse: '127.0.0.1:1', passphrase: 'secret', fichier });

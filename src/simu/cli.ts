@@ -6,11 +6,11 @@
 //   npm run faux-jeu -- --figer              après la dernière trame, flux figé
 //   npm run faux-jeu -- --terminer           après la dernière trame, fin du flux
 
-import { parseArgs } from 'node:util';
+import { lireArguments } from '../pont/arguments';
 import { chargerConfig } from '../pont/config';
 import { lancerSimulation, PASSPHRASE_SIMULATION, portPris } from './demarrer';
 
-const { values } = parseArgs({
+const { values } = lireArguments({
   options: {
     fichier: { type: 'string' },
     port: { type: 'string' },

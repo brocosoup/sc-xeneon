@@ -6,7 +6,7 @@
 //
 // Rien de ce qui s'affiche ne contient la passphrase : seulement sa provenance.
 
-import { parseArgs } from 'node:util';
+import { lireArguments } from './arguments';
 import { chargerConfig, verifierPassphrase } from './config';
 import { ConnexionTelemetrie } from './connexion';
 import { surveillerPassphrase } from './surveillance-config';
@@ -14,7 +14,7 @@ import { lancerSimulation, PASSPHRASE_SIMULATION, portPris } from '../simu/demar
 import type { FauxJeu } from '../simu/faux-jeu';
 import type { EtatConnexion, Synthese } from '../commun/messages';
 
-const { values } = parseArgs({
+const { values } = lireArguments({
   options: {
     simu: { type: 'boolean', default: false },
     brut: { type: 'boolean', default: false },

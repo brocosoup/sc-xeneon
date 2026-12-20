@@ -23,6 +23,8 @@ npm install
 
 `npm install` génère aussi les types TypeScript depuis `proto/` (`npm run proto:types`).
 
+Les exemples sont écrits pour Windows PowerShell, où le séparateur d'options de npm se cite : `npm run app '--' --simu`. Sans guillemets, PowerShell le retire : npm garde alors `--simu` pour lui, et l'appli démarre sans l'option, sur le vrai jeu. Une option à valeur (`--sortie liste.json`) est refusée avec une ligne qui le rappelle. Sous cmd ou bash, `--` s'écrit sans guillemets.
+
 ## Activer la télémétrie dans le jeu
 
 Dans le jeu, onglet **Options → Comms, FOIP, VR & Head Tracking** :
@@ -79,7 +81,7 @@ Les autres réglages ont leur valeur par défaut dans [config/config.example.jso
 
 ```powershell
 npm run pont              # jeu réel
-npm run pont -- --brut    # chaque trame en JSON
+npm run pont '--' --brut   # chaque trame en JSON
 ```
 
 Une ligne par changement d'état et par événement, plus une synthèse par seconde (séquence, trames/s, mode, véhicule, contrat).
@@ -102,12 +104,12 @@ Une ligne par changement d'état et par événement, plus une synthèse par seco
 
 ```powershell
 npm run app               # construit, puis ouvre l'écran ; jeu réel
-npm run app -- --simu     # avec le faux jeu
+npm run app '--' --simu    # avec le faux jeu
 ```
 
 Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui dont la définition physique est 2560×720 (ou 720×2560, s'il est tourné) et s'y ouvre en plein écran, sans cadre. Si aucun écran ne correspond, elle s'ouvre en fenêtre sur l'écran principal. Pour choisir un autre écran :
 
-- `npm run app -- --ecran 1` : l'écran d'index 1 de la liste ;
+- `npm run app '--' --ecran 1` : l'écran d'index 1 de la liste ;
 - ou `"ecran": { "forcer": 1 }` dans `config/config.local.json`.
 
 `--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre.
@@ -168,7 +170,7 @@ Chaque demande bien formée écrit une ligne en console : le nom de l'action et 
 
 ```powershell
 npm run actions:exporter                          # jeu lancé, en partie
-npm run actions:exporter -- --sortie liste.json   # ailleurs qu'à la racine
+npm run actions:exporter '--' --sortie liste.json  # ailleurs qu'à la racine
 ```
 
 L'outil lit la liste des actions que le jeu accepte (`ListTriggerableActions`) et l'écrit dans `actions-disponibles.json`, à la racine du projet. Il affiche ensuite le compte d'actions par catégorie. C'est une lecture seule : rien n'est déclenché. La passphrase vient de la même configuration que le pont et n'est jamais affichée. En cas d'échec, l'outil dit pourquoi (jeu fermé, passphrase refusée…) et l'ancien fichier reste intact. La liste change avec les versions du jeu : le fichier est ignoré par git, et se régénère après chaque mise à jour.
@@ -177,7 +179,7 @@ L'outil lit la liste des actions que le jeu accepte (`ListTriggerableActions`) e
 
 ```powershell
 npm run dev               # pont + Vite, rechargement à chaud ; ouvrir l'URL affichée
-npm run dev -- --simu
+npm run dev '--' --simu
 ```
 
 ## Développer sans le jeu : la simulation
@@ -185,9 +187,9 @@ npm run dev -- --simu
 ```powershell
 npm run simu                                   # pont + faux jeu, scénario synthétique en boucle
 npm run faux-jeu                               # faux jeu seul (l'arrêter imite un jeu fermé)
-npm run faux-jeu -- --fichier enregistrements\capture-….jsonl
-npm run faux-jeu -- --figer                    # après la dernière trame : flux figé
-npm run enregistrer -- --duree 120             # capture du vrai jeu, 120 s
+npm run faux-jeu '--' --fichier enregistrements\capture-….jsonl
+npm run faux-jeu '--' --figer                   # après la dernière trame : flux figé
+npm run enregistrer '--' --duree 120            # capture du vrai jeu, 120 s
 ```
 
 Le faux jeu est un vrai serveur gRPC, construit sur les mêmes `.proto`. Le pont s'y branche exactement comme au jeu : passphrase vérifiée, codes d'erreur, contrat envoyé une fois par révision et par client, refus d'une même action répétée à moins de 200 ms. Sa passphrase est fixe et publique (`simulation`). Il accepte la liste réelle si `actions-disponibles.json` existe (voir plus haut), sinon six actions citées par la doc du SDK. Il accepte aussi, dans les deux cas, toutes celles que nomme `boutons.json` : en simulation, rien n'est grisé faute d'action. Le scénario synthétique est écrit à la main d'après `types.proto` : ses noms et valeurs sont inventés. Seule une capture montre ce que le jeu envoie réellement.
@@ -197,7 +199,7 @@ Le faux jeu est un vrai serveur gRPC, construit sur les mêmes `.proto`. Le pont
 Chaque release du SDK correspond à une version du jeu ; celle en service est dans [src/commun/version-sdk.ts](src/commun/version-sdk.ts). Après une mise à jour du jeu :
 
 ```powershell
-npm run proto:maj -- sc-<version>    # tag de https://github.com/cig-oss/starcitizen-sdk/releases
+npm run proto:maj '--' sc-<version>   # tag de https://github.com/cig-oss/starcitizen-sdk/releases
 git diff proto/                      # relire : champ ajouté, retiré, renuméroté
 npm run typecheck
 npm test

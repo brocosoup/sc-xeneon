@@ -8,14 +8,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
+import { lireArguments } from '../pont/arguments';
 import { racineProjet } from '../pont/racine';
 import { chargerConfig, verifierPassphrase } from '../pont/config';
 import { ConnexionTelemetrie } from '../pont/connexion';
 import { ecrireEntete, ecrireTrame } from '../simu/enregistrement';
 import { VERSION_SDK } from '../commun/version-sdk';
 
-const { values } = parseArgs({ options: { duree: { type: 'string' }, sortie: { type: 'string' } } });
+const { values } = lireArguments({ options: { duree: { type: 'string' }, sortie: { type: 'string' } } });
 
 let config;
 try {

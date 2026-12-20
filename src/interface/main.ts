@@ -742,6 +742,7 @@ function brancher(): void {
     etat.actions = { liste: null, erreur: null };
     etat.voyants = {};
     etat.donnees = null;
+    traces.vider();
     rendre();
     if (etat.onglet === 'actions') construireCote();
     setTimeout(brancher, 1000);
@@ -791,6 +792,8 @@ function recevoir(msg: MessagePont): void {
       break;
     case 'donnees':
       etat.donnees = msg.donnees;
+      // Jeu fermé : une courbe d'avant ne doit pas se raccorder à celle d'après.
+      if (!msg.donnees) traces.vider();
       majInfos();
       return;
     case 'voyants':

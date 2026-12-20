@@ -11,7 +11,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
 
-État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions sont faits. Restent à venir (#1) : toutes les infos de l'API et toutes les actions du jeu dans les pages de mode, au moins tout ce que fait le plugin StarDeck de CIG (#7) ; les raccourcis clavier ; l'export de la liste des actions.
+État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions et le panneau d'infos (toute la télémétrie publiée et toutes les actions du jeu, rangées dans les pages de mode) sont faits. Reste à venir (#1) : les raccourcis clavier.
 
 ## Installation
 
@@ -118,7 +118,7 @@ L'écran affiche :
 - à gauche, les modes (à pied, vol, combat, minage, récupération). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
 - la pastille d'état : pont injoignable, jeu fermé, menu, en jeu, flux figé, passphrase refusée… ;
 - le contrat suivi : objectif courant et progression ;
-- une page de boutons par mode, et à droite le journal des événements, le plus récent en haut.
+- une page de boutons par mode, et à droite un panneau à onglets : le journal des événements (le plus récent en haut), les infos de la page, et « Actions » (voir « Le panneau de droite »).
 
 Si le pont ne peut pas démarrer (configuration illisible, adresse refusée), l'écran s'ouvre quand même, avec la pastille « ERROR » et la raison.
 

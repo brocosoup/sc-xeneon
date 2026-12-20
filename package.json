@@ -7,6 +7,8 @@
     "proto:types": "proto-loader-gen-types --keepCase --longs=String --enums=String --arrays --grpcLib=@grpc/grpc-js -I proto -O src/genere sc/game/telemetry/v1/api.proto sc/game/telemetry/v1/types.proto",
     "proto:maj": "tsx scripts/maj-proto.ts",
     "pont": "tsx src/pont/cli.ts",
+    "pont:reseau": "tsx src/pont/reseau.ts",
+    "jeton": "tsx src/outils/jeton.ts",
     "simu": "tsx src/pont/cli.ts --simu",
     "faux-jeu": "tsx src/simu/cli.ts",
     "enregistrer": "tsx src/outils/enregistrer.ts",

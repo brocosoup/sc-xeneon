@@ -31,6 +31,8 @@ const INTERVALLE_DEMANDE_MS = 1000;
 export interface OptionsPont {
   connexion: OptionsConnexion;
   jeton: string;
+  /** Adresse d'écoute du WebSocket : 127.0.0.1 par défaut, une IPv4 privée en mode réseau (#33). */
+  hote?: string;
   simulation: boolean;
   /** Pour les tests : un autre fichier de boutons, sans surveillance. */
   fichierBoutons?: string;
@@ -75,7 +77,7 @@ export class Pont {
 
   constructor(private readonly options: OptionsPont) {
     this.connexion = new ConnexionTelemetrie(options.connexion);
-    this.serveur = new ServeurInterface(options.jeton);
+    this.serveur = new ServeurInterface(options.jeton, options.hote);
     this.declencheur = new Declencheur({ exclues: options.actionsExclues });
     this.clavier = options.clavier ?? clavierParDefaut(options.simulation);
     this.boutons = chargerBoutons(options.fichierBoutons);

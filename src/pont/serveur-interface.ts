@@ -2,7 +2,8 @@
 //
 // Deux gardes, parce que n'importe quelle page ouverte dans un navigateur peut
 // tenter `new WebSocket('ws://127.0.0.1:…')` :
-// - l'écoute ne se fait que sur 127.0.0.1, jamais 0.0.0.0 ;
+// - l'écoute ne se fait que sur 127.0.0.1, jamais 0.0.0.0 — ou, en mode réseau (#33), sur
+//   une seule IPv4 privée nommée, et seules la boucle et les machines du LAN y entrent ;
 // - chaque connexion doit présenter le jeton tiré au lancement, transmis à
 //   l'interface par son URL. L'origine seule ne suffirait pas : une page file://
 //   envoie « Origin: null », que d'autres pages locales envoient aussi.
@@ -12,6 +13,7 @@ import type { IncomingMessage } from 'node:http';
 import { EventEmitter } from 'node:events';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { MessageInterface, MessagePont } from '../commun/protocole';
+import { normaliserSource, sourceAcceptee } from '../commun/reseau';
 
 export const HOTE_INTERFACE = '127.0.0.1';
 /** Les messages de l'interface sont minuscules : rien de plus gros n'est accepté. */
@@ -37,7 +39,10 @@ export class ServeurInterface extends EventEmitter<Evenements> {
   private serveur: WebSocketServer | undefined;
   private readonly clients = new Set<WebSocket>();
 
-  constructor(private readonly jeton: string) {
+  constructor(
+    private readonly jeton: string,
+    private readonly hote: string = HOTE_INTERFACE,
+  ) {
     super();
   }
 
@@ -45,10 +50,12 @@ export class ServeurInterface extends EventEmitter<Evenements> {
   demarrer(port: number): Promise<number> {
     return new Promise((ok, ko) => {
       const serveur = new WebSocketServer({
-        host: HOTE_INTERFACE,
+        host: this.hote,
         port,
         maxPayload: TAILLE_MAX_MESSAGE,
         verifyClient: (info: { req: IncomingMessage }, rappel: (r: boolean, code?: number) => void) => {
+          // Une machine hors du LAN n'entre pas, même avec le jeton.
+          if (!sourceAcceptee(this.hote, normaliserSource(info.req.socket.remoteAddress))) return rappel(false, 403);
           const url = new URL(info.req.url ?? '/', 'ws://127.0.0.1');
           const bon = jetonValide(this.jeton, url.searchParams.get('jeton'));
           rappel(bon, bon ? undefined : 401);

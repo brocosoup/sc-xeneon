@@ -7,8 +7,10 @@
 // provenance l'est.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { racineProjet } from './racine';
+import { estIPv4Privee, verifierJeton } from '../commun/reseau';
 
 export const DOSSIER_CONFIG = path.join(racineProjet(), 'config');
 export const FICHIER_LOCAL = path.join(DOSSIER_CONFIG, 'config.local.json');
@@ -45,12 +47,21 @@ export interface ConfigPont {
   ecran: { forcer: number | null };
   /** Actions que le pont n'enverra jamais, même listées par le jeu. Vide par défaut. */
   actionsExclues: string[];
+  /**
+   * PC du jeu, `npm run pont:reseau` (#33) : l'IPv4 privée de cette machine où écouter, et le
+   * jeton fixe que l'écran présente. `null` hors de config.local.json : tout reste local.
+   */
+  reseau: { ecoute: string; jeton: string } | null;
+  /** PC de l'écran (#33) : l'appli ne lance aucun pont et se branche à celui du PC du jeu. */
+  distant: { hote: string; jeton: string } | null;
 }
 
-type Partiel = Partial<Omit<ConfigPont, 'simulation' | 'provenancePassphrase' | 'interface' | 'ecran'>> & {
+type Partiel = Partial<Omit<ConfigPont, 'simulation' | 'provenancePassphrase' | 'interface' | 'ecran' | 'reseau' | 'distant'>> & {
   simulation?: Partial<ConfigPont['simulation']>;
   interface?: Partial<ConfigPont['interface']>;
   ecran?: Partial<ConfigPont['ecran']>;
+  reseau?: { ecoute?: unknown; jeton?: unknown };
+  distant?: { hote?: unknown; jeton?: unknown };
 };
 
 function lireJson(fichier: string): Partiel {
@@ -82,6 +93,40 @@ export function verifierAdresseLocale(adresse: string): string | undefined {
   const port = Number(m[2]);
   if (port < 1 || port > 65535) return `port hors limites dans « ${adresse} »`;
   return undefined;
+}
+
+/** Les IPv4 que portent les interfaces de cette machine. */
+export function adressesLocales(): string[] {
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((i) => i !== undefined && i.family === 'IPv4')
+    .map((i) => i!.address);
+}
+
+/**
+ * `reseau` et `distant` ne se lisent que dans config.local.json : le fichier suivi par git
+ * ne peut pas ouvrir le pont au LAN. Les messages ne citent jamais le jeton.
+ */
+function lireReseau(local: Partiel): ConfigPont['reseau'] {
+  if (local.reseau === undefined) return null;
+  const { ecoute, jeton } = local.reseau ?? {};
+  if (typeof ecoute !== 'string' || !estIPv4Privee(ecoute)) {
+    throw new Error(`reseau.ecoute « ${String(ecoute)} » refusée : une IPv4 privée de cette machine (10.x, 172.16–31.x, 192.168.x), jamais 0.0.0.0`);
+  }
+  const refus = verifierJeton(jeton);
+  if (refus) throw new Error(`reseau.jeton : ${refus}`);
+  return { ecoute, jeton: jeton as string };
+}
+
+function lireDistant(local: Partiel): ConfigPont['distant'] {
+  if (local.distant === undefined) return null;
+  const { hote, jeton } = local.distant ?? {};
+  if (typeof hote !== 'string' || !estIPv4Privee(hote)) {
+    throw new Error(`distant.hote « ${String(hote)} » refusé : l'IPv4 privée du PC du jeu (10.x, 172.16–31.x, 192.168.x)`);
+  }
+  const refus = verifierJeton(jeton);
+  if (refus) throw new Error(`distant.jeton : ${refus}`);
+  return { hote, jeton: jeton as string };
 }
 
 export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DOSSIER_CONFIG): ConfigPont {
@@ -126,5 +171,7 @@ export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DO
     interface: { port: fusion.interface?.port ?? 2953 },
     ecran: { forcer: typeof fusion.ecran?.forcer === 'number' ? fusion.ecran.forcer : null },
     actionsExclues: Array.isArray(fusion.actionsExclues) ? fusion.actionsExclues.filter((a): a is string => typeof a === 'string') : [],
+    reseau: lireReseau(local),
+    distant: lireDistant(local),
   };
 }

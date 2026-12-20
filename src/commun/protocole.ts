@@ -29,11 +29,14 @@ export type MessagePont =
       journal: EvenementJeu[];
       actions: EtatActions;
       voyants: Record<string, EtatVoyant>;
+      donnees: Donnees | null;
     }
   | { type: 'synthese'; synthese: Synthese }
   | { type: 'evenements'; evenements: EvenementJeu[] }
   | { type: 'actions'; actions: EtatActions }
   | { type: 'voyants'; voyants: Record<string, EtatVoyant> }
+  /** La dernière trame, sans en-tête ni événements ; null quand le jeu est parti. */
+  | { type: 'donnees'; donnees: Donnees | null }
   | { type: 'boutons'; boutons: ConfigBoutons | null; erreursBoutons: string[] }
   /** Réponse à une demande d'action, envoyée à la seule interface qui l'a faite. */
   | { type: 'resultat_action'; demande: number; action: string; statut: StatutAction; message: string };
@@ -54,6 +57,8 @@ export type StatutAction = string;
 /** Ce que l'interface peut demander. */
 export type MessageInterface =
   | { type: 'rafraichir_actions' }
+  /** Relancer la connexion au jeu tout de suite (tuile « lien »). N'envoie rien au jeu. */
+  | { type: 'reconnecter' }
   /**
    * Une action, sur un appui du joueur. `demande` est choisi par l'interface pour
    * reconnaître la réponse ; `hold_ms` (actions maintenables seulement) est la durée
@@ -66,6 +71,13 @@ export type MessageInterface =
    * mesurées sur l'horloge du pont. N'envoie rien au jeu.
    */
   | { type: 'appui'; action: string; demande: number };
+
+/**
+ * Les parties d'une trame (TelemetryStreamResponse) que l'écran lit par les chemins de
+ * champs.ts : vehicle, weapons, actor, force_feedback, turret, game. Laissées telles que
+ * proto-loader les décode : un champ absent est absent.
+ */
+export type Donnees = Record<string, unknown>;
 
 /** Taille du journal gardé par le pont et rejoué à une interface qui se branche. */
 export const TAILLE_JOURNAL = 50;

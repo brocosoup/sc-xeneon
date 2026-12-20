@@ -1,5 +1,5 @@
 // #15 : des groupes nommés d'actions en tête de la liste « Actions », en plus des
-// catégories du jeu. Le groupe « Combat » de la page combat en est le premier.
+// catégories du jeu. Le groupe « Combat » de la page vol (la page combat avant #28) en est le premier.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,20 +72,26 @@ describe('groupes_actions : la liste Actions', () => {
   ];
 
   it('le groupe vient en tête, ses actions restent aussi dans leur catégorie du jeu', () => {
-    const pages = actionsDeLaPage(config(), 'combat', liste);
+    // Depuis #28, le groupe « Combat » et ses catégories sont dans la page vol.
+    const pages = actionsDeLaPage(config(), 'vol', liste);
     expect(pages[0]!.categorie).toBe(`${PREFIXE_GROUPE}Combat`);
     // L'ordre du groupe est celui du fichier, pas celui du jeu.
     expect(pages[0]!.actions.map((x) => x.action_name)).toEqual(['v_set_guns_mode', 'v_power_toggle_weapons', 'v_invoke_ping', 'v_weapon_gimbals_state_toggle']);
-    expect(pages.find((p) => p.categorie === 'spaceship_weapons')?.actions.map((x) => x.action_name)).toEqual(['v_weapon_gimbals_state_toggle']);
-    expect(pages.find((p) => p.categorie === 'spaceship_radar')?.actions.map((x) => x.action_name)).toEqual(['v_invoke_ping']);
-    // Rangées ailleurs, elles ne passent pas dans la page combat hors du groupe.
-    expect(pages.some((p) => p.categorie === 'spaceship_power' || p.categorie === 'seat_general')).toBe(false);
-    expect(actionsDeLaPage(config(), 'vol', liste).find((p) => p.categorie === 'spaceship_power')?.actions).toHaveLength(1);
+    for (const [categorie, action] of [
+      ['spaceship_weapons', 'v_weapon_gimbals_state_toggle'],
+      ['spaceship_radar', 'v_invoke_ping'],
+      ['spaceship_power', 'v_power_toggle_weapons'],
+      ['seat_general', 'v_set_guns_mode'],
+    ]) {
+      expect(pages.find((p) => p.categorie === categorie)?.actions.map((x) => x.action_name)).toEqual([action]);
+    }
+    // Une page sans le groupe ne le montre pas.
+    expect(actionsDeLaPage(config(), 'minage', liste).some((p) => p.categorie.startsWith(PREFIXE_GROUPE))).toBe(false);
   });
 
   it('une action absente de la liste du jeu n’est pas montrée ; un groupe vide non plus', () => {
-    expect(actionsDeLaPage(config(), 'combat', liste.slice(0, 1))[0]!.actions.map((x) => x.action_name)).toEqual(['v_weapon_gimbals_state_toggle']);
-    expect(actionsDeLaPage(config(), 'combat', [a('v_lights', 'lights_controller')]).some((p) => p.categorie.startsWith(PREFIXE_GROUPE))).toBe(false);
+    expect(actionsDeLaPage(config(), 'vol', liste.slice(0, 1))[0]!.actions.map((x) => x.action_name)).toEqual(['v_weapon_gimbals_state_toggle']);
+    expect(actionsDeLaPage(config(), 'vol', [a('v_lights', 'lights_controller')]).some((p) => p.categorie.startsWith(PREFIXE_GROUPE))).toBe(false);
   });
 
   it('les noms absents du jeu sont nommés, pour la console du pont', () => {
@@ -102,21 +108,22 @@ describe('groupes_actions : la liste Actions', () => {
 
   it('la simulation connaît les actions des groupes, même sans liste exportée', () => {
     const noms = new Set(actionsSimulation(null).map((x) => x.action_name));
-    for (const n of config().modes.combat.groupesActions[0]!.actions) expect(noms.has(n), n).toBe(true);
+    for (const n of config().modes.vol.groupesActions[0]!.actions) expect(noms.has(n), n).toBe(true);
   });
 });
 
 describe('le groupe « Combat » livré', () => {
   it('36 actions, aucune ne tire', () => {
-    const g = config().modes.combat.groupesActions.find((x) => x.titre === 'Combat')!;
+    const g = config().modes.vol.groupesActions.find((x) => x.titre === 'Combat')!;
     expect(g.actions).toHaveLength(36);
-    // Le jeu n'offre aucune action de tir, de missile ni de contre-mesure (relevé du 2026-12-20).
+    // L'API n'offre aucune action de tir, de missile ni de contre-mesure (relevé du 2026-12-20) :
+    // contre-mesures et ciblage passent par des raccourcis clavier, dans le groupe de boutons Combat (#28).
     expect(g.actions.filter((n) => /fire_weapon|attack|missile|countermeasure|launch|shoot/.test(n) && !/staggered_fire/.test(n))).toEqual([]);
   });
 
   // La liste réelle n'est pas suivie par git : ce test ne tourne que là où elle a été exportée.
   it.skipIf(!fs.existsSync(EXPORT))('chaque action du groupe est dans la liste exportée du jeu', () => {
     const noms = new Set((JSON.parse(fs.readFileSync(EXPORT, 'utf8')) as Array<{ action_name: string }>).map((x) => x.action_name));
-    expect(config().modes.combat.groupesActions[0]!.actions.filter((n) => !noms.has(n))).toEqual([]);
+    expect(config().modes.vol.groupesActions[0]!.actions.filter((n) => !noms.has(n))).toEqual([]);
   });
 });

@@ -1,0 +1,87 @@
+// #28 : le combat n'est plus une page à part. Il vit dans la page vol : ce que l'API offre
+// part par l'API, le reste (contre-mesures, ciblage) par les touches par défaut du jeu.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { MODES, validerBoutons, type ConfigBoutons } from '../src/commun/boutons';
+import { hauteurTableau, GEOMETRIE } from '../src/interface/infos';
+
+const BOUTONS = path.resolve(__dirname, '../config/boutons.json');
+const brut = () => JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, unknown> };
+
+function config(): ConfigBoutons {
+  const r = validerBoutons(brut());
+  if (!r.ok) throw new Error(r.erreurs.join('\n'));
+  return r.config;
+}
+
+/**
+ * Touches clavier par défaut de Star Citizen, lues le 2026-12-20 dans
+ * Data.p4k/Data/Libs/Config/defaultProfile.xml (CryXmlB). Une touche changée dans le jeu
+ * ne suit pas : voir le README, « Les raccourcis clavier ».
+ */
+const DEFAUTS: Record<string, string> = {
+  Decoy: 'h', // v_weapon_countermeasure_decoy_launch
+  Noise: 'j', // v_weapon_countermeasure_noise_launch
+  Hostile: '5', // v_target_cycle_hostile_fwd
+  Attacker: '4', // v_target_cycle_attacker_fwd
+  Unlock: 'lalt+t', // v_target_unlock
+};
+
+describe('combat dans la page vol', () => {
+  it('plus de mode combat ; une ancienne page combat est ignorée avec un avertissement', () => {
+    expect(MODES).not.toContain('combat');
+    const b = brut();
+    b.modes.combat = { titre: 'Combat', colonne: [], disposition: 'grille' };
+    const r = validerBoutons(b);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.avertissements.some((a) => a.startsWith('modes.combat'))).toBe(true);
+  });
+
+  it('le groupe Combat : l’API pour les canons et les cardans, les touches du jeu pour le reste', () => {
+    const g = config().modes.vol.groupes!.find((x) => x.titre === 'Combat')!;
+    expect(g.boutons.filter((b) => b.action).map((b) => b.action)).toEqual(['v_set_guns_mode', 'v_set_flight_mode', 'v_weapon_gimbals_state_toggle']);
+    const touches = Object.fromEntries(g.boutons.filter((b) => b.raccourci).map((b) => [b.libelle, b.raccourci]));
+    expect(touches).toEqual(DEFAUTS);
+    // Les contre-mesures montrent leurs charges.
+    expect(g.boutons.find((b) => b.libelle === 'Decoy')?.champ).toBe('leurres');
+    expect(g.boutons.find((b) => b.libelle === 'Noise')?.champ).toBe('bruit');
+  });
+
+  it('à pied, les armes à main suivent aussi les touches par défaut du jeu', () => {
+    const e = config().modes.a_pied.emplacements!;
+    const touches = Object.fromEntries(Object.entries(e).filter(([, b]) => b?.raccourci).map(([k, b]) => [k, b!.raccourci]));
+    expect(touches).toEqual({
+      repool: 'lalt+1', // ammoRepool
+      underbarrel: 'u', // weapon_auxiliary_action
+      reload_ub: 'lalt+b', // reloadSecondary
+      zero_plus: 'pgup', // weapon_zeroing_increase
+      zero_moins: 'pgdn', // weapon_zeroing_decrease
+      lower: 'lalt+r', // toggle_lowered
+      customise: 'j', // customize
+    });
+    // drop n'a aucune touche par défaut : le bouton reste grisé plutôt que d'en inventer une.
+    expect(e.drop?.raccourci).toBeUndefined();
+  });
+
+  it('un raccourci ne tape qu’une combinaison du fichier, jamais une souris', () => {
+    const tous = MODES.flatMap((m) => [...config().modes[m].colonne, ...(config().modes[m].groupes ?? []).flatMap((g) => g.boutons), ...Object.values(config().modes[m].emplacements ?? {}).filter((b) => b !== undefined)]);
+    for (const b of tous.filter((x) => x.raccourci)) expect(b.raccourci, b.libelle).not.toMatch(/mouse|mwheel/);
+  });
+
+  it('cinq groupes de huit au plus par page : ils tiennent entre la colonne et le panneau', () => {
+    for (const m of MODES) {
+      const g = config().modes[m].groupes ?? [];
+      expect(g.length, m).toBeLessThanOrEqual(5);
+      for (const x of g) expect(x.boutons.length, `${m}/${x.titre}`).toBeLessThanOrEqual(8);
+    }
+    expect(config().modes.vol.groupes).toHaveLength(5);
+  });
+
+  it('le tableau du vol, armes comprises, tient à l’écran', () => {
+    const s = config().modes.vol.infos;
+    expect(s.map((x) => x.titre)).toContain('Weapons');
+    expect(hauteurTableau(s)).toBeLessThanOrEqual(GEOMETRIE.hauteur);
+  });
+});

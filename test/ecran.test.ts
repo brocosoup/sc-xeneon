@@ -165,7 +165,7 @@ describe('logique de l’interface', () => {
   });
 
   it('mode : le forçage l’emporte, le menu garde le dernier mode, retoucher rend l’automatique', () => {
-    expect(modeAffiche('combat', 'vol', 'a_pied')).toBe('combat');
+    expect(modeAffiche('minage', 'vol', 'a_pied')).toBe('minage');
     expect(modeAffiche(null, 'vol', 'a_pied')).toBe('vol');
     expect(modeAffiche(null, null, 'minage')).toBe('minage');
     expect(basculerForcage(null, 'vol')).toBe('vol');

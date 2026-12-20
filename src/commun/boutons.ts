@@ -5,7 +5,7 @@ import type { Mode } from './messages';
 import { CHAMPS_PAR_ID, TUILES_SPECIALES } from './champs';
 import { analyserRaccourci } from './raccourcis';
 
-export const MODES: readonly Mode[] = ['a_pied', 'vol', 'combat', 'minage', 'recuperation'];
+export const MODES: readonly Mode[] = ['a_pied', 'vol', 'minage', 'recuperation'];
 
 /**
  * Comment un champ de télémétrie allume un voyant (d'après sc-field-catalog/fields.toml) :
@@ -320,6 +320,10 @@ export function validerBoutons(brut: unknown): ResultatValidation {
   const dejaRangees = new Map<string, Mode>();
   const brutPartages = (racine as { sections?: unknown }).sections;
   const partages = (typeof brutPartages === 'object' && brutPartages !== null && !Array.isArray(brutPartages) ? brutPartages : {}) as Record<string, unknown>;
+  // Une page d'un mode qui n'existe plus (la page combat avant #28) est ignorée, et dite.
+  for (const cle of Object.keys(racine.modes)) {
+    if (!(MODES as readonly string[]).includes(cle)) avert.push(`modes.${cle} : mode inconnu, page ignorée (modes : ${MODES.join(', ')})`);
+  }
   for (const m of MODES) {
     const p = racine.modes[m] as Record<string, unknown> | undefined;
     if (!p || typeof p !== 'object') {

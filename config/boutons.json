@@ -1,5 +1,5 @@
 {
-  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). action null sans raccourci : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). action null sans raccourci : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
   "categorie_inconnue": "vol",
   "sections": {
     "tete_vaisseau": { "titre": "Ship", "style": "ligne", "tuiles": ["vaisseau", "navigation", "fps"] },
@@ -34,14 +34,21 @@
       "pwr_gravite",
       "pwr_capteurs"
     ] },
+    "armes": { "titre": "Weapons", "style": "voyants", "tuiles": [
+      {"champ": "tir_decale", "action": "v_weapon_staggered_fire_toggle"},
+      {"champ": "lignes_precision", "action": "v_weapon_pip_prec_line_toggle"},
+      {"champ": "pip_unique", "action": "v_weapon_pip_combination_type_toggle"},
+      {"champ": "pip_retard", "action": "v_weapon_pip_toggle_lead_lag"},
+      {"champ": "pip_fondu", "action": "v_weapon_pip_fade_toggle"},
+      {"champ": "ui_agrandie", "action": "v_weapon_ui_scale_toggle"},
+      "convergence_repli"
+    ] },
     "systemes": { "titre": "Systems", "style": "voyants", "tuiles": [
       "ifcs_proximite_atterrissage",
       {"champ": "ifcs_stabilite", "action": "v_ifcs_stability_toggle"},
       {"champ": "ifcs_coeur", "action": "v_ifcs_core_toggle"},
       {"champ": "ifcs_vent", "action": "v_ifcs_wind_compensation_toggle"},
       {"champ": "ifcs_commande", "action": "v_ifcs_command_toggle"},
-      "frein_boost",
-      "g_safe_coupe_boost",
       "boost_actif",
       "boost_critique",
       "pose",
@@ -116,16 +123,16 @@
         "chat": { "libelle": "Chat", "icone": "chat", "action": null, "note": "absente de la liste connue" },
         "accept": { "libelle": "Accept", "icone": "oui", "action": null, "note": "absente de la liste connue" },
         "decline": { "libelle": "Decline", "icone": "non", "action": null, "note": "absente de la liste connue" },
-        "repool": { "libelle": "Repool", "icone": "munitions", "action": null, "note": "absente de la liste connue" },
-        "underbarrel": { "libelle": "Underbarrel", "icone": "arme", "action": null, "note": "arme à main : absente de l'API (combat exclu)" },
-        "reload_ub": { "libelle": "Reload UB", "icone": "arme", "action": null, "note": "arme à main : absente de l'API (combat exclu)" },
+        "repool": { "libelle": "Repool", "icone": "munitions", "action": null, "raccourci": "lalt+1", "note": "ammoRepool, touche par défaut du jeu" },
+        "underbarrel": { "libelle": "Underbarrel", "icone": "arme", "action": null, "raccourci": "u", "note": "weapon_auxiliary_action, touche par défaut du jeu" },
+        "reload_ub": { "libelle": "Reload UB", "icone": "arme", "action": null, "raccourci": "lalt+b", "note": "reloadSecondary, touche par défaut du jeu" },
         "tractor_plus": { "libelle": "Tractor +", "icone": "haut", "action": null, "note": "seul le rayon tracteur du véhicule existe (tractor_beam_vehicle_*)" },
         "tractor_moins": { "libelle": "Tractor −", "icone": "bas", "action": null, "note": "seul le rayon tracteur du véhicule existe" },
-        "zero_plus": { "libelle": "Zero +", "icone": "haut", "action": null, "note": "absente de la liste connue" },
-        "zero_moins": { "libelle": "Zero −", "icone": "bas", "action": null, "note": "absente de la liste connue" },
-        "lower": { "libelle": "Lower", "icone": "baisser", "action": null, "note": "arme à main : absente de l'API" },
-        "drop": { "libelle": "Drop", "icone": "lacher", "action": null, "note": "arme à main : absente de l'API" },
-        "customise": { "libelle": "Customise", "icone": "cle", "action": null, "note": "absente de la liste connue" },
+        "zero_plus": { "libelle": "Zero +", "icone": "haut", "action": null, "raccourci": "pgup", "note": "weapon_zeroing_increase, touche par défaut du jeu" },
+        "zero_moins": { "libelle": "Zero −", "icone": "bas", "action": null, "raccourci": "pgdn", "note": "weapon_zeroing_decrease, touche par défaut du jeu" },
+        "lower": { "libelle": "Lower", "icone": "baisser", "action": null, "raccourci": "lalt+r", "note": "toggle_lowered, touche par défaut du jeu" },
+        "drop": { "libelle": "Drop", "icone": "lacher", "action": null, "note": "arme à main : absente de l'API, et drop n'a aucune touche par défaut" },
+        "customise": { "libelle": "Customise", "icone": "cle", "action": null, "raccourci": "j", "note": "customize, touche par défaut du jeu" },
         "camera": { "libelle": "Camera", "icone": "camera", "action": null, "note": "absente de la liste connue" },
         "signal_oui": { "libelle": "Yes", "icone": "pouce_haut", "action": "emote_agree", "a_verifier": true },
         "signal_non": { "libelle": "No", "icone": "pouce_bas", "action": "emote_disagree", "a_verifier": true },
@@ -146,10 +153,54 @@
         "quantum",
         "boucliers",
         "energie",
+        "armes",
         "systemes",
         "alertes"
       ],
-      "categories": ["spaceship_movement", "spaceship_general", "spaceship_quantum", "spaceship_power", "spaceship_docking", "lights_controller", "seat_general"],
+      "categories": ["spaceship_movement", "spaceship_general", "spaceship_quantum", "spaceship_power", "spaceship_docking", "lights_controller", "seat_general", "spaceship_weapons", "spaceship_radar", "spaceship_target_hailing"],
+      "groupes_actions": [
+        {
+          "titre": "Combat",
+          "actions": [
+            "v_master_mode_cycle",
+            "v_master_mode_set_scm",
+            "v_master_mode_set_nav",
+            "v_set_guns_mode",
+            "v_power_toggle_weapons",
+            "v_power_set_weapons_on",
+            "v_power_set_weapons_off",
+            "v_power_toggle_shields",
+            "v_power_set_shields_on",
+            "v_power_set_shields_off",
+            "v_enter_remote_turret_1",
+            "v_enter_remote_turret_2",
+            "v_enter_remote_turret_3",
+            "v_invoke_ping",
+            "v_target_hail",
+            "v_weapon_gimbals_state_toggle",
+            "v_weapon_gimbals_state_set_locked",
+            "v_weapon_gimbals_state_set_unlocked",
+            "v_weapon_staggered_fire_toggle",
+            "v_weapon_staggered_fire_on",
+            "v_weapon_staggered_fire_off",
+            "v_weapon_pip_combination_type_toggle",
+            "v_weapon_pip_combination_type_set_single",
+            "v_weapon_pip_combination_type_set_combined_weapon_group",
+            "v_weapon_pip_toggle_lead_lag",
+            "v_weapon_pip_set_lead",
+            "v_weapon_pip_set_lag",
+            "v_weapon_pip_fade_toggle",
+            "v_weapon_pip_fade_on",
+            "v_weapon_pip_fade_off",
+            "v_weapon_pip_prec_line_toggle",
+            "v_weapon_pip_prec_line_on",
+            "v_weapon_pip_prec_line_off",
+            "v_weapon_ui_scale_toggle",
+            "v_weapon_ui_scale_on",
+            "v_weapon_ui_scale_off"
+          ]
+        }
+      ],
       "colonne": [
         { "libelle": "Flight ready", "icone": "puissance", "action": "v_flightready", "champ": "alimentation" },
         { "libelle": "MobiGlas", "icone": "mobiglas", "action": "mobiglas" },
@@ -202,107 +253,18 @@
             { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
             { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
           ]
-        }
-      ]
-    },
-    "combat": {
-      "titre": "Combat",
-      "disposition": "grille",
-      "infos": [
-        "tete_vaisseau",
-        { "titre": "Weapons", "tuiles": [
-          "preset",
-          "armes_pretes",
-          "armes_installees",
-          "bruit",
-          "preset_index"
-        ] },
-        "boucliers",
-        "vol",
-        "energie",
-        "systemes",
-        "alertes"
-      ],
-      "categories": ["spaceship_weapons", "spaceship_radar", "spaceship_target_hailing"],
-      "groupes_actions": [
+        },
         {
           "titre": "Combat",
-          "actions": [
-            "v_master_mode_cycle",
-            "v_master_mode_set_scm",
-            "v_master_mode_set_nav",
-            "v_set_guns_mode",
-            "v_power_toggle_weapons",
-            "v_power_set_weapons_on",
-            "v_power_set_weapons_off",
-            "v_power_toggle_shields",
-            "v_power_set_shields_on",
-            "v_power_set_shields_off",
-            "v_enter_remote_turret_1",
-            "v_enter_remote_turret_2",
-            "v_enter_remote_turret_3",
-            "v_invoke_ping",
-            "v_target_hail",
-            "v_weapon_gimbals_state_toggle",
-            "v_weapon_gimbals_state_set_locked",
-            "v_weapon_gimbals_state_set_unlocked",
-            "v_weapon_staggered_fire_toggle",
-            "v_weapon_staggered_fire_on",
-            "v_weapon_staggered_fire_off",
-            "v_weapon_pip_combination_type_toggle",
-            "v_weapon_pip_combination_type_set_single",
-            "v_weapon_pip_combination_type_set_combined_weapon_group",
-            "v_weapon_pip_toggle_lead_lag",
-            "v_weapon_pip_set_lead",
-            "v_weapon_pip_set_lag",
-            "v_weapon_pip_fade_toggle",
-            "v_weapon_pip_fade_on",
-            "v_weapon_pip_fade_off",
-            "v_weapon_pip_prec_line_toggle",
-            "v_weapon_pip_prec_line_on",
-            "v_weapon_pip_prec_line_off",
-            "v_weapon_ui_scale_toggle",
-            "v_weapon_ui_scale_on",
-            "v_weapon_ui_scale_off"
-          ]
-        }
-      ],
-      "colonne": [
-        { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } },
-        { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
-        { "libelle": "Night vision", "icone": "amplification", "action": "v_light_amplification_toggle" }
-      ],
-      "groupes": [
-        {
-          "titre": "Weapons",
           "boutons": [
-            { "libelle": "Gimbal lock", "icone": "cardan", "action": "v_weapon_gimbals_state_toggle", "voyant": { "chemin": "weapons.settings.gimbals_locked", "type": "booleen" } },
-            { "libelle": "Staggered", "icone": "arme", "action": "v_weapon_staggered_fire_toggle", "voyant": { "chemin": "weapons.settings.staggered_fire", "type": "booleen" } },
-            { "libelle": "Precision lines", "icone": "viseur", "action": "v_weapon_pip_prec_line_toggle", "voyant": { "chemin": "weapons.settings.precision_lines", "type": "booleen" } },
-            { "libelle": "Single pip", "icone": "viseur", "action": "v_weapon_pip_combination_type_toggle", "voyant": { "chemin": "weapons.settings.use_single_pips", "type": "booleen" } },
-            { "libelle": "Lag pips", "icone": "viseur", "action": "v_weapon_pip_toggle_lead_lag", "voyant": { "chemin": "weapons.settings.use_lag_pips", "type": "booleen" } },
-            { "libelle": "Fading pips", "icone": "viseur", "action": "v_weapon_pip_fade_toggle", "voyant": { "chemin": "weapons.settings.use_fading_pips", "type": "booleen" } },
-            { "libelle": "Magnified UI", "icone": "loupe", "action": "v_weapon_ui_scale_toggle", "voyant": { "chemin": "weapons.settings.magnified_ui", "type": "booleen" } },
-            { "libelle": "Decoys", "action": null, "champ": "leurres" }
-          ]
-        },
-        {
-          "titre": "Power",
-          "boutons": [
-            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
-            { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
-            { "libelle": "Hull", "action": null, "champ": "coque" }
-          ]
-        },
-        {
-          "titre": "Flight",
-          "boutons": [
-            { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
-            { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
-            { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
-            { "libelle": "Speed", "action": null, "champ": "vitesse" },
-            { "libelle": "G-force", "action": null, "champ": "g" }
+            { "libelle": "Guns", "icone": "viseur", "action": "v_set_guns_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_COMBAT" } },
+            { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
+            { "libelle": "Gimbals", "icone": "cardan", "action": "v_weapon_gimbals_state_toggle", "voyant": { "chemin": "weapons.settings.gimbals_locked", "type": "booleen" } },
+            { "libelle": "Decoy", "icone": "leurre", "action": null, "raccourci": "h", "champ": "leurres", "note": "v_weapon_countermeasure_decoy_launch, touche par défaut du jeu (defaultProfile.xml)" },
+            { "libelle": "Noise", "icone": "brouillage", "action": null, "raccourci": "j", "champ": "bruit", "note": "v_weapon_countermeasure_noise_launch, touche par défaut du jeu" },
+            { "libelle": "Hostile", "icone": "cible", "action": null, "raccourci": "5", "note": "v_target_cycle_hostile_fwd, touche par défaut du jeu" },
+            { "libelle": "Attacker", "icone": "cible", "action": null, "raccourci": "4", "note": "v_target_cycle_attacker_fwd, touche par défaut du jeu" },
+            { "libelle": "Unlock", "icone": "deverrouiller", "action": null, "raccourci": "lalt+t", "note": "v_target_unlock, touche par défaut du jeu" }
           ]
         }
       ]

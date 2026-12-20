@@ -147,6 +147,8 @@ describe('Pont : un raccourci sur appui', () => {
   async function monter(clavier: Clavier, raccourci: string | null = 'lctrl+k') {
     const brut = JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, { colonne: unknown[] }> };
     if (raccourci) brut.modes.vol!.colonne[0] = { libelle: 'Raccourci', action: null, raccourci };
+    // Le fichier livré porte des raccourcis depuis #28 (le groupe Combat) : « aucun » se fabrique en les retirant.
+    else retirerRaccourcis(brut);
     fichier = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sc-xeneon-raccourci-')), 'boutons.json');
     fs.writeFileSync(fichier, JSON.stringify(brut));
     const jeton = nouveauJeton();
@@ -289,3 +291,12 @@ describe('l’auxiliaire Windows', () => {
     40_000,
   );
 });
+
+/** Retire tout raccourci d'un boutons.json brut, à toute profondeur : un bouton sans action ni raccourci devient un instrument. */
+function retirerRaccourcis(noeud: unknown): void {
+  if (Array.isArray(noeud)) for (const x of noeud) retirerRaccourcis(x);
+  else if (noeud && typeof noeud === 'object') {
+    delete (noeud as Record<string, unknown>).raccourci;
+    for (const x of Object.values(noeud)) retirerRaccourcis(x);
+  }
+}

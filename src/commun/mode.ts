@@ -16,15 +16,16 @@ export interface TramePourMode {
 const PAR_OPERATEUR: Record<string, Mode> = {
   ACTOR_OPERATOR_MODE_MINING: 'minage',
   ACTOR_OPERATOR_MODE_SALVAGE: 'recuperation',
-  ACTOR_OPERATOR_MODE_COMBAT: 'combat',
-  ACTOR_OPERATOR_MODE_TURRET: 'combat',
-  ACTOR_OPERATOR_MODE_MISSILE: 'combat',
+  // Le combat n'a plus de page à lui (#28) : canons, tourelle et missiles montrent le vol.
+  ACTOR_OPERATOR_MODE_COMBAT: 'vol',
+  ACTOR_OPERATOR_MODE_TURRET: 'vol',
+  ACTOR_OPERATOR_MODE_MISSILE: 'vol',
 };
 
 /**
  * - pas de partie actor : null (pas de joueur, on garde le mode affiché) ;
  * - à pied ou en EVA : à pied ;
- * - assis : selon le mode d'opérateur du siège (minage, récupération, combat pour
+ * - assis : selon le mode d'opérateur du siège (minage, récupération, et vol pour
  *   COMBAT, TURRET et MISSILE) — une tourelle habitée peut n'envoyer aucune partie
  *   vehicle, d'où la lecture du siège avant celle du véhicule ;
  * - sinon, aux commandes d'un véhicule : vol (FLIGHT, QUANTUM_NAVIGATION,

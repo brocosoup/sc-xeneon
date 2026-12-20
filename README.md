@@ -12,7 +12,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
 
-État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions, le tableau (la télémétrie de chaque page sur un seul écran, dans les boutons et à droite, et toutes les actions du jeu rangées dans les pages de mode) et les raccourcis clavier sont faits.
+État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions, le tableau (la télémétrie de chaque page sur un seul écran, dans les boutons et à droite, et toutes les actions du jeu rangées dans les pages de mode), les raccourcis clavier et le combat dans la page vol, par l'API ou par les touches par défaut du jeu, sont faits.
 
 ## Installation
 
@@ -118,7 +118,7 @@ Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui do
 La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quitter sc-xeneon ».
 
 L'écran affiche :
-- à gauche, les modes (à pied, vol, combat, minage, récupération). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
+- à gauche, les modes (à pied, vol, minage, récupération). Le combat n'a plus de page à lui : aux canons, aux missiles ou en tourelle, l'écran montre le vol, qui porte les commandes de combat (voir « Le combat »). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
 - la pastille d'état : pont injoignable, jeu fermé, menu, en jeu, flux figé, passphrase refusée… ;
 - le contrat suivi : objectif courant et progression ;
 - une page de boutons par mode : un bouton peut porter la valeur de son champ, et un instrument (un champ sans action) l'affiche avec sa jauge ;
@@ -154,14 +154,14 @@ Chaque page porte aussi :
   - `ligne` : les valeurs à la suite, dans la tête du tableau (le vaisseau, le lieu, les FPS). Une seule, en première position.
 
   Une tuile est un identifiant de champ, comme `"vitesse"`, ou un objet `{ "champ": "qt_etat", "action": "v_toggle_qdrive_engagement", "trace": true }`. Les identifiants sont ceux de [src/commun/champs.ts](src/commun/champs.ts). Une section peut aussi être le nom d'une section partagée, écrite une fois sous `sections` à la racine du fichier. Un test vérifie que chaque tableau tient à l'écran sans défiler ;
-- `groupes_actions` : des listes nommées d'actions, `[{ "titre": "Combat", "actions": ["v_set_guns_mode", …] }]`, montrées en tête de la liste « Actions » de la page. Une action d'un groupe reste aussi dans sa catégorie du jeu. Une action que le jeu ne liste pas n'est pas montrée, et le pont l'écrit en console à la lecture de la liste. La page combat porte le groupe « Combat » : les 36 actions de combat du jeu, aucune ne tire ;
+- `groupes_actions` : des listes nommées d'actions, `[{ "titre": "Combat", "actions": ["v_set_guns_mode", …] }]`, montrées en tête de la liste « Actions » de la page. Une action d'un groupe reste aussi dans sa catégorie du jeu. Une action que le jeu ne liste pas n'est pas montrée, et le pont l'écrit en console à la lecture de la liste. La page vol porte le groupe « Combat » : les 36 actions de combat du jeu, aucune ne tire ;
 - `categories` : les catégories du jeu que la liste « Actions » de la page range. Une catégorie qu'aucune page ne nomme, par exemple après une mise à jour du jeu, va dans la page `categorie_inconnue` (racine, `vol` par défaut).
 
 Une tuile inconnue est ignorée avec un avertissement en console. Le reste du fichier s'applique.
 
 Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs.
 
-Les noms d'action viennent du plugin StarDeck de CIG. Les 102 que nomme `boutons.json` (boutons, tuiles, voyants et groupes) figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés.
+Les noms d'action viennent du plugin StarDeck de CIG. Les 102 que nomme `boutons.json` (boutons, tuiles, voyants et groupes) figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste. Ceux des armes à main tapent la touche par défaut du jeu : Repool, Underbarrel, Reload UB, Lower, Customise, Zero ± (voir « Le combat »). Les autres restent grisés : Chat, Accept, Decline, Drop, Camera, Tractor ±, Rescue, Left, Right.
 
 ### Le panneau de droite : le tableau, le journal, les actions
 
@@ -216,7 +216,22 @@ Pour ce que l'API n'offre pas, un bouton peut taper une combinaison de touches, 
 - **Envoi** : `SendInput` de Windows, en codes de balayage, par un processus PowerShell auxiliaire. Il démarre avec l'appli, seulement si un bouton a un raccourci, et compile un petit appel à `user32` (Add-Type). Aucun module natif n'est ajouté. Si Star Citizen tournait en administrateur, Windows bloquerait ces touches sans le dire.
 - **Simulation** : rien n'est tapé, l'appui réussit, et le pont l'écrit en console.
 
-Les touches par défaut du jeu sont dans ses archives, pas dans `actionmaps.xml`, qui ne garde que les changements du joueur : `boutons.json` n'en invente aucune, et le fichier livré n'a aucun raccourci.
+Les touches par défaut du jeu sont dans ses archives, pas dans `actionmaps.xml`, qui ne garde que les changements du joueur : `boutons.json` n'en invente aucune. Celles du fichier livré ont été lues le 2026-12-20 dans `Data.p4k`, fichier `Data/Libs/Config/defaultProfile.xml`, en lecture seule. **Une touche changée dans le jeu ne suit pas** : il faut alors changer le raccourci du bouton.
+
+### Le combat
+
+Le combat n'est plus une page à part : il vit dans la page vol, avec le reste du vaisseau. Ce que l'API offre part par l'API ; le reste part par la touche par défaut du jeu.
+
+- **Groupe « Combat » de la grille** :
+  - par l'API : Guns (`v_set_guns_mode`, allumé aux canons), Flight mode (`v_set_flight_mode`, allumé aux commandes de vol), Gimbals (`v_weapon_gimbals_state_toggle`, allumé quand les cardans sont verrouillés) ;
+  - par le clavier : Decoy `h` et Noise `j` (lancer de leurre et de brouilleur, avec leurs charges restantes), Hostile `5` et Attacker `4` (cible hostile suivante, assaillant suivant), Unlock `lalt+t` (lâcher la cible).
+- **Section « Weapons » du tableau** : les réglages d'armes de l'API, en voyants qu'on touche (tir décalé, lignes de précision, pip unique, pip de retard, pip qui s'efface, interface agrandie), et le repli de la convergence.
+- **À pied** : les boutons des armes à main tapent aussi la touche par défaut : Repool `lalt+1`, Underbarrel `u`, Reload UB `lalt+b`, Zero + `pgup`, Zero − `pgdn`, Lower `lalt+r`, Customise `j`. Drop n'a aucune touche par défaut et reste grisé.
+
+Ce qui n'y est pas, et pourquoi :
+- **Le tir et le lancement de missile** : le jeu les met à la souris (`mouse1`), qu'un raccourci ne tape pas. Une touche se tient 50 ms et ne se répète pas : un tir maintenu n'est pas possible, et il ne le sera pas.
+- **Le mode missile** : l'API ne l'offre pas, et le jeu ne lui donne aucune touche par défaut.
+- Pas vérifié dans le jeu : que les leurres et les cycles de cible partent bien sur un appui de 50 ms. Le jeu déclenche le leurre à l'appui et le cycle de cible au relâcher, si l'appui dure moins de 0,25 s.
 
 ### La liste réelle : `npm run actions:exporter`
 
@@ -283,6 +298,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - un double appui ne tape qu'une fois, et les raccourcis sont freinés avec les actions ;
   - rien n'est tapé en simulation ;
   - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
+- le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne vise la souris ; une page en grille tient en cinq groupes de huit boutons au plus ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;

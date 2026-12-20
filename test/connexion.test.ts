@@ -276,7 +276,7 @@ describe('connexion au service de télémétrie', () => {
     c.on('synthese', (s) => {
       if (!s.contrat) return;
       if (revisions.at(-1) !== s.contrat.revision) revisions.push(s.contrat.revision);
-      // Une révision nouvelle peut attendre ses détails une trame ; pas davantage.
+      // Ici les détails voyagent avec la première trame de chaque révision : jamais d'attente.
       if (s.contrat.enAttente) enAttente++;
     });
     c.demarrer();

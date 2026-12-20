@@ -623,10 +623,12 @@ function construireCote(): void {
   document.querySelectorAll<HTMLElement>('#vues .onglet').forEach((el) => el.classList.toggle('actif', el.dataset.vue === vue));
   journal.hidden = vue !== 'journal';
   infos.hidden = vue === 'journal';
-  toutes.hidden = vue !== 'actions';
   // Les actions prennent la place des boutons de la page seulement quand il y en a à montrer :
-  // jeu fermé, la liste est inconnue, et masquer la page laissait l'écran vide (#32).
-  $<HTMLElement>('#centre').classList.toggle('masque', vue === 'actions' && etat.actions.liste !== null);
+  // jeu fermé, la liste est inconnue, et masquer la page laissait l'écran vide (#32). Le calque
+  // des actions reste alors caché : vide mais posé sur la page, il avalait ses appuis (#32).
+  const actionsMontrees = vue === 'actions' && etat.actions.liste !== null;
+  toutes.hidden = !actionsMontrees;
+  $<HTMLElement>('#centre').classList.toggle('masque', actionsMontrees);
 
   const sections = sectionsDe(mode);
   const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;

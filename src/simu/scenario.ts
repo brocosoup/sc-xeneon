@@ -58,10 +58,11 @@ function acteur(p: Phase, k: number, premiere: boolean): ActorFrame {
   return {
     vitals: {
       health: { current: p.evenements?.includes('GAME_EVENT_TYPE_ACTOR_DOWNED') ? 18 : 100, max: 100 },
-      oxygen: { current: 98, max: 100 },
+      // Comme le jeu réel : l'oxygène sur 0 à 1, le reste sur 0 à 100 (#17).
+      oxygen: { current: 0.98, max: 1 },
       hunger: { current: 64, max: 100 },
       thirst: { current: 41, max: 100 },
-      body_temperature: { current: 36.8, max: 42 },
+      body_temperature: { current: 36.8, max: 100 },
       heart_rate: 70 + 10 * Math.sin(k / 20),
       gravity: p.loco === 'ACTOR_LOCOMOTION_STATE_EVA' ? 0 : 1,
       pressure: 1,

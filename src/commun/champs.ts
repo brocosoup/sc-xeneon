@@ -67,6 +67,13 @@ export interface Champ {
   index?: number;
   /** Pour une jauge : ne pas dessiner de barre (une température n'a pas de « plein »). */
   sansBarre?: boolean;
+  /**
+   * Pour une jauge : se lire en pourcentage de son maximum, affichage et seuils compris.
+   * L'échelle d'une jauge ne se devine pas : le jeu envoie l'oxygène sur 0 à 1 et la
+   * santé sur 0 à 100 (relevé du 2026-12-20, #17). Seule une échelle mesurée s'y range.
+   * Le texte, les seuils et `nombre` sont alors en pourcentage ; la barre reste `current / max`.
+   */
+  pourcentDuMax?: boolean;
 }
 
 const DEPLOIEMENT = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_';
@@ -203,7 +210,8 @@ export const CHAMPS: readonly Champ[] = [
 
   // --- joueur : constantes ---
   { id: 'sante', libelle: 'Health', chemin: `${AV}.health`, format: 'jauge', bas: { alerte: 50, danger: 25 } },
-  { id: 'oxygene', libelle: 'Blood O2', chemin: `${AV}.oxygen`, format: 'jauge', unite: '%', bas: { alerte: 90, danger: 80 } },
+  // Le jeu l'envoie sur 0 à 1 : { current: 1, max: 1 } à pleine saturation (#17).
+  { id: 'oxygene', libelle: 'Blood O2', chemin: `${AV}.oxygen`, format: 'jauge', unite: '%', pourcentDuMax: true, bas: { alerte: 90, danger: 80 } },
   { id: 'faim', libelle: 'Food', chemin: `${AV}.hunger`, format: 'jauge', bas: { alerte: 30, danger: 15 } },
   { id: 'soif', libelle: 'Water', chemin: `${AV}.thirst`, format: 'jauge', bas: { alerte: 30, danger: 15 } },
   { id: 'temperature_corps', libelle: 'Body temp', chemin: `${AV}.body_temperature`, format: 'jauge', unite: '°C', decimales: 1, sansBarre: true },
@@ -444,14 +452,18 @@ export function formater(c: Champ, l: Lecture): Affichage {
     }
     case 'jauge': {
       const g = (typeof v === 'object' && v !== null ? v : {}) as { current?: number; max?: number };
-      const cur = nombreFini(g.current ?? 0);
+      const brut = nombreFini(g.current ?? 0);
       const max = nombreFini(g.max ?? 0);
-      if (cur === null) return TIRET;
+      if (brut === null) return TIRET;
+      // En pourcentage du maximum : sans maximum, la valeur ne veut rien dire.
+      if (c.pourcentDuMax && !(max && max > 0)) return TIRET;
+      const cur = c.pourcentDuMax ? (100 * brut) / max! : brut;
       return {
         texte: cur.toFixed(c.decimales ?? 0),
         unite: c.unite ?? '',
         niveau: niveauSeuils(c, cur),
-        barre: !c.sansBarre && max && max > 0 ? Math.min(1, Math.max(0, cur / max)) : undefined,
+        // Sur la valeur brute : `cur` est déjà en pourcentage quand `pourcentDuMax`.
+        barre: !c.sansBarre && max && max > 0 ? Math.min(1, Math.max(0, brut / max)) : undefined,
         nombre: cur,
       };
     }

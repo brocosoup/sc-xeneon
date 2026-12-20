@@ -126,7 +126,7 @@ L'écran affiche :
 
 Si le pont ne peut pas démarrer (configuration illisible, adresse refusée), l'écran s'ouvre quand même, avec la pastille « ERROR » et la raison.
 
-Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison. Si le jeu répond mais que la liste ne se lit pas, un cadre orange le dit en haut du journal. Le pont réessaie seul toutes les 5 s, et un appui sur le cadre relance la lecture, au plus une fois par seconde.
+Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un bouton qui ouvre une vue de l'appli (`vue`) porte « in app » et n'envoie rien au jeu. Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison. Si le jeu répond mais que la liste ne se lit pas, un cadre orange le dit en haut du journal. Le pont réessaie seul toutes les 5 s, et un appui sur le cadre relance la lecture, au plus une fois par seconde.
 
 L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. La page n'a aucun accès au système.
 
@@ -256,7 +256,7 @@ Chaque bouton fait quelque chose (#30) :
 
 - **dans l'appli** : Pit menu ouvre la liste Actions de la page, à droite. Rien ne part au jeu.
 
-Pas vérifié dans le jeu : que la molette envoyée par `SendInput` agisse sur le rayon tracteur.
+Pas vérifié dans le jeu : que la molette envoyée par `SendInput` agisse sur le rayon tracteur. Windows peut remettre un cran de molette à la fenêtre sous le pointeur plutôt qu'à la fenêtre active, et la garde ne vérifie que la fenêtre active : si le pointeur est sur le Xeneon, le cran peut s'y perdre.
 
 ### La liste réelle : `npm run actions:exporter`
 

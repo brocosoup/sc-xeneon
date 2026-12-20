@@ -14,7 +14,6 @@ const TRACES: Record<string, string> = {
   casque: '<path d="M10 30c0-10 6-18 14-18s14 8 14 18v6H10z"/><path d="M14 26h20"/>',
   visiere: '<path d="M8 22c0-8 7-14 16-14s16 6 16 14"/><path d="M10 26c4 4 24 4 28 0M16 32l4 8M24 32l2 8M32 32l-2 8"/>',
   rejouer: '<path d="M38 24a14 14 0 1 1-4-10"/><path d="M36 6v8h-8"/>',
-  menu: '<circle cx="24" cy="24" r="14"/><circle cx="24" cy="24" r="4"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6"/>',
   chat: '<path d="M8 10h32v20H22l-8 8v-8H8z"/><path d="M16 20h2M23 20h2M30 20h2"/>',
   oui: '<path d="M10 25l9 9 19-20"/>',
   non: '<path d="M12 12l24 24M36 12L12 36"/>',

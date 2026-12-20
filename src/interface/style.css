@@ -327,9 +327,6 @@ html, body {
 .colonne-b .btn { left: 365px; width: 258px; padding-left: 140px; }
 /* La roue couvre la moitié gauche de ces boutons : la légende suit le texte. */
 .colonne-b .btn .legende:not(:empty) { left: 140px; }
-/* Pit menu, en haut : la roue n'atteint pas cette hauteur, son contenu se centre dans le bouton. */
-.colonne-b .btn.haut { padding-left: 60px; }
-.colonne-b .btn.haut .legende:not(:empty) { left: 60px; }
 .etroit { position: absolute; }
 
 .curseur {

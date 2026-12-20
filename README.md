@@ -146,7 +146,7 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;
 - `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier » ;
 - `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"carburant_qt"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé ;
-- `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu. Pit menu, à pied, ouvre ainsi la liste Actions de la page.
+- `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu.
 
 Chaque page porte aussi :
 - `infos` : les sections du tableau de droite, toutes affichées ensemble. Une section a un `titre`, des `tuiles` et un `style` :
@@ -254,7 +254,7 @@ Chaque bouton fait quelque chose (#30) :
   | Camera | `f4` | `thirdperson` |
   | Fire mode | `b` | `weapon_change_firemode` |
 
-- **dans l'appli** : Pit menu ouvre la liste Actions de la page à la place de ses boutons, et **Back** les rend. Rien ne part au jeu. Jeu fermé, la liste est inconnue : les boutons restent, et le panneau le dit.
+Pit menu, qui ouvrait la liste Actions de l'appli, est retiré (#32) : l'onglet **Actions** y mène déjà, et Chat, Accept et Decline se partagent sa colonne.
 
 Pas vérifié dans le jeu : que la molette envoyée par `SendInput` agisse sur le rayon tracteur. Windows peut remettre un cran de molette à la fenêtre sous le pointeur plutôt qu'à la fenêtre active, et la garde ne vérifie que la fenêtre active : si le pointeur est sur le Xeneon, le cran peut s'y perdre.
 
@@ -324,7 +324,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - rien n'est tapé en simulation ;
   - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
 - le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne clique ; une page en grille tient en cinq groupes de huit boutons au plus ;
-- la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu n'envoie rien au jeu ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
+- la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu retiré (#32) ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;

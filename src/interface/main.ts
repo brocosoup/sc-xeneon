@@ -214,10 +214,10 @@ function construireMaquette(page: PageMode, mode: Mode): string {
   return [
     construireRoue(page, mode),
     `<div class="colonne-b">`,
-    b('pit_menu', 'haut', 'top:25px;height:140px'),
-    b('chat', '', 'top:185px;height:145px'),
-    b('accept', '', 'top:347px;height:145px'),
-    b('decline', '', 'top:510px;height:145px'),
+    // Sans Pit menu (#32), les trois boutons se partagent la colonne.
+    b('chat', '', 'top:25px;height:198px'),
+    b('accept', '', 'top:241px;height:197px'),
+    b('decline', '', 'top:456px;height:199px'),
     `</div>`,
     b('repool', 'grand', 'left:655px;top:25px;width:232px;height:305px'),
     b('underbarrel', 'horizontal', 'left:655px;top:348px;width:232px;height:142px'),
@@ -715,7 +715,7 @@ function construireActions(mode: Mode): void {
   const p = pageActions(active.actions, etat.pageCategorie, PAR_PAGE_ACTIONS);
   etat.pageCategorie = p.page;
   const pages = p.pages > 1 ? `<button class="page" data-sens="-1">‹</button><span>${p.page + 1}/${p.pages}</span><button class="page" data-sens="1">›</button>` : '';
-  // « Back » rend la page : Pit menu, caché avec elle, ne peut plus refermer la vue (#32).
+  // « Back » rend la page, comme l'onglet Actions, mais sous la main, près de la liste (#32).
   toutes.innerHTML = `<h2>${echapper(libelleCategorie(active.categorie))}<span class="pages">${pages}<button class="retour">Back</button></span></h2><div class="grille-actions">${p.actions
     .map((a) => {
       const marques = `${a.holdable ? ' maintenable' : ''}${ACTIONS_A_CONFIRMER.has(a.action_name) ? ' a-confirmer' : ''}`;

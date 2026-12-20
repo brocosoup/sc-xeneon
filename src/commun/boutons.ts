@@ -210,7 +210,7 @@ function validerGroupesActions(brut: unknown, ou: string, erreurs: string[], ave
   const groupes: GroupeActions[] = [];
   brut.forEach((g, i) => {
     const o = (typeof g === 'object' && g !== null ? g : {}) as Record<string, unknown>;
-    if (!texte(o.titre) || !Array.isArray(o.actions) || !o.actions.every((a) => typeof a === 'string' && NOM_ACTION.test(a))) {
+    if (!texte(o.titre) || o.titre.trim() === '' || !Array.isArray(o.actions) || !o.actions.every((a) => typeof a === 'string' && NOM_ACTION.test(a))) {
       erreurs.push(`${ou}[${i}] : { titre: texte, actions: [noms d'action] } attendu`);
       return;
     }

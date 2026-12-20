@@ -35,7 +35,7 @@ describe('groupes_actions : validation', () => {
   });
 
   it('refuse une forme fausse : pas une liste, pas de titre, un nom d’action qui n’en est pas un', () => {
-    for (const mauvais of [{}, [{ actions: ['v_lights'] }], [{ titre: 'x', actions: 'v_lights' }], [{ titre: 'x', actions: ['v lights'] }], [{ titre: 'x', actions: [3] }]]) {
+    for (const mauvais of [{}, [{ actions: ['v_lights'] }], [{ titre: '  ', actions: ['v_lights'] }], [{ titre: 'x', actions: 'v_lights' }], [{ titre: 'x', actions: ['v lights'] }], [{ titre: 'x', actions: [3] }]]) {
       const r = charger((b) => {
         b.modes.vol!.groupes_actions = mauvais;
       });

@@ -62,6 +62,8 @@ export class Pont {
   private session = 0;
   private derniereDemande = 0;
   private derniereReconnexion = 0;
+  /** Les actions de groupe absentes du jeu déjà écrites en console. */
+  private absentesSignalees = '';
   private donnees: Donnees | null = null;
   private donneesAEnvoyer = false;
   private minuterieRelance: NodeJS.Timeout | undefined;
@@ -233,7 +235,10 @@ export class Pont {
           };
           // Un nom de groupe que le jeu ne liste pas : mal écrit, ou retiré par une mise à jour.
           const absentes = this.boutons.config ? actionsDeGroupeAbsentes(this.boutons.config, this.actions.liste!) : [];
-          if (absentes.length) console.log(`boutons.json : groupes_actions, absentes de la liste du jeu : ${absentes.join(', ')}`);
+          // Une fois par changement : la liste se relit à chaque reconnexion.
+          const texteAbsentes = absentes.join(', ');
+          if (texteAbsentes && texteAbsentes !== this.absentesSignalees) console.log(`boutons.json : groupes_actions, absentes de la liste du jeu : ${texteAbsentes}`);
+          this.absentesSignalees = texteAbsentes;
         }
         this.serveur.diffuser({ type: 'actions', actions: this.actions });
       });

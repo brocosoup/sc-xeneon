@@ -320,9 +320,11 @@ export class Pont {
     this.clavier.envoyer(r.touches).then(
       ({ statut, message }) => {
         this.declencheur.terminer(cleRaccourci(r.texte), decision.jeton);
-        // Le clavier part quand même, jeu fermé : la télémétrie peut être coupée, jeu ouvert.
+        // Le clavier part quand même, port fermé : la télémétrie peut être coupée, jeu ouvert.
         // Mais s'il n'a pas trouvé le jeu au premier plan et que rien n'écoute sur le port, le
-        // jeu est fermé : « Game not focused » ferait chercher une fenêtre qui n'existe pas.
+        // refus se dit comme la pastille, « hors ligne » : le plus souvent, le jeu est fermé,
+        // et « Game not focused » ferait chercher une fenêtre qui n'existe pas. Jeu ouvert
+        // télémétrie coupée, la pastille dit déjà « jeu fermé » : l'écran reste cohérent.
         repondre(r.texte, statut === 'PAS_DE_FOCUS' && this.codeJeu === 'jeu_ferme' ? 'HORS_LIGNE' : statut, message);
       },
       (e: unknown) => {

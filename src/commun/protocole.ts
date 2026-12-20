@@ -51,7 +51,8 @@ export type MessagePont =
  *   EN_COURS (la même action attend encore sa réponse), MAINTIEN_INTERDIT (maintien
  *   demandé sur une action qui ne se maintient pas), ERREUR (appel gRPC en échec) ;
  * - ceux d'un raccourci clavier : OK, PAS_DE_FOCUS (Star Citizen n'est pas la fenêtre
- *   active : rien n'est tapé), CLAVIER_INDISPONIBLE (pas de Windows, ou auxiliaire
+ *   active : rien n'est tapé), HORS_LIGNE (le même refus quand rien n'écoute non plus sur le
+ *   port de télémétrie, #32), CLAVIER_INDISPONIBLE (pas de Windows, ou auxiliaire
  *   impossible à lancer), NON_CONFIGURE (ce bouton n'a pas de raccourci dans boutons.json),
  *   FREINEE, EN_COURS, ERREUR.
  * Une valeur inconnue d'une version future du jeu arrive telle quelle.

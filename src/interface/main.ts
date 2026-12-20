@@ -314,7 +314,7 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
     const t = document.getElementById('emote-centre');
     if (t) t.textContent = bouton.libelle;
   }
-  // Une vue de l'appli (Pit menu, #30) : comme les boutons de la tête du panneau, rien ne part au jeu.
+  // Une vue de l'appli (`vue`, #30) : comme les boutons de la tête du panneau, rien ne part au jeu.
   if (bouton.vue) {
     ouvrirVue(bouton.vue);
     return;

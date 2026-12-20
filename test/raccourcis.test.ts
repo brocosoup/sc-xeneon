@@ -18,6 +18,8 @@ import { disponibilite, legendeRaccourci, libelleStatut } from '../src/interface
 import { cleRaccourci, Declencheur } from '../src/pont/declencheur';
 import { ClavierSimule, ClavierWindows, clavierParDefaut, SCRIPT_AUXILIAIRE, type Clavier, type StatutClavier } from '../src/pont/clavier';
 import { Pont } from '../src/pont/pont';
+import { demarrerFauxJeu, type FauxJeu } from '../src/simu/faux-jeu';
+import { scenarioSynthetique } from '../src/simu/scenario';
 import { nouveauJeton } from '../src/pont/serveur-interface';
 
 const BOUTONS = path.resolve(__dirname, '../config/boutons.json');
@@ -105,7 +107,7 @@ describe('boutons.json : `raccourci`', () => {
     expect(avec({ action: 'v_lights', vue: 'actions' })).toMatchObject({ ok: false });
     expect(avec({ action: null, raccourci: 'f1', vue: 'journal' })).toMatchObject({ ok: false });
     expect(avec({ action: null, vue: 'inventaire' })).toMatchObject({ ok: false });
-    const b: Bouton = { libelle: 'Pit menu', action: null, vue: 'actions' };
+    const b: Bouton = { libelle: 'Actions', action: null, vue: 'actions' };
     expect(disponibilite(b, null)).toBe('vue');
     expect(disponibilite(b, [])).toBe('vue');
   });
@@ -157,13 +159,16 @@ class FauxClavier implements Clavier {
 describe('Pont : un raccourci sur appui', () => {
   let pont: Pont | undefined;
   let fichier: string | undefined;
+  let faux: FauxJeu | undefined;
   afterEach(async () => {
     await pont?.arreter();
+    await faux?.arreter();
+    faux = undefined;
     if (fichier) fs.rmSync(path.dirname(fichier), { recursive: true, force: true });
     pont = fichier = undefined;
   });
 
-  async function monter(clavier: Clavier, raccourci: string | null = 'lctrl+k', passphrase = 'secret-du-test') {
+  async function monter(clavier: Clavier, raccourci: string | null = 'lctrl+k', passphrase = 'secret-du-test', adresse = '127.0.0.1:1') {
     const brut = JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, { colonne: unknown[] }> };
     if (raccourci) brut.modes.vol!.colonne[0] = { libelle: 'Raccourci', action: null, raccourci };
     // Le fichier livré porte des raccourcis depuis #28 (le groupe Combat) : « aucun » se fabrique en les retirant.
@@ -173,7 +178,7 @@ describe('Pont : un raccourci sur appui', () => {
     const jeton = nouveauJeton();
     // Aucun jeu : un raccourci ne passe pas par la télémétrie.
     pont = new Pont({
-      connexion: { adresse: '127.0.0.1:1', passphrase, figeApresMs: 5000, relanceApresFigeMs: 0, attenteMinMs: 50, attenteMaxMs: 200 },
+      connexion: { adresse, passphrase, figeApresMs: 5000, relanceApresFigeMs: 0, attenteMinMs: 50, attenteMaxMs: 200 },
       simulation: false,
       jeton,
       fichierBoutons: fichier,
@@ -238,15 +243,41 @@ describe('Pont : un raccourci sur appui', () => {
     ws.close();
   });
 
-  it('jeu fermé (rien sur le port) : le même refus se dit hors ligne, pas « pas au premier plan » (#32)', async () => {
+  /** Attend que la connexion au jeu atteigne l'un de ces états, au plus 3 s. */
+  async function etatJeu(...codes: string[]): Promise<string> {
+    for (let i = 0; i < 60 && !codes.includes(pont!.connexion.etat.code); i++) await pause(50);
+    return pont!.connexion.etat.code;
+  }
+  const appuyerRaccourci = async (ws: WebSocket, resultats: unknown[]) => {
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 5 }));
+    for (let i = 0; i < 40 && resultats.length === 0; i++) await pause(25);
+  };
+
+  it('rien sur le port (jeu fermé) : le même refus se dit hors ligne, pas « pas au premier plan » (#32)', async () => {
     const clavier = new FauxClavier('PAS_DE_FOCUS');
     const { ws, resultats } = await monter(clavier);
-    await pause(150);
-    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 5 }));
-    await pause(150);
+    expect(await etatJeu('jeu_ferme')).toBe('jeu_ferme');
+    await appuyerRaccourci(ws, resultats);
     // Le clavier a quand même été essayé : jeu ouvert télémétrie coupée, il aurait tapé.
     expect(clavier.envois).toEqual(['lctrl+k']);
     expect(resultats.map((r) => r.statut)).toEqual(['HORS_LIGNE']);
+    ws.close();
+  });
+
+  it('rien sur le port, mais le clavier a tapé : OK reste OK (#32)', async () => {
+    const { ws, resultats } = await monter(new FauxClavier());
+    expect(await etatJeu('jeu_ferme')).toBe('jeu_ferme');
+    await appuyerRaccourci(ws, resultats);
+    expect(resultats.map((r) => r.statut)).toEqual(['OK']);
+    ws.close();
+  });
+
+  it('jeu joint, fenêtre pas au premier plan : le refus reste « pas au premier plan » (#32)', async () => {
+    faux = await demarrerFauxJeu({ passphrase: 'secret-du-test', trames: scenarioSynthetique(), intervalleMs: 20 });
+    const { ws, resultats } = await monter(new FauxClavier('PAS_DE_FOCUS'), 'lctrl+k', 'secret-du-test', `127.0.0.1:${faux.port}`);
+    expect(['connecte', 'menu', 'en_jeu']).toContain(await etatJeu('connecte', 'menu', 'en_jeu'));
+    await appuyerRaccourci(ws, resultats);
+    expect(resultats.map((r) => r.statut)).toEqual(['PAS_DE_FOCUS']);
     ws.close();
   });
 

@@ -78,6 +78,40 @@ function amenerDevant(): void {
   f.setAlwaysOnTop(false);
 }
 
+/**
+ * Rend la barre de titre glissable (#24). Windows ne déplace pas une fenêtre qui ne peut
+ * pas devenir active : elle le devient le temps que le curseur est sur la barre de titre,
+ * et cesse de l'être dès qu'il entre dans la page, quitte la barre ou que le déplacement
+ * s'achève. Un appui dans la page ne prend donc jamais le focus au jeu ; seul le geste
+ * de fenêtre, sur la barre, le prend.
+ */
+function permettreGlisser(f: BrowserWindow): void {
+  if (process.platform !== 'win32') return;
+  const WM_NCMOUSEMOVE = 0x00a0;
+  const WM_MOUSEMOVE = 0x0200;
+  const WM_NCMOUSELEAVE = 0x02a2;
+  const WM_ENTERSIZEMOVE = 0x0231;
+  const WM_EXITSIZEMOVE = 0x0232;
+  const HTCAPTION = 2;
+  let activable = false;
+  // Pendant le déplacement, Windows envoie WM_NCMOUSELEAVE : rendre la fenêtre inactivable
+  // à ce moment-là annule le déplacement (mesuré au banc). On attend sa fin.
+  let enDeplacement = false;
+  const poser = (oui: boolean) => {
+    if (enDeplacement || oui === activable || f.isDestroyed()) return;
+    activable = oui;
+    f.setFocusable(oui);
+  };
+  f.hookWindowMessage(WM_NCMOUSEMOVE, (wParam) => poser(wParam.readUInt32LE(0) === HTCAPTION));
+  f.hookWindowMessage(WM_MOUSEMOVE, () => poser(false));
+  f.hookWindowMessage(WM_NCMOUSELEAVE, () => poser(false));
+  f.hookWindowMessage(WM_ENTERSIZEMOVE, () => (enDeplacement = true));
+  f.hookWindowMessage(WM_EXITSIZEMOVE, () => {
+    enDeplacement = false;
+    poser(false);
+  });
+}
+
 /** Un carré orange de 16 px, dessiné ici : le dépôt n'embarque aucune image d'icône. */
 function poserIcone(): void {
   const cote = 16;
@@ -140,6 +174,7 @@ async function demarrer(): Promise<void> {
     },
   });
   principale = fenetre;
+  if (!pleinEcran) permettreGlisser(fenetre);
   // La page ne navigue nulle part et n'ouvre aucune fenêtre.
   fenetre.webContents.on('will-navigate', (e) => e.preventDefault());
   fenetre.webContents.on('will-redirect', (e) => e.preventDefault());

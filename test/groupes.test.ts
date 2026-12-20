@@ -1,4 +1,4 @@
-// #15 : des groupes nommés d'actions en tête de l'onglet « Actions », en plus des
+// #15 : des groupes nommés d'actions en tête de la liste « Actions », en plus des
 // catégories du jeu. Le groupe « Combat » de la page combat en est le premier.
 
 import fs from 'node:fs';
@@ -63,7 +63,7 @@ describe('groupes_actions : validation', () => {
   });
 });
 
-describe('groupes_actions : l’onglet Actions', () => {
+describe('groupes_actions : la liste Actions', () => {
   const liste = [
     a('v_weapon_gimbals_state_toggle', 'spaceship_weapons'),
     a('v_power_toggle_weapons', 'spaceship_power'),

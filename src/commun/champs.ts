@@ -74,6 +74,12 @@ export interface Champ {
    * Le texte, les seuils et `nombre` sont alors en pourcentage ; la barre reste `current / max`.
    */
   pourcentDuMax?: boolean;
+  /**
+   * Bornes d'une échelle, dans l'unité affichée, pour un nombre ou une jauge sans « plein »
+   * (une température, une pression) : la jauge place un repère entre les deux au lieu de
+   * se remplir (#26). Une valeur hors bornes reste affichée, le repère s'arrête au bord.
+   */
+  echelle?: [number, number];
 }
 
 const DEPLOIEMENT = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_';
@@ -108,7 +114,7 @@ export const CHAMPS: readonly Champ[] = [
   { id: 'altitude_radar', libelle: 'Radar alt', chemin: `${VI}.radar_altitude`, format: 'distance' },
   { id: 'vitesse_verticale', libelle: 'Vertical speed', chemin: `${VI}.vertical_speed_indicator`, format: 'nombre', unite: 'm/s', decimales: 1 },
   { id: 'densite', libelle: 'Atmo density', chemin: `${VI}.atmospheric_density`, format: 'nombre', unite: 'kg/m³', decimales: 3 },
-  { id: 'g', libelle: 'G-force', chemin: `${VI}.g_meter.current`, format: 'nombre', unite: 'G', decimales: 1 },
+  { id: 'g', libelle: 'G-force', chemin: `${VI}.g_meter.current`, format: 'nombre', unite: 'G', decimales: 1, echelle: [-5, 10] },
   { id: 'g_max', libelle: 'Peak G', chemin: `${VI}.g_meter.max`, format: 'nombre', unite: 'G', decimales: 1 },
   { id: 'hydrogene', libelle: 'H2 fuel', chemin: `${VI}.hydrogen_fuel`, format: 'ratio', bas: BAS_CARBURANT },
   { id: 'carburant_qt', libelle: 'QT fuel', chemin: `${VI}.quantum_fuel`, format: 'ratio', optionnel: true, bas: BAS_CARBURANT },
@@ -214,14 +220,15 @@ export const CHAMPS: readonly Champ[] = [
   { id: 'oxygene', libelle: 'Blood O2', chemin: `${AV}.oxygen`, format: 'jauge', unite: '%', pourcentDuMax: true, bas: { alerte: 90, danger: 80 } },
   { id: 'faim', libelle: 'Food', chemin: `${AV}.hunger`, format: 'jauge', bas: { alerte: 30, danger: 15 } },
   { id: 'soif', libelle: 'Water', chemin: `${AV}.thirst`, format: 'jauge', bas: { alerte: 30, danger: 15 } },
-  { id: 'temperature_corps', libelle: 'Body temp', chemin: `${AV}.body_temperature`, format: 'jauge', unite: '°C', decimales: 1, sansBarre: true },
-  { id: 'pouls', libelle: 'Heart rate', chemin: `${AV}.heart_rate`, format: 'nombre', unite: 'bpm', haut: { alerte: 140, danger: 170 } },
-  { id: 'gravite', libelle: 'Gravity', chemin: `${AV}.gravity`, format: 'nombre', unite: 'G', decimales: 2 },
-  { id: 'pression', libelle: 'Pressure', chemin: `${AV}.pressure`, format: 'nombre', unite: 'atm', decimales: 2 },
+  // Le max de 100 n'est pas un « plein » : la jauge se lit sur l'échelle du corps humain.
+  { id: 'temperature_corps', libelle: 'Body temp', chemin: `${AV}.body_temperature`, format: 'jauge', unite: '°C', decimales: 1, sansBarre: true, echelle: [33, 41] },
+  { id: 'pouls', libelle: 'Heart rate', chemin: `${AV}.heart_rate`, format: 'nombre', unite: 'bpm', haut: { alerte: 140, danger: 170 }, echelle: [40, 200] },
+  { id: 'gravite', libelle: 'Gravity', chemin: `${AV}.gravity`, format: 'nombre', unite: 'G', decimales: 2, echelle: [0, 2] },
+  { id: 'pression', libelle: 'Pressure', chemin: `${AV}.pressure`, format: 'nombre', unite: 'atm', decimales: 2, echelle: [0, 2] },
   { id: 'intoxication', libelle: 'Intoxication', chemin: `${AV}.intoxication_level`, format: 'compte', haut: { alerte: 2, danger: 3 } },
 
   // --- joueur : environnement ---
-  { id: 'temperature_ext', libelle: 'Outside temp', chemin: 'actor.environment.external_temperature', format: 'nombre', unite: '°C' },
+  { id: 'temperature_ext', libelle: 'Outside temp', chemin: 'actor.environment.external_temperature', format: 'nombre', unite: '°C', echelle: [-80, 80] },
   { id: 'radiation', libelle: 'Radiation', chemin: 'actor.environment.ambient_radiation_rate', format: 'nombre', decimales: 2 },
   booleen('respirable', 'Breathable', 'actor.environment.breathable_atmosphere'),
 
@@ -259,14 +266,14 @@ export const CHAMPS: readonly Champ[] = [
   { id: 'etat_jeu', libelle: 'Game', chemin: 'game.state', format: 'enum', prefixe: 'GAME_STATE_' },
   booleen('menu', 'Menu open', 'game.menu_open'),
   { id: 'mode_jeu', libelle: 'Game mode', chemin: 'game.game_mode', format: 'texte' },
-  { id: 'fps', libelle: 'FPS', chemin: `${DBG}.fps`, format: 'nombre', bas: { alerte: 30, danger: 20 } },
+  { id: 'fps', libelle: 'FPS', chemin: `${DBG}.fps`, format: 'nombre', unite: 'fps', bas: { alerte: 30, danger: 20 } },
   { id: 'trame_ms', libelle: 'Frame', chemin: `${DBG}.frame_time_ms`, format: 'nombre', unite: 'ms', decimales: 1 },
   { id: 'principal_ms', libelle: 'Main thread', chemin: `${DBG}.main_thread_ms`, format: 'nombre', unite: 'ms', decimales: 1 },
   { id: 'rendu_ms', libelle: 'Render thread', chemin: `${DBG}.render_thread_ms`, format: 'nombre', unite: 'ms', decimales: 1 },
   { id: 'gpu_ms', libelle: 'GPU', chemin: `${DBG}.gpu_ms`, format: 'nombre', unite: 'ms', decimales: 1, optionnel: true },
   { id: 'vram', libelle: 'VRAM', chemin: `${DBG}.vram.used_mb`, format: 'compte', unite: 'MB' },
   { id: 'vram_budget', libelle: 'VRAM budget', chemin: `${DBG}.vram.budget_mb`, format: 'compte', unite: 'MB' },
-  { id: 'ping', libelle: 'Ping', chemin: `${DBG}.network.ping_ms`, format: 'nombre', unite: 'ms', haut: { alerte: 150, danger: 300 } },
+  { id: 'ping', libelle: 'Ping', chemin: `${DBG}.network.ping_ms`, format: 'nombre', unite: 'ms', haut: { alerte: 150, danger: 300 }, echelle: [0, 300] },
   { id: 'perte', libelle: 'Packet loss', chemin: `${DBG}.network.packet_loss_percent`, format: 'nombre', unite: '%', decimales: 1, haut: { alerte: 1, danger: 5 } },
   { id: 'debit_entrant', libelle: 'Net in', chemin: `${DBG}.network.bits_per_second_in`, format: 'compte', unite: 'bit/s' },
   { id: 'debit_sortant', libelle: 'Net out', chemin: `${DBG}.network.bits_per_second_out`, format: 'compte', unite: 'bit/s' },
@@ -374,6 +381,8 @@ export interface Affichage {
   niveau: Niveau;
   /** 0–1 pour une barre ; absent sans barre. */
   barre?: number;
+  /** La barre est un repère sur l'échelle du champ, pas un remplissage. */
+  repere?: boolean;
   /** Annonciateur en *_FLASHING. */
   clignote?: boolean;
   /** Valeur numérique, pour les traces. */
@@ -394,9 +403,24 @@ function niveauSeuils(c: Champ, v: number): Niveau {
   return 'normal';
 }
 
+/** Le repère d'une valeur sur l'échelle du champ, ou rien si le champ n'en a pas. */
+function surEchelle(c: Champ, v: number): Pick<Affichage, 'barre' | 'repere'> {
+  if (!c.echelle) return {};
+  const [min, max] = c.echelle;
+  if (!(max > min)) return {};
+  return { barre: Math.min(1, Math.max(0, (v - min) / (max - min))), repere: true };
+}
+
+/**
+ * Au-delà, ce n'est pas une mesure : le jeu envoie le plus grand float (3,4·10³⁸) quand il
+ * n'a pas de valeur, par exemple l'altitude radar sans sol sous le vaisseau, relevée le
+ * 2026-12-20. Elle s'affiche « — », comme une valeur absente.
+ */
+const SENTINELLE_FLOAT = 1e38;
+
 const nombreFini = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && Math.abs(n) < SENTINELLE_FLOAT ? n : null;
 };
 
 export function formaterDistance(m: number): { texte: string; unite: string } {
@@ -436,7 +460,7 @@ export function formater(c: Champ, l: Lecture): Affichage {
     case 'nombre': {
       const n = nombreFini(v);
       if (n === null) return TIRET;
-      return { texte: n.toFixed(c.decimales ?? 0), unite: c.unite ?? '', niveau: niveauSeuils(c, n), nombre: n };
+      return { texte: n.toFixed(c.decimales ?? 0), unite: c.unite ?? '', niveau: niveauSeuils(c, n), nombre: n, ...surEchelle(c, n) };
     }
     case 'compte': {
       if (c.calcul === 'alimentation') break;
@@ -465,6 +489,8 @@ export function formater(c: Champ, l: Lecture): Affichage {
         // Sur la valeur brute : `cur` est déjà en pourcentage quand `pourcentDuMax`.
         barre: !c.sansBarre && max && max > 0 ? Math.min(1, Math.max(0, brut / max)) : undefined,
         nombre: cur,
+        // Une échelle l'emporte sur le « plein » : la température du corps a un max de 100.
+        ...surEchelle(c, cur),
       };
     }
     case 'booleen':

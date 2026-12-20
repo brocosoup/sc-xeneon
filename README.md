@@ -12,7 +12,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
 
-État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions, le panneau d'infos (toute la télémétrie publiée et toutes les actions du jeu, rangées dans les pages de mode) et les raccourcis clavier sont faits.
+État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions, le tableau (la télémétrie de chaque page sur un seul écran, dans les boutons et à droite, et toutes les actions du jeu rangées dans les pages de mode) et les raccourcis clavier sont faits.
 
 ## Installation
 
@@ -121,7 +121,8 @@ L'écran affiche :
 - à gauche, les modes (à pied, vol, combat, minage, récupération). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
 - la pastille d'état : pont injoignable, jeu fermé, menu, en jeu, flux figé, passphrase refusée… ;
 - le contrat suivi : objectif courant et progression ;
-- une page de boutons par mode, et à droite un panneau à onglets : le journal des événements (le plus récent en haut), les infos de la page, et « Actions » (voir « Le panneau de droite »).
+- une page de boutons par mode : un bouton peut porter la valeur de son champ, et un instrument (un champ sans action) l'affiche avec sa jauge ;
+- à droite, le tableau : toute la télémétrie de la page sur un seul écran, sans onglet. Deux boutons de sa tête ouvrent à sa place le journal des événements et « Actions » (voir « Le panneau de droite »).
 
 Si le pont ne peut pas démarrer (configuration illisible, adresse refusée), l'écran s'ouvre quand même, avec la pastille « ERROR » et la raison.
 
@@ -143,32 +144,39 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `a_verifier: true` : association supposée, à confirmer dans le jeu ;
 - `note` : texte libre ;
 - `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;
-- `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier ».
+- `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier » ;
+- `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"carburant_qt"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé.
 
 Chaque page porte aussi :
-- `infos` : les onglets du panneau de droite, après le journal. Un onglet a un `titre` et des `tuiles`. Une tuile est un identifiant de champ, comme `"vitesse"`, ou un objet `{ "champ": "qt_etat", "action": "v_toggle_qdrive_engagement", "trace": true }`. Les identifiants sont ceux de [src/commun/champs.ts](src/commun/champs.ts). Un onglet peut aussi être le nom d'un onglet partagé, écrit une fois sous `onglets` à la racine du fichier ;
-- `groupes_actions` : des listes nommées d'actions, `[{ "titre": "Combat", "actions": ["v_set_guns_mode", …] }]`, montrées en tête de l'onglet « Actions » de la page. Une action d'un groupe reste aussi dans sa catégorie du jeu. Une action que le jeu ne liste pas n'est pas montrée, et le pont l'écrit en console à la lecture de la liste. La page combat porte le groupe « Combat » : les 36 actions de combat du jeu, aucune ne tire ;
-- `categories` : les catégories du jeu que l'onglet « Actions » de la page range. Une catégorie qu'aucune page ne nomme, par exemple après une mise à jour du jeu, va dans la page `categorie_inconnue` (racine, `vol` par défaut).
+- `infos` : les sections du tableau de droite, toutes affichées ensemble. Une section a un `titre`, des `tuiles` et un `style` :
+  - `tuiles` (par défaut) : une case par champ, avec sa valeur et sa jauge ;
+  - `voyants` : une pastille par champ, allumée ou éteinte. Seulement pour les états tout-ou-rien : booléens, disponibilités, annonciateurs ;
+  - `ligne` : les valeurs à la suite, dans la tête du tableau (le vaisseau, le lieu, les FPS). Une seule, en première position.
+
+  Une tuile est un identifiant de champ, comme `"vitesse"`, ou un objet `{ "champ": "qt_etat", "action": "v_toggle_qdrive_engagement", "trace": true }`. Les identifiants sont ceux de [src/commun/champs.ts](src/commun/champs.ts). Une section peut aussi être le nom d'une section partagée, écrite une fois sous `sections` à la racine du fichier. Un test vérifie que chaque tableau tient à l'écran sans défiler ;
+- `groupes_actions` : des listes nommées d'actions, `[{ "titre": "Combat", "actions": ["v_set_guns_mode", …] }]`, montrées en tête de la liste « Actions » de la page. Une action d'un groupe reste aussi dans sa catégorie du jeu. Une action que le jeu ne liste pas n'est pas montrée, et le pont l'écrit en console à la lecture de la liste. La page combat porte le groupe « Combat » : les 36 actions de combat du jeu, aucune ne tire ;
+- `categories` : les catégories du jeu que la liste « Actions » de la page range. Une catégorie qu'aucune page ne nomme, par exemple après une mise à jour du jeu, va dans la page `categorie_inconnue` (racine, `vol` par défaut).
 
 Une tuile inconnue est ignorée avec un avertissement en console. Le reste du fichier s'applique.
 
 Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs.
 
-Les noms d'action viennent du plugin StarDeck de CIG. Les 89 qu'emploie `boutons.json` figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés.
+Les noms d'action viennent du plugin StarDeck de CIG. Les 102 que nomme `boutons.json` (boutons, tuiles, voyants et groupes) figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés.
 
-### Le panneau de droite : journal, infos, actions
+### Le panneau de droite : le tableau, le journal, les actions
 
-Le panneau de droite a des onglets. Le premier est le journal. Viennent ensuite les onglets d'infos de la page, puis « Actions ».
+Le tableau montre toute la télémétrie de la page à la fois, sans onglet. Sa tête porte la ligne de la page (le vaisseau, le lieu et les FPS ; à pied, le joueur et ses aUEC) et deux boutons, **Log** et **Actions**, qui ouvrent le journal ou la liste des actions à la place du tableau. Un second appui sur le même bouton rend le tableau.
 
-- **Infos** : chaque tuile montre un champ de la télémétrie (vitesse, altitudes, carburants, boucliers par face, saut quantique, énergie, annonciateurs, IFCS, armes et contre-mesures, constantes du joueur, lieu, CrimeStat, réseau, FPS…). Le catalogue en compte plus de 130 : tout ce que les `.proto` publient, sauf ce qui s'affiche déjà ailleurs (journal, contrat) et la liste des armes, résumée en armes prêtes et installées. Une valeur que le jeu n'envoie pas s'affiche « — », jamais 0. Le jeu ne publie les statistiques réseau et FPS que si `server.game.telemetry.debug.displayinfo` est activé.
-- **Couleurs** : orange ou rouge sous un seuil (coque, boucliers, carburant, santé…), ou selon la gravité d'un annonciateur. Un annonciateur en `FLASHING` clignote. Le point d'un onglet prend la couleur de sa pire tuile.
-- **Onglet critique** : quand un onglet passe au rouge pour le vaisseau, les armes ou le corps, le panneau l'ouvre seul, une fois. Il ne le fait pas si le panneau a été touché dans les 10 dernières secondes. Un FPS ou un ping au rouge colore l'onglet mais ne l'ouvre pas.
-- **Tuiles actives**, marquées d'un coin :
-  - une tuile qui nomme une `action` l'envoie à l'appui, comme un bouton, freins compris. Le master mode passe au suivant, le saut quantique s'engage, une alimentation bascule ;
+- **Tuiles** : la valeur d'un champ, son icône et sa jauge. Un ratio se remplit ; un nombre qui a une échelle (température, pression, gravité, facteur de charge…) se lit par un repère sur cette échelle.
+- **Voyants** : les états tout-ou-rien en pastilles : alimentations, systèmes de vol, annonciateurs, respirabilité. Allumé en bleu, en orange ou rouge pour une alerte ; un annonciateur en `FLASHING` clignote.
+- **Ce qui n'est pas au tableau** : un champ qu'un bouton de la page affiche déjà n'y est pas répété (vitesse, altitude, carburants, coque, boucliers en vol). Les réglages de retour de force, les statistiques fines de performance et de réseau, et le détail de la session n'y sont plus : le catalogue en compte plus de 130 champs, tout ce que les `.proto` publient sauf ce qui s'affiche ailleurs (journal, contrat) et la liste des armes, et tout champ peut être ajouté à une section de `boutons.json`, dans la limite de la hauteur que le test vérifie. Une valeur que le jeu n'envoie pas s'affiche « — », jamais 0. Le jeu ne publie les statistiques réseau et FPS que si `server.game.telemetry.debug.displayinfo` est activé.
+- **Couleurs** : orange ou rouge sous un seuil (coque, boucliers, carburant, santé…), ou selon la gravité d'un annonciateur. Le titre d'une section prend la couleur de son pire champ.
+- **Tuiles et voyants actifs**, marqués d'un coin :
+  - un élément qui nomme une `action` l'envoie à l'appui, comme un bouton, freins compris. Le saut quantique s'engage, une alimentation ou un système de vol bascule, le pic de G se remet à zéro. La ligne de tête n'envoie rien ;
   - une trace change de fenêtre (10 s, 1 min, 5 min) ;
   - « Game link » relance la connexion au jeu tout de suite, au plus une fois par seconde ;
   - « Location » remonte la chaîne des lieux d'un niveau.
-- **Actions** : toutes les actions que le jeu accepte, rangées par catégorie, après les groupes de la page (`groupes_actions`). Les catégories de la page sont listées dans le panneau ; celle qu'on touche remplit le centre de l'écran. Un bouton y part par le même chemin qu'un bouton de `boutons.json`, avec les mêmes freins, le maintien et la confirmation de 1,5 s. Il s'allume si un bouton de `boutons.json` donne un voyant à la même action. Sans liste du jeu (jeu fermé), l'onglet le dit et ne montre aucun bouton.
+- **Actions** : toutes les actions que le jeu accepte, rangées par catégorie, après les groupes de la page (`groupes_actions`). Les catégories de la page sont listées dans le panneau ; celle qu'on touche remplit le centre de l'écran. Un bouton y part par le même chemin qu'un bouton de `boutons.json`, avec les mêmes freins, le maintien et la confirmation de 1,5 s. Il s'allume si un bouton de `boutons.json` donne un voyant à la même action. Sans liste du jeu (jeu fermé), le panneau le dit et ne montre aucun bouton.
 
 ### Les actions
 
@@ -279,7 +287,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;
   - une valeur absente s'affiche « — » ;
-  - chaque onglet de `boutons.json` tient à l'écran ;
+  - chaque tableau de `boutons.json` tient à l'écran, toutes sections ensemble ; un voyant ne porte qu'un état tout-ou-rien ;
   - chaque catégorie relevée dans le jeu est rangée dans une page ;
   - le pont pousse les données sans en-tête ni passphrase, dix fois par seconde au plus, et les vide quand le jeu se ferme ;
 - l'écran : le WebSocket refuse une connexion sans le bon jeton, et aucun message ne porte la passphrase. La liste d'actions et les voyants se vident quand le jeu se ferme. Chaque voyant de `boutons.json` suit un champ qui existe dans les `.proto`, avec une valeur qui existe dans son énumération.

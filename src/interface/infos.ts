@@ -1,13 +1,13 @@
-// Le panneau d'infos et l'onglet « Actions » : la logique sans DOM, testable seule.
+// Le tableau d'infos et la liste « Actions » : la logique sans DOM, testable seule.
 //
 // - les libellés des actions et catégories du jeu, qui n'ont pas de bouton écrit ;
 // - le découpage en pages d'une catégorie trop longue pour la grille ;
-// - le niveau d'alerte d'un onglet, et l'onglet critique qui remonte seul (comme la
-//   molette « Ship » de StarDeck), sauf si le joueur vient de toucher le panneau ;
+// - la hauteur du tableau, dont toutes les sections tiennent ensemble à l'écran (#26),
+//   et le niveau d'alerte d'une section, qui colore son titre ;
 // - les traces : les valeurs récentes d'un champ, sur 10 s, 60 s ou 5 min.
 
-import { CHAMPS_PAR_ID, formater, lireChamp, type Champ, type Niveau } from '../commun/champs';
-import { PREFIXE_GROUPE, type Onglet } from '../commun/boutons';
+import { CHAMPS_PAR_ID, formater, lireChamp, type Niveau } from '../commun/champs';
+import { PREFIXE_GROUPE, type Section } from '../commun/boutons';
 
 /** `v_ifcs_speed_limiter_up` → `IFCS speed limiter up` ; affiché en capitales par le CSS. */
 export function libelleAction(nom: string): string {
@@ -35,73 +35,88 @@ export function pageActions<T>(liste: readonly T[], page: number, parPage: numbe
   return { actions: liste.slice(p * parPage, (p + 1) * parPage), page: p, pages };
 }
 
-/** Un onglet d'infos tient 7 rangées de 3 cases sans défiler : 21 cases. */
-export const CASES_PAR_ONGLET = 21;
+/**
+ * Le tableau de droite, en pixels de la scène (#26). Toutes les sections s'affichent
+ * ensemble : la hauteur se compte, et main.ts pose ces mêmes valeurs en variables CSS.
+ */
+export const GEOMETRIE = {
+  /** Cases d'une rangée de tuiles. */
+  colonnes: 4,
+  /** Voyants d'une rangée. */
+  voyantsParRangee: 5,
+  /** Le titre d'une section, marge comprise. */
+  teteSection: 18,
+  tuile: 46,
+  voyant: 24,
+  /** Entre deux rangées d'une section. */
+  ecart: 4,
+  /** Entre deux sections. */
+  ecartSections: 6,
+  /** Le panneau : sa hauteur et sa marge intérieure (#cote). */
+  panneau: 630,
+  margePanneau: 14,
+  /** La tête du panneau (ligne, Log, Actions) et l'écart qui la suit. */
+  tete: 40,
+  ecartTete: 10,
+  /** Ce qui reste aux sections : 630 − 2 × 14 − 40 − 10 = 552 px. */
+  get hauteur(): number {
+    return this.panneau - 2 * this.margePanneau - this.tete - this.ecartTete;
+  },
+};
 
 /**
- * Cases occupées par une tuile : 3 pour une trace et les tuiles spéciales (une rangée),
+ * Cases occupées par une tuile : une rangée pour une trace et les tuiles spéciales,
  * 2 pour un texte ou un lieu (un nom de vaisseau tient), 1 sinon.
  */
-export function largeurTuile(t: Onglet['tuiles'][number]): 1 | 2 | 3 {
-  if (t.trace || t.champ === 'lien' || t.champ === 'navigation') return 3;
+export function largeurTuile(t: Section['tuiles'][number]): number {
+  if (t.trace || t.champ === 'lien' || t.champ === 'navigation') return GEOMETRIE.colonnes;
   const f = CHAMPS_PAR_ID.get(t.champ)?.format;
   return f === 'texte' || f === 'lieu' ? 2 : 1;
 }
 
-/** Cases d'un onglet, rangée incomplète comprise (une tuile ne se coupe pas en deux). */
-export function casesOnglet(o: Onglet): number {
+/** Rangées d'une section ; une tuile ne se coupe pas en deux. */
+export function rangeesSection(s: Section): number {
+  if (s.style === 'ligne' || s.tuiles.length === 0) return 0;
+  if (s.style === 'voyants') return Math.ceil(s.tuiles.length / GEOMETRIE.voyantsParRangee);
+  let rangees = 1;
   let rangee = 0;
-  let cases = 0;
-  for (const t of o.tuiles) {
+  for (const t of s.tuiles) {
     const l = largeurTuile(t);
-    if (rangee + l > 3) {
-      cases += 3 - rangee;
+    if (rangee + l > GEOMETRIE.colonnes) {
+      rangees += 1;
       rangee = 0;
     }
-    rangee = (rangee + l) % 3;
-    cases += l;
+    rangee += l;
   }
-  return cases;
+  return rangees;
+}
+
+/** Hauteur d'une section ; la ligne se dessine dans la tête du panneau, elle ne compte pas. */
+export function hauteurSection(s: Section): number {
+  const r = rangeesSection(s);
+  if (r === 0) return 0;
+  const h = s.style === 'voyants' ? GEOMETRIE.voyant : GEOMETRIE.tuile;
+  return GEOMETRIE.teteSection + r * h + (r - 1) * GEOMETRIE.ecart;
+}
+
+/** Hauteur du tableau entier : doit tenir dans GEOMETRIE.hauteur, sans défiler. */
+export function hauteurTableau(sections: readonly Section[]): number {
+  const h = sections.map(hauteurSection).filter((x) => x > 0);
+  return h.reduce((a, b) => a + b, 0) + Math.max(0, h.length - 1) * GEOMETRIE.ecartSections;
 }
 
 const RANG: Record<Niveau, number> = { danger: 3, alerte: 2, normal: 0, actif: 0, inactif: 0, absent: 0 };
 
-/** Le pire niveau parmi les tuiles d'un onglet : `danger`, `alerte` ou `normal`. */
-export function niveauOnglet(o: Onglet, donnees: unknown, retenir: (c: Champ) => boolean = () => true): 'danger' | 'alerte' | 'normal' {
+/** Le pire niveau parmi les champs d'une section : colore son titre. */
+export function niveauSection(s: Section, donnees: unknown): 'danger' | 'alerte' | 'normal' {
   let pire = 0;
-  for (const t of o.tuiles) {
+  for (const t of s.tuiles) {
     const c = CHAMPS_PAR_ID.get(t.champ);
-    if (!c || !retenir(c)) continue;
+    if (!c) continue;
     pire = Math.max(pire, RANG[formater(c, lireChamp(donnees, c)).niveau]);
     if (pire === 3) break;
   }
   return pire === 3 ? 'danger' : pire === 2 ? 'alerte' : 'normal';
-}
-
-/**
- * Ce qui peut faire remonter un onglet : le vaisseau, les armes, le corps. Pas les
- * statistiques de la session (FPS, ping) : un poste lent ne doit pas tirer le panneau
- * sur « Perf » en plein vol. Elles colorent leurs tuiles et le point de l'onglet.
- */
-export const COMPTE_POUR_REMONTEE = (c: Champ): boolean => !c.chemin.startsWith('game.');
-
-/** Après un toucher du panneau, rien ne remonte seul pendant ce délai. */
-export const CALME_APRES_TOUCHER_MS = 10_000;
-
-/**
- * L'onglet à afficher de lui-même : le premier qui vient de passer en `danger`, si le
- * joueur n'a pas touché le panneau depuis CALME_APRES_TOUCHER_MS. Un onglet resté en
- * danger ne remonte qu'une fois : le joueur peut en partir.
- */
-export function ongletARemonter(
-  avant: readonly string[],
-  maintenant: readonly string[],
-  dernierToucherMs: number,
-  heureMs: number,
-): number | null {
-  if (heureMs - dernierToucherMs < CALME_APRES_TOUCHER_MS) return null;
-  for (let i = 0; i < maintenant.length; i += 1) if (maintenant[i] === 'danger' && avant[i] !== 'danger') return i;
-  return null;
 }
 
 export const FENETRES_TRACE_S = [10, 60, 300] as const;

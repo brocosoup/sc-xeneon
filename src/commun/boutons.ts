@@ -42,9 +42,14 @@ export interface Bouton {
    * comme le ferait un clavier (src/commun/raccourcis.ts), forme normalisée.
    */
   raccourci?: string;
+  /**
+   * Un champ de champs.ts affiché dans le bouton : valeur, unité et jauge (#26). Sans
+   * action ni raccourci, le bouton n'envoie rien : c'est un instrument, pas un bouton grisé.
+   */
+  champ?: string;
 }
 
-/** Une case d'un onglet d'infos : un champ de champs.ts, ou une tuile spéciale. */
+/** Une case d'une section du tableau : un champ de champs.ts, ou une tuile spéciale. */
 export interface Tuile {
   champ: string;
   /** Un appui sur la tuile envoie cette action, par le même chemin qu'un bouton. */
@@ -53,8 +58,22 @@ export interface Tuile {
   trace?: boolean;
 }
 
-export interface Onglet {
+/**
+ * Comment une section se dessine (#26) :
+ * - `tuiles` : une case par champ, valeur et jauge ;
+ * - `voyants` : une pastille par champ, allumée ou non, pour les états tout-ou-rien ;
+ * - `ligne` : les valeurs à la suite, en tête du tableau (le vaisseau, le joueur).
+ */
+export const STYLES_SECTION = ['tuiles', 'voyants', 'ligne'] as const;
+export type StyleSection = (typeof STYLES_SECTION)[number];
+
+/** Les formats qu'un voyant sait montrer : un état, pas une valeur. */
+export const FORMATS_VOYANT = ['booleen', 'disponibilite', 'annonciateur'] as const;
+
+/** Une section du tableau de droite : toutes s'affichent ensemble, sans onglet (#26). */
+export interface Section {
   titre: string;
+  style: StyleSection;
   tuiles: Tuile[];
 }
 
@@ -106,12 +125,12 @@ export interface PageMode {
   emplacements?: Partial<Record<Emplacement, Bouton>>;
   /** Pour `grille` : des groupes, de gauche à droite. */
   groupes?: Groupe[];
-  /** Les onglets d'infos du panneau de droite, après le journal. */
-  infos: Onglet[];
-  /** Catégories de ListTriggerableActions rangées dans cette page (onglet « Actions »). */
+  /** Les sections du tableau de droite, toutes à l'écran à la fois. */
+  infos: Section[];
+  /** Catégories de ListTriggerableActions rangées dans cette page (liste « Actions »). */
   categories: string[];
   /**
-   * Listes nommées d'actions, montrées en tête de l'onglet « Actions » de la page, en plus
+   * Listes nommées d'actions, montrées en tête de la liste « Actions » de la page, en plus
    * des catégories du jeu : une action d'un groupe reste aussi dans sa catégorie (#15).
    */
   groupesActions: GroupeActions[];
@@ -186,6 +205,11 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     else if (maintien !== undefined) erreurs.push(`${ou}.maintien_ms : un raccourci ne se maintient pas`);
     else raccourci = r.texte;
   }
+  let champ: string | undefined;
+  if (o.champ !== undefined) {
+    if (!texte(o.champ) || !CHAMPS_PAR_ID.has(o.champ)) erreurs.push(`${ou}.champ : « ${String(o.champ)} » n'est pas un champ de src/commun/champs.ts`);
+    else champ = o.champ;
+  }
   return {
     libelle: texte(o.libelle) ? o.libelle : '?',
     icone: texte(o.icone) ? o.icone : undefined,
@@ -195,6 +219,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     note: texte(o.note) ? o.note : undefined,
     ...(maintien === undefined ? {} : { maintien_ms: maintien }),
     ...(raccourci === undefined ? {} : { raccourci }),
+    ...(champ === undefined ? {} : { champ }),
   };
 }
 
@@ -226,27 +251,37 @@ function validerGroupesActions(brut: unknown, ou: string, erreurs: string[], ave
 }
 
 /** Un champ inconnu est ignoré avec un avertissement : un fichier ancien ne casse rien. */
-function validerOnglets(
+function validerSections(
   brut: unknown,
   ou: string,
   erreurs: string[],
   avert: string[],
   partages: Record<string, unknown>,
-): Onglet[] {
+): Section[] {
   if (brut === undefined) return [];
   if (!Array.isArray(brut)) {
-    erreurs.push(`${ou} : une liste d'onglets est attendue`);
+    erreurs.push(`${ou} : une liste de sections est attendue`);
     return [];
   }
   return brut.flatMap((o, i) => {
-    // Un nom : l'onglet partagé de la racine (`onglets`), écrit une fois pour plusieurs pages.
+    // Un nom : la section partagée de la racine (`sections`), écrite une fois pour plusieurs pages.
     if (texte(o) && !(o in partages)) {
-      erreurs.push(`${ou}[${i}] : onglet partagé « ${o} » absent de « onglets »`);
+      erreurs.push(`${ou}[${i}] : section partagée « ${o} » absente de « sections »`);
       return [];
     }
-    const onglet = ((texte(o) ? partages[o] : o) ?? {}) as Record<string, unknown>;
+    const section = ((texte(o) ? partages[o] : o) ?? {}) as Record<string, unknown>;
+    const style = (section.style === undefined ? 'tuiles' : section.style) as StyleSection;
+    if (!(STYLES_SECTION as readonly unknown[]).includes(style)) {
+      erreurs.push(`${ou}[${i}].style : ${STYLES_SECTION.join(', ')} attendu`);
+      return [];
+    }
+    // La ligne se dessine dans la tête du tableau : il n'y en a qu'une, en premier.
+    if (style === 'ligne' && i > 0) {
+      erreurs.push(`${ou}[${i}] : une section « ligne » ne peut être que la première`);
+      return [];
+    }
     const tuiles: Tuile[] = [];
-    (Array.isArray(onglet.tuiles) ? onglet.tuiles : []).forEach((t, j) => {
+    (Array.isArray(section.tuiles) ? section.tuiles : []).forEach((t, j) => {
       const x = (typeof t === 'string' ? { champ: t } : (t ?? {})) as Record<string, unknown>;
       const lieu = `${ou}[${i}].tuiles[${j}]`;
       if (!texte(x.champ)) {
@@ -258,9 +293,18 @@ function validerOnglets(
         return;
       }
       if (x.action !== undefined && !texte(x.action)) erreurs.push(`${lieu}.action : texte attendu`);
+      // Un voyant est allumé ou éteint : il ne sait pas montrer un nombre ni un texte.
+      const format = CHAMPS_PAR_ID.get(x.champ)?.format;
+      if (style === 'voyants' && !(FORMATS_VOYANT as readonly (string | undefined)[]).includes(format)) {
+        erreurs.push(`${lieu} : « ${x.champ} » n'est pas un état tout-ou-rien, il ne va pas dans une section « voyants »`);
+        return;
+      }
+      if (x.trace === true && style !== 'tuiles') erreurs.push(`${lieu}.trace : une courbe ne va que dans une section « tuiles »`);
+      // La ligne de tête n'a pas de coin d'appui : elle n'envoie rien.
+      if (x.action !== undefined && style === 'ligne') erreurs.push(`${lieu}.action : la ligne de tête n'envoie pas d'action`);
       tuiles.push({ champ: x.champ, ...(texte(x.action) ? { action: x.action } : {}), ...(x.trace === true ? { trace: true } : {}) });
     });
-    return [{ titre: texte(onglet.titre) ? onglet.titre : `Info ${i + 1}`, tuiles }];
+    return [{ titre: texte(section.titre) ? section.titre : `Info ${i + 1}`, style, tuiles }];
   });
 }
 
@@ -274,7 +318,7 @@ export function validerBoutons(brut: unknown): ResultatValidation {
   }
   const modes = {} as Record<Mode, PageMode>;
   const dejaRangees = new Map<string, Mode>();
-  const brutPartages = (racine as { onglets?: unknown }).onglets;
+  const brutPartages = (racine as { sections?: unknown }).sections;
   const partages = (typeof brutPartages === 'object' && brutPartages !== null && !Array.isArray(brutPartages) ? brutPartages : {}) as Record<string, unknown>;
   for (const m of MODES) {
     const p = racine.modes[m] as Record<string, unknown> | undefined;
@@ -291,7 +335,7 @@ export function validerBoutons(brut: unknown): ResultatValidation {
         .map((b, i) => validerBouton(b, `modes.${m}.colonne[${i}]`, erreurs, avert))
         .filter((b): b is Bouton => !!b),
       disposition: p.disposition === 'maquette' ? 'maquette' : 'grille',
-      infos: validerOnglets(p.infos, `modes.${m}.infos`, erreurs, avert, partages),
+      infos: validerSections(p.infos, `modes.${m}.infos`, erreurs, avert, partages),
       categories: [],
       groupesActions: validerGroupesActions(p.groupes_actions, `modes.${m}.groupes_actions`, erreurs, avert),
     };

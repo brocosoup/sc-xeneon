@@ -58,7 +58,7 @@ export function actionsSimulation(exportee = lireListeExportee()): TriggerableAc
         liste.set(bouton.action, { action_name: bouton.action, category: 'simulation', holdable: false });
       }
     }
-    // Les groupes de l'onglet Actions (#15) aussi, pour qu'ils se voient sans le jeu.
+    // Les groupes de la liste Actions (#15) aussi, pour qu'ils se voient sans le jeu.
     for (const m of MODES) {
       for (const n of b.config.modes[m].groupesActions.flatMap((g) => g.actions)) {
         if (!liste.has(n)) liste.set(n, { action_name: n, category: 'simulation', holdable: false });

@@ -1,7 +1,7 @@
 /* Scène fixe de 2560×720 (Xeneon Edge), mise à l'échelle de la fenêtre par main.ts.
    Tactile : aucun état de survol, zones d'appui d'au moins 110 px, pas de sélection de texte.
-   Exception nommée : le panneau d'infos (onglets 46 px, tuiles 58 px) et la grille
-   « Actions » (100 px), qui doivent tenir vingt champs ou soixante actions à l'écran. */
+   Exception nommée : le tableau de droite (boutons de tête 40 px, tuiles 46 px, voyants 24 px)
+   et la grille « Actions » (100 px), qui doivent tenir toute la télémétrie ou soixante actions à l'écran. */
 
 :root {
   --fond: #07090b;
@@ -208,6 +208,64 @@ html, body {
   background: var(--alerte);
 }
 
+/* --- télémétrie : valeur, jauge et bornes, dans un bouton, un instrument ou une tuile (#26) --- */
+
+[data-niveau] { --teinte: #3fc8b6; }
+[data-niveau='actif'] { --teinte: var(--allume); }
+[data-niveau='inactif'] { --teinte: #59606a; }
+[data-niveau='absent'] { --teinte: #3a3f46; }
+[data-niveau='alerte'] { --teinte: var(--alerte); }
+[data-niveau='danger'] { --teinte: var(--danger); }
+
+.mesure { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
+.mesure .valeur { display: flex; align-items: baseline; justify-content: center; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.mesure .valeur b { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; }
+.mesure .valeur i { font-style: normal; font-size: 0.6em; font-weight: 400; color: var(--texte-doux); }
+[data-niveau='alerte'] .mesure .valeur b, [data-niveau='danger'] .mesure .valeur b { color: var(--teinte); }
+[data-niveau='absent'] .mesure .valeur b { color: #5d636b; }
+.jauge { position: relative; height: 6px; border-radius: 3px; background: #23282e; flex: none; }
+.jauge[hidden] { display: none; }
+.jauge .plein { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--teinte); box-shadow: 0 0 8px color-mix(in srgb, var(--teinte) 45%, transparent); }
+/* Une échelle sans « plein » : un repère sur un dégradé froid → chaud, pas un remplissage. */
+.jauge.a-repere { background: linear-gradient(90deg, #1f4a66, #23282e 45%, #23282e 55%, #6b3a22); }
+.jauge .repere { display: none; position: absolute; top: -4px; width: 4px; height: 14px; margin-left: -2px; border-radius: 1px; background: #f1f4f7; transform: skewX(-14deg); }
+.jauge.a-repere .repere { display: block; }
+.bornes { display: flex; justify-content: space-between; font-size: 10px; font-weight: 400; letter-spacing: 0.06em; color: #6c727a; }
+
+/* Un bouton qui porte un champ : l'icône rétrécit, la mesure prend le bas. */
+.btn.avec-mesure { gap: 6px; padding: 10px 14px; }
+.btn.avec-mesure .icone { width: 34px; height: 34px; }
+.btn.avec-mesure .mesure .valeur b { font-size: 19px; }
+.btn.avec-mesure.grand .icone { width: 64px; height: 64px; }
+.btn.avec-mesure.grand .mesure .valeur b { font-size: 30px; }
+.btn.avec-mesure.allume .jauge .plein { background: var(--allume); }
+
+/* Un instrument : une carte qui affiche, sans rien envoyer. */
+.btn.instrument {
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 12px 14px 12px;
+  text-align: left;
+  background: linear-gradient(180deg, #13181c, #0b0e11);
+  border-color: #283039;
+}
+.btn.instrument::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--teinte, #3a3f46);
+}
+.btn.instrument .tete { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 400; letter-spacing: 0.1em; color: var(--texte-doux); white-space: nowrap; overflow: hidden; }
+.btn.instrument .tete .icone { width: 22px; height: 22px; color: var(--teinte, var(--texte-doux)); }
+.btn.instrument .mesure { gap: 6px; }
+.btn.instrument .mesure .valeur { justify-content: flex-start; }
+.btn.instrument .mesure .valeur b { font-size: 30px; }
+.btn.instrument.appuye { transform: none; border-color: #283039; }
+
 /* --- colonne sous le rail, et contrat --- */
 
 #colonne { position: absolute; left: 197px; top: 25px; width: 270px; height: 470px; }
@@ -327,7 +385,7 @@ html, body {
 
 /* --- journal --- */
 
-#cote { position: absolute; left: 2014px; top: 25px; width: 530px; height: 630px; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+#cote { position: absolute; left: 2014px; top: 25px; width: 530px; height: var(--panneau-h); padding: var(--panneau-marge); display: flex; flex-direction: column; gap: var(--tete-ecart); overflow: hidden; }
 #journal { flex: 1; padding: 14px 24px 0; overflow: hidden; }
 #journal[hidden], #infos[hidden] { display: none; }
 #journal .vide-titre { font-size: 17px; font-weight: 600; }
@@ -405,12 +463,24 @@ html, body {
 }
 @keyframes confirmer { to { width: 100%; } }
 
-/* --- panneau : onglets --- */
+/* --- panneau : la tête (ligne du vaisseau ou du joueur, journal, actions) --- */
 
-#onglets { display: flex; flex-wrap: wrap; gap: 6px; }
+#tete { display: flex; align-items: center; gap: 8px; height: var(--tete-h); flex: none; }
+#ligne { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding-left: 4px; white-space: nowrap; overflow: hidden; }
+#ligne .element { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#ligne .element:first-child { flex-shrink: 0; max-width: 60%; }
+/* La dernière valeur (les FPS) est courte : elle ne se coupe jamais, le lieu cède la place. */
+#ligne .element:last-child { flex-shrink: 0; }
+#ligne .element .valeur b { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: #fff; text-transform: uppercase; }
+#ligne .element .valeur i { margin-left: 4px; font-size: 11px; font-style: normal; color: var(--texte-doux); text-transform: uppercase; }
+#ligne .element:not(:first-child) .valeur b { font-size: 14px; font-weight: 600; color: var(--texte-doux); }
+#ligne .element[data-niveau='alerte'] .valeur b { color: var(--alerte); }
+#ligne .element[data-niveau='danger'] .valeur b { color: var(--danger); }
+#ligne .sep { color: #4a5058; }
+#vues { display: flex; gap: 6px; flex: none; }
 .onglet {
   position: relative;
-  height: 46px;
+  height: var(--tete-h);
   padding: 0 14px;
   border: 1px solid var(--bord);
   border-radius: 10px;
@@ -422,56 +492,112 @@ html, body {
   text-transform: uppercase;
 }
 .onglet.actif { color: #fff; border-color: var(--allume); background: #16222b; }
-.onglet .point { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; display: none; }
-.onglet[data-niveau='alerte'] .point { display: block; background: var(--alerte); }
-.onglet[data-niveau='danger'] .point { display: block; background: var(--danger); }
 
-/* --- panneau : tuiles d'infos --- */
+/* --- panneau : le tableau, toutes les sections ensemble (#26) --- */
+/* Les hauteurs viennent de GEOMETRIE (infos.ts), posées en variables par main.ts : le test
+   qui vérifie que chaque tableau tient à l'écran compte avec les mêmes. */
 
 #infos { flex: 1; overflow: hidden; }
 #infos .vide-titre { font-size: 17px; font-weight: 600; padding: 10px; }
 #infos .vide-texte { font-size: 15px; color: var(--texte-doux); padding: 0 10px; text-transform: none; }
-.tuiles { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 58px; gap: 6px; }
+.tableau { display: flex; flex-direction: column; gap: var(--ecart-sections); }
+.section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--tete-section);
+  margin: 0;
+  padding-left: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #6f7680;
+  text-transform: uppercase;
+}
+/* Le titre se colore quand un champ de la section passe en alerte : il se voit de loin. */
+.section[data-niveau='alerte'] h3 { color: var(--alerte); }
+.section[data-niveau='danger'] h3 { color: var(--danger); }
+.tuiles { display: grid; grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr)); grid-auto-rows: var(--tuile-h); gap: var(--ecart-rangees); }
+.voyants { display: grid; grid-template-columns: repeat(var(--voyants-rangee), minmax(0, 1fr)); grid-auto-rows: var(--voyant-h); gap: var(--ecart-rangees); }
+
+/* Un voyant : une lampe et un nom, éteint par défaut ; allumé, alerte ou danger selon le champ. */
+.voyant {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid #252a30;
+  border-radius: 6px;
+  background: #0d1013;
+  color: #5d636b;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.voyant .lampe { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #2c3137; }
+.voyant .nom { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.voyant[data-niveau='normal'], .voyant[data-niveau='inactif'] { color: var(--texte-doux); }
+.voyant[data-niveau='actif'] { color: #dff4ff; border-color: #2c5568; background: #0f1c24; }
+.voyant[data-niveau='actif'] .lampe { background: var(--allume); box-shadow: 0 0 6px var(--allume); }
+.voyant[data-niveau='alerte'] { color: #ffe1a6; border-color: #6b5222; background: #211a0c; }
+.voyant[data-niveau='alerte'] .lampe { background: var(--alerte); box-shadow: 0 0 6px var(--alerte); }
+.voyant[data-niveau='danger'] { color: #ffd0cb; border-color: #7a2f2a; background: #2a110f; }
+.voyant[data-niveau='danger'] .lampe { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+.voyant.clignote { animation: clignote 0.8s steps(2, start) infinite; }
+.voyant.cliquable::after { content: ''; position: absolute; right: 3px; top: 3px; border: 3px solid transparent; border-top-color: var(--bord-fort); border-right-color: var(--bord-fort); }
+.voyant.appuye { transform: scale(0.96); border-color: #fff; }
+.voyant.reussi { border-color: var(--vert); }
+.voyant.refuse { border-color: var(--alerte); }
+.voyant .legende { display: none; }
+
 .tuile {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
   gap: 2px;
   min-width: 0;
-  padding: 4px 10px 6px;
+  padding: 4px 8px 4px 10px;
   border: 1px solid #2b3036;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #101316;
   color: var(--texte);
 }
+/* Le liseré de gauche porte le niveau, comme un instrument. */
+.tuile::before { content: ''; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--teinte, #3a3f46); }
 .tuile.l2 { grid-column: span 2; }
-.tuile.l3 { grid-column: span 3; }
-.tuile .nom { font-size: 12px; color: var(--texte-doux); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tuile .valeur { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; }
-.tuile .valeur b { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
-.tuile .valeur i { font-style: normal; font-size: 13px; color: var(--texte-doux); }
-.tuile .barre { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 4px; border-radius: 2px; background: #262b31; }
-.tuile .barre[hidden] { display: none; }
-.tuile .barre span { display: block; height: 100%; border-radius: 2px; background: currentColor; }
-.tuile[data-niveau='actif'] { color: var(--allume); border-color: #2c5568; }
-.tuile[data-niveau='inactif'] .valeur b { color: var(--texte-doux); }
-.tuile[data-niveau='absent'] .valeur b { color: #5d636b; }
-.tuile[data-niveau='alerte'] { color: var(--alerte); border-color: #6b5222; }
-.tuile[data-niveau='danger'] { color: var(--danger); border-color: #7a2f2a; }
+.tuile.l4 { grid-column: 1 / -1; }
+.tuile .nom { display: flex; align-items: center; gap: 5px; font-size: 10px; line-height: 12px; color: var(--texte-doux); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.tuile .nom .icone { width: 13px; height: 13px; flex: none; color: var(--teinte, var(--texte-doux)); }
+.tuile .nom span { overflow: hidden; text-overflow: ellipsis; }
+.tuile .mesure { gap: 2px; }
+.tuile .mesure .valeur { justify-content: flex-start; }
+.tuile .mesure .valeur b { font-size: 17px; line-height: 17px; }
+.tuile .jauge { height: 3px; }
+.tuile .jauge .repere { top: -3px; height: 9px; width: 3px; }
+.tuile .bornes { display: none; }
+.tuile[data-niveau='actif'] { border-color: #2c5568; }
+.tuile[data-niveau='actif'] .mesure .valeur b { color: var(--allume); }
+.tuile[data-niveau='inactif'] .mesure .valeur b { color: var(--texte-doux); }
+.tuile[data-niveau='alerte'] { border-color: #6b5222; }
+.tuile[data-niveau='danger'] { border-color: #7a2f2a; }
 .tuile.clignote { animation: clignote 0.8s steps(2, start) infinite; }
 /* Le fond clignote, pas la tuile : le nom et la valeur restent lisibles. */
 @keyframes clignote { to { background: #3a1714; } }
 /* Une tuile qui fait quelque chose à l'appui porte un coin. */
-.tuile.cliquable::after { content: ''; position: absolute; right: 6px; top: 6px; border: 5px solid transparent; border-top-color: var(--bord-fort); border-right-color: var(--bord-fort); }
+.tuile.cliquable::after { content: ''; position: absolute; right: 4px; top: 4px; border: 4px solid transparent; border-top-color: var(--bord-fort); border-right-color: var(--bord-fort); }
 .tuile.appuye { transform: scale(0.97); border-color: #fff; }
 .tuile.reussi { border-color: var(--vert); }
 .tuile.refuse { border-color: var(--alerte); }
-.tuile .legende { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: var(--alerte); text-transform: uppercase; }
+.tuile .legende { position: absolute; right: 8px; bottom: 4px; font-size: 10px; color: var(--alerte); text-transform: uppercase; }
 .tuile .legende:empty { display: none; }
-.tuile .trace { position: absolute; right: 22px; top: 10px; width: 52%; height: 30px; }
+/* Une tuile à trace a déjà son graphique : la courbe remplace la jauge. */
+.tuile.avec-trace .jauge { display: none; }
+.tuile .trace { position: absolute; right: 20px; top: 5px; width: 62%; height: 30px; }
 .tuile .trace polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0.8; }
-.tuile .fenetre { position: absolute; right: 22px; bottom: 6px; font-size: 11px; color: var(--texte-doux); }
+.tuile .fenetre { position: absolute; right: 20px; bottom: 3px; font-size: 10px; color: var(--texte-doux); }
 
 /* --- onglet « Actions » : catégories à droite, grille au centre --- */
 

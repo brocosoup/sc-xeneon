@@ -338,7 +338,7 @@ describe('actions du jeu rangées par page', () => {
   const config: ConfigBoutons = {
     categorieInconnue: 'vol',
     modes: Object.fromEntries(
-      MODES.map((m) => [m, { titre: m, colonne: [], disposition: 'grille', infos: [], categories: m === 'vol' ? ['spaceship_power', 'spaceship_movement'] : m === 'combat' ? ['spaceship_weapons'] : [] }]),
+      MODES.map((m) => [m, { titre: m, colonne: [], disposition: 'grille', infos: [], groupesActions: [], categories: m === 'vol' ? ['spaceship_power', 'spaceship_movement'] : m === 'combat' ? ['spaceship_weapons'] : [] }]),
     ) as unknown as ConfigBoutons['modes'],
   };
   const liste = [

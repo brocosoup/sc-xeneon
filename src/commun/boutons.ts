@@ -110,7 +110,20 @@ export interface PageMode {
   infos: Onglet[];
   /** Catégories de ListTriggerableActions rangées dans cette page (onglet « Actions »). */
   categories: string[];
+  /**
+   * Listes nommées d'actions, montrées en tête de l'onglet « Actions » de la page, en plus
+   * des catégories du jeu : une action d'un groupe reste aussi dans sa catégorie (#15).
+   */
+  groupesActions: GroupeActions[];
 }
+
+export interface GroupeActions {
+  titre: string;
+  actions: string[];
+}
+
+/** La clé d'un groupe dans la liste des catégories : aucune catégorie du jeu ne commence ainsi. */
+export const PREFIXE_GROUPE = 'groupe:';
 
 export interface ConfigBoutons {
   modes: Record<Mode, PageMode>;
@@ -185,6 +198,33 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
   };
 }
 
+/** Un nom d'action raisonnable, comme le pont l'exige à l'envoi. */
+const NOM_ACTION = /^[A-Za-z0-9_.-]{1,128}$/;
+
+function validerGroupesActions(brut: unknown, ou: string, erreurs: string[], avert: string[]): GroupeActions[] {
+  if (brut === undefined) return [];
+  if (!Array.isArray(brut)) {
+    erreurs.push(`${ou} : liste de { titre, actions } attendue`);
+    return [];
+  }
+  const groupes: GroupeActions[] = [];
+  brut.forEach((g, i) => {
+    const o = (typeof g === 'object' && g !== null ? g : {}) as Record<string, unknown>;
+    if (!texte(o.titre) || o.titre.trim() === '' || !Array.isArray(o.actions) || !o.actions.every((a) => typeof a === 'string' && NOM_ACTION.test(a))) {
+      erreurs.push(`${ou}[${i}] : { titre: texte, actions: [noms d'action] } attendu`);
+      return;
+    }
+    if (groupes.some((x) => x.titre === o.titre)) {
+      avert.push(`${ou}[${i}] : titre « ${o.titre} » déjà pris dans la page, groupe ignoré`);
+      return;
+    }
+    const actions = [...new Set(o.actions as string[])];
+    if (actions.length < o.actions.length) avert.push(`${ou}[${i}] : action en double, gardée une fois`);
+    groupes.push({ titre: o.titre, actions });
+  });
+  return groupes;
+}
+
 /** Un champ inconnu est ignoré avec un avertissement : un fichier ancien ne casse rien. */
 function validerOnglets(
   brut: unknown,
@@ -253,6 +293,7 @@ export function validerBoutons(brut: unknown): ResultatValidation {
       disposition: p.disposition === 'maquette' ? 'maquette' : 'grille',
       infos: validerOnglets(p.infos, `modes.${m}.infos`, erreurs, avert, partages),
       categories: [],
+      groupesActions: validerGroupesActions(p.groupes_actions, `modes.${m}.groupes_actions`, erreurs, avert),
     };
     if (p.categories !== undefined && (!Array.isArray(p.categories) || !p.categories.every(texte))) {
       erreurs.push(`modes.${m}.categories : liste de noms de catégorie attendue`);
@@ -321,9 +362,23 @@ export function actionsDeLaPage<A extends { action_name: string; category: strin
     parCategorie.set(a.category, l);
   }
   const ordre = c.modes[mode].categories;
-  return [...parCategorie]
-    .sort(([a], [b]) => (ordre.includes(a) ? ordre.indexOf(a) : 999) - (ordre.includes(b) ? ordre.indexOf(b) : 999) || a.localeCompare(b))
-    .map(([categorie, actions]) => ({ categorie, actions }));
+  // Les groupes d'abord, dans l'ordre du fichier, avec les seules actions que le jeu a listées.
+  const parNom = new Map(liste.map((a) => [a.action_name, a]));
+  const groupes = c.modes[mode].groupesActions
+    .map((g) => ({ categorie: `${PREFIXE_GROUPE}${g.titre}`, actions: g.actions.flatMap((n) => parNom.get(n) ?? []) }))
+    .filter((g) => g.actions.length > 0);
+  return [
+    ...groupes,
+    ...[...parCategorie]
+      .sort(([a], [b]) => (ordre.includes(a) ? ordre.indexOf(a) : 999) - (ordre.includes(b) ? ordre.indexOf(b) : 999) || a.localeCompare(b))
+      .map(([categorie, actions]) => ({ categorie, actions })),
+  ];
+}
+
+/** Les noms d'actions des groupes que la liste du jeu ne contient pas : nom mal écrit, ou retiré du jeu. */
+export function actionsDeGroupeAbsentes(c: ConfigBoutons, liste: readonly { action_name: string }[]): string[] {
+  const connues = new Set(liste.map((a) => a.action_name));
+  return [...new Set(MODES.flatMap((m) => c.modes[m].groupesActions.flatMap((g) => g.actions)))].filter((n) => !connues.has(n));
 }
 
 /** Tous les boutons d'une configuration, avec un identifiant stable pour les voyants. */

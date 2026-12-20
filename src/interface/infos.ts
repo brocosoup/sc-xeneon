@@ -7,7 +7,7 @@
 // - les traces : les valeurs récentes d'un champ, sur 10 s, 60 s ou 5 min.
 
 import { CHAMPS_PAR_ID, formater, lireChamp, type Champ, type Niveau } from '../commun/champs';
-import type { Onglet } from '../commun/boutons';
+import { PREFIXE_GROUPE, type Onglet } from '../commun/boutons';
 
 /** `v_ifcs_speed_limiter_up` → `IFCS speed limiter up` ; affiché en capitales par le CSS. */
 export function libelleAction(nom: string): string {
@@ -21,6 +21,8 @@ export function libelleAction(nom: string): string {
 
 /** `spaceship_movement` → `Movement` ; `player_emotes` → `Emotes`. */
 export function libelleCategorie(nom: string): string {
+  // Un groupe de boutons.json garde le titre que le joueur lui a donné.
+  if (nom.startsWith(PREFIXE_GROUPE)) return nom.slice(PREFIXE_GROUPE.length);
   const sans = nom.replace(/^(spaceship|player|seat)_/, '');
   const t = (sans || nom).replace(/_/g, ' ');
   return nom === 'seat_general' ? 'Seat' : t.charAt(0).toUpperCase() + t.slice(1);

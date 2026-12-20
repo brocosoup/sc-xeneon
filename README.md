@@ -147,6 +147,7 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 
 Chaque page porte aussi :
 - `infos` : les onglets du panneau de droite, après le journal. Un onglet a un `titre` et des `tuiles`. Une tuile est un identifiant de champ, comme `"vitesse"`, ou un objet `{ "champ": "qt_etat", "action": "v_toggle_qdrive_engagement", "trace": true }`. Les identifiants sont ceux de [src/commun/champs.ts](src/commun/champs.ts). Un onglet peut aussi être le nom d'un onglet partagé, écrit une fois sous `onglets` à la racine du fichier ;
+- `groupes_actions` : des listes nommées d'actions, `[{ "titre": "Combat", "actions": ["v_set_guns_mode", …] }]`, montrées en tête de l'onglet « Actions » de la page. Une action d'un groupe reste aussi dans sa catégorie du jeu. Une action que le jeu ne liste pas n'est pas montrée, et le pont l'écrit en console à la lecture de la liste. La page combat porte le groupe « Combat » : les 36 actions de combat du jeu, aucune ne tire ;
 - `categories` : les catégories du jeu que l'onglet « Actions » de la page range. Une catégorie qu'aucune page ne nomme, par exemple après une mise à jour du jeu, va dans la page `categorie_inconnue` (racine, `vol` par défaut).
 
 Une tuile inconnue est ignorée avec un avertissement en console. Le reste du fichier s'applique.
@@ -167,7 +168,7 @@ Le panneau de droite a des onglets. Le premier est le journal. Viennent ensuite 
   - une trace change de fenêtre (10 s, 1 min, 5 min) ;
   - « Game link » relance la connexion au jeu tout de suite, au plus une fois par seconde ;
   - « Location » remonte la chaîne des lieux d'un niveau.
-- **Actions** : toutes les actions que le jeu accepte, rangées par catégorie. Les catégories de la page sont listées dans le panneau ; celle qu'on touche remplit le centre de l'écran. Un bouton y part par le même chemin qu'un bouton de `boutons.json`, avec les mêmes freins, le maintien et la confirmation de 1,5 s. Il s'allume si un bouton de `boutons.json` donne un voyant à la même action. Sans liste du jeu (jeu fermé), l'onglet le dit et ne montre aucun bouton.
+- **Actions** : toutes les actions que le jeu accepte, rangées par catégorie, après les groupes de la page (`groupes_actions`). Les catégories de la page sont listées dans le panneau ; celle qu'on touche remplit le centre de l'écran. Un bouton y part par le même chemin qu'un bouton de `boutons.json`, avec les mêmes freins, le maintien et la confirmation de 1,5 s. Il s'allume si un bouton de `boutons.json` donne un voyant à la même action. Sans liste du jeu (jeu fermé), l'onglet le dit et ne montre aucun bouton.
 
 ### Les actions
 

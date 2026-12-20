@@ -9,6 +9,8 @@ export type Disponibilite =
   | 'ok'
   /** Aucune action associée dans boutons.json. */
   | 'sans-action'
+  /** Pas d'action mais un champ : un instrument, qui affiche sans rien envoyer (#26). */
+  | 'affichage'
   /** Un raccourci clavier à la place d'une action : ne dépend pas de la liste du jeu. */
   | 'raccourci'
   /** L'action n'est pas dans la liste que le jeu a rendue. */
@@ -18,7 +20,7 @@ export type Disponibilite =
 
 export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disponibilite {
   if (b.raccourci) return 'raccourci';
-  if (!b.action) return 'sans-action';
+  if (!b.action) return b.champ ? 'affichage' : 'sans-action';
   if (liste === null) return 'hors-ligne';
   return liste.some((a) => a.action_name === b.action) ? 'ok' : 'absente';
 }
@@ -26,6 +28,7 @@ export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disp
 export const LEGENDES: Record<Disponibilite, string> = {
   ok: '',
   'sans-action': 'no action',
+  affichage: '',
   raccourci: '',
   absente: 'unavailable',
   'hors-ligne': '',

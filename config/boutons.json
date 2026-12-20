@@ -1,58 +1,29 @@
 {
-  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). action null sans raccourci : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : onglets du panneau de droite (tuiles = champs de src/commun/champs.ts, ou noms d'onglets partagés sous « onglets »). groupes_actions : listes nommées d'actions en tête de l'onglet Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans l'onglet Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). action null sans raccourci : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
   "categorie_inconnue": "vol",
-  "onglets": {
+  "sections": {
+    "tete_vaisseau": { "titre": "Ship", "style": "ligne", "tuiles": ["vaisseau", "navigation", "fps"] },
     "vol": { "titre": "Flight", "tuiles": [
-      {"champ": "vitesse", "trace": true},
       "cap",
-      "altitude",
       "altitude_radar",
       "vitesse_verticale",
-      "densite",
-      "g",
-      {"champ": "g_max", "action": "v_ifcs_reset_gmeter_max"},
-      "pose",
-      {"champ": "train", "action": "v_toggle_landing_system"},
-      {"champ": "vtol", "action": "v_vtol_toggle"},
-      {"champ": "transformation", "action": "v_transform_cycle"},
-      "hydrogene",
-      "carburant_qt",
-      "boost_reserve",
-      "boost_sortie",
-      "boost_actif",
-      "boost_critique"
-    ] },
-    "vaisseau": { "titre": "Ship", "tuiles": [
-      "vaisseau",
-      "constructeur",
-      "classe",
-      "type_vehicule",
-      "coque",
-      "boucliers",
-      "bouclier_front",
-      "bouclier_back",
-      "bouclier_left",
-      "bouclier_right",
-      {"champ": "mode_maitre", "action": "v_master_mode_cycle"},
-      "mode_maitre_pret",
-      {"champ": "mode_operateur", "action": "v_operator_mode_cycle_forward"},
-      {"champ": "feux", "action": "v_lights"},
-      {"champ": "portes", "action": "v_toggle_all_doors"},
-      {"champ": "verrous", "action": "v_toggle_all_doorlocks"}
+      {"champ": "g_max", "action": "v_ifcs_reset_gmeter_max"}
     ] },
     "quantum": { "titre": "Quantum", "tuiles": [
       {"champ": "qt_etat", "action": "v_toggle_qdrive_engagement"},
       "qt_charge",
-      "qt_calibrage",
-      "qt_destination",
       "qt_eta",
       "qt_distance",
-      "carburant_qt",
-      "ann_qdrv",
-      "navigation"
+      "qt_destination",
+      "qt_calibrage"
     ] },
-    "energie": { "titre": "Power", "tuiles": [
-      {"champ": "alimentation", "action": "v_power_toggle"},
+    "boucliers": { "titre": "Shields", "tuiles": [
+      "bouclier_front",
+      "bouclier_back",
+      "bouclier_left",
+      "bouclier_right"
+    ] },
+    "energie": { "titre": "Power", "style": "voyants", "tuiles": [
       "pwr_centrales",
       {"champ": "pwr_moteurs", "action": "v_power_toggle_thrusters"},
       {"champ": "pwr_armes", "action": "v_power_toggle_weapons"},
@@ -63,14 +34,7 @@
       "pwr_gravite",
       "pwr_capteurs"
     ] },
-    "ifcs": { "titre": "IFCS", "tuiles": [
-      {"champ": "ifcs_couple", "action": "v_ifcs_vector_decoupling_toggle"},
-      {"champ": "ifcs_esp", "action": "v_ifcs_toggle_esp"},
-      {"champ": "ifcs_compensation_g", "action": "v_ifcs_gravity_compensation_toggle"},
-      {"champ": "ifcs_g_safe", "action": "v_ifcs_toggle_gforce_safety"},
-      "ifcs_croisiere",
-      {"champ": "ifcs_limiteur", "action": "v_ifcs_speed_limiter_toggle"},
-      {"champ": "ifcs_proximite", "action": "v_ifcs_proximity_assist_toggle"},
+    "systemes": { "titre": "Systems", "style": "voyants", "tuiles": [
       "ifcs_proximite_atterrissage",
       {"champ": "ifcs_stabilite", "action": "v_ifcs_stability_toggle"},
       {"champ": "ifcs_coeur", "action": "v_ifcs_core_toggle"},
@@ -78,13 +42,13 @@
       {"champ": "ifcs_commande", "action": "v_ifcs_command_toggle"},
       "frein_boost",
       "g_safe_coupe_boost",
-      "hud_scm",
-      "hud_nav",
-      "hud_etiquettes",
-      "prediction",
+      "boost_actif",
+      "boost_critique",
+      "pose",
+      "mode_maitre_pret",
       {"champ": "amplification_cockpit", "action": "v_light_amplification_toggle"}
     ] },
-    "alertes": { "titre": "Alerts", "tuiles": [
+    "alertes": { "titre": "Alerts", "style": "voyants", "tuiles": [
       "ann_pwr",
       "ann_wpn",
       "ann_thr",
@@ -95,43 +59,6 @@
       "ann_prox",
       "ann_hit",
       "ann_misl"
-    ] },
-    "jeu": { "titre": "Game", "tuiles": [
-      "lien",
-      "etat_jeu",
-      "menu",
-      "mode_jeu",
-      {"champ": "ping", "trace": true},
-      "perte",
-      "debit_entrant",
-      "debit_sortant",
-      "shard",
-      "shard_id",
-      "heure_univers"
-    ] },
-    "perf": { "titre": "Perf", "tuiles": [
-      {"champ": "fps", "trace": true},
-      "trame_ms",
-      "principal_ms",
-      "rendu_ms",
-      "gpu_ms",
-      "vram",
-      "vram_budget",
-      {"champ": "fps_serveur", "trace": true},
-      "serveur_min_ms",
-      "serveur_max_ms",
-      "accrocs"
-    ] },
-    "pilote": { "titre": "Pilot", "tuiles": [
-      "pseudo",
-      "uec",
-      "crimestat",
-      "armistice",
-      "juridiction",
-      "locomotion",
-      "role",
-      "siege",
-      {"champ": "mode_operateur", "action": "v_operator_mode_cycle_forward"}
     ] }
   },
   "modes": {
@@ -139,38 +66,43 @@
       "titre": "On foot",
       "disposition": "maquette",
       "infos": [
+        { "titre": "Player", "style": "ligne", "tuiles": ["pseudo", "uec", "fps"] },
         { "titre": "Vitals", "tuiles": [
           "sante",
           "oxygene",
           "faim",
           "soif",
           "temperature_corps",
-          {"champ": "pouls", "trace": true},
           "intoxication",
           "gravite",
-          "pression"
+          "pression",
+          {"champ": "pouls", "trace": true}
         ] },
         { "titre": "Location", "tuiles": [
           "navigation",
           "systeme",
-          "lieu",
-          "juridiction",
-          "armistice",
-          "crimestat",
+          "juridiction"
+        ] },
+        { "titre": "Status", "tuiles": [
           "temperature_ext",
           "radiation",
-          "respirable",
-          "gravite",
-          "pression"
+          "crimestat",
+          "ping"
         ] },
-        "pilote",
-        "jeu",
-        "perf"
+        { "titre": "Safety", "style": "voyants", "tuiles": [
+          "respirable",
+          "armistice"
+        ] },
+        { "titre": "Pilot", "tuiles": [
+          "locomotion",
+          "role",
+          "siege"
+        ] }
       ],
       "categories": ["player", "player_choice", "player_emotes", "player_input_optical_tracking"],
       "colonne": [
         { "libelle": "MobiGlas", "icone": "mobiglas", "action": "mobiglas" },
-        { "libelle": "Helmet", "icone": "casque", "action": "toggleEquipHelmet" },
+        { "libelle": "Helmet", "icone": "casque", "action": "toggleEquipHelmet", "champ": "oxygene" },
         { "libelle": "Wipe", "icone": "visiere", "action": "visor_wipe" }
       ],
       "emplacements": {
@@ -209,18 +141,17 @@
       "titre": "Flight",
       "disposition": "grille",
       "infos": [
+        "tete_vaisseau",
         "vol",
-        "vaisseau",
         "quantum",
+        "boucliers",
         "energie",
-        "ifcs",
-        "alertes",
-        "jeu",
-        "perf"
+        "systemes",
+        "alertes"
       ],
       "categories": ["spaceship_movement", "spaceship_general", "spaceship_quantum", "spaceship_power", "spaceship_docking", "lights_controller", "seat_general"],
       "colonne": [
-        { "libelle": "Flight ready", "icone": "puissance", "action": "v_flightready" },
+        { "libelle": "Flight ready", "icone": "puissance", "action": "v_flightready", "champ": "alimentation" },
         { "libelle": "MobiGlas", "icone": "mobiglas", "action": "mobiglas" },
         { "libelle": "Starmap", "icone": "carte", "action": "v_starmap" }
       ],
@@ -228,19 +159,25 @@
         {
           "titre": "Ship",
           "boutons": [
-            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
-            { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
+            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+            { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "champ": "vtol", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
-            { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
-            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement" }
+            { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "champ": "portes", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
+            { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "champ": "verrous", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
+            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "carburant_qt" }
           ]
         },
         {
-          "titre": "Master mode",
+          "titre": "Mode & instruments",
           "boutons": [
             { "libelle": "NAV", "icone": "nav", "action": "v_master_mode_set_nav", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_NAVIGATION" } },
-            { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } }
+            { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } },
+            { "libelle": "Speed", "action": null, "champ": "vitesse" },
+            { "libelle": "Altitude", "action": null, "champ": "altitude" },
+            { "libelle": "H2 fuel", "action": null, "champ": "hydrogene" },
+            { "libelle": "Boost", "action": null, "champ": "boost_reserve" },
+            { "libelle": "G-force", "action": null, "champ": "g" },
+            { "libelle": "Hull", "action": null, "champ": "coque" }
           ]
         },
         {
@@ -262,8 +199,8 @@
             { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
             { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
             { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
-            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
           ]
         }
       ]
@@ -272,59 +209,19 @@
       "titre": "Combat",
       "disposition": "grille",
       "infos": [
-        { "titre": "Arms", "tuiles": [
+        "tete_vaisseau",
+        { "titre": "Weapons", "tuiles": [
           "preset",
-          "preset_index",
           "armes_pretes",
           "armes_installees",
-          "leurres",
           "bruit",
-          {"champ": "cardans_verrouilles", "action": "v_weapon_gimbals_state_toggle"},
-          {"champ": "tir_decale", "action": "v_weapon_staggered_fire_toggle"},
-          {"champ": "lignes_precision", "action": "v_weapon_pip_prec_line_toggle"},
-          {"champ": "pip_unique", "action": "v_weapon_pip_combination_type_toggle"},
-          {"champ": "pip_retard", "action": "v_weapon_pip_toggle_lead_lag"},
-          {"champ": "pip_fondu", "action": "v_weapon_pip_fade_toggle"},
-          {"champ": "ui_agrandie", "action": "v_weapon_ui_scale_toggle"},
-          "convergence_repli",
-          {"champ": "pwr_armes", "action": "v_power_toggle_weapons"}
+          "preset_index"
         ] },
-        { "titre": "Defense", "tuiles": [
-          "coque",
-          "boucliers",
-          "bouclier_front",
-          "bouclier_back",
-          "bouclier_left",
-          "bouclier_right",
-          {"champ": "pwr_boucliers", "action": "v_power_toggle_shields"},
-          "leurres",
-          "bruit",
-          "ann_shld",
-          "ann_hit",
-          "ann_misl",
-          {"champ": "mode_maitre", "action": "v_master_mode_cycle"}
-        ] },
-        { "titre": "Feedback", "tuiles": [
-          "ff_tangage_res",
-          "ff_tangage_amort",
-          "ff_roulis_res",
-          "ff_roulis_amort",
-          "ff_lacet_res",
-          "ff_lacet_amort",
-          "ff_lateral_res",
-          "ff_lateral_amort",
-          "ff_long_res",
-          "ff_long_amort",
-          "ff_vertical_res",
-          "ff_vertical_amort",
-          "ff_recul",
-          "ff_vibreur",
-          "amplification_tourelle"
-        ] },
+        "boucliers",
         "vol",
-        "alertes",
-        "jeu",
-        "perf"
+        "energie",
+        "systemes",
+        "alertes"
       ],
       "categories": ["spaceship_weapons", "spaceship_radar", "spaceship_target_hailing"],
       "groupes_actions": [
@@ -385,15 +282,17 @@
             { "libelle": "Single pip", "icone": "viseur", "action": "v_weapon_pip_combination_type_toggle", "voyant": { "chemin": "weapons.settings.use_single_pips", "type": "booleen" } },
             { "libelle": "Lag pips", "icone": "viseur", "action": "v_weapon_pip_toggle_lead_lag", "voyant": { "chemin": "weapons.settings.use_lag_pips", "type": "booleen" } },
             { "libelle": "Fading pips", "icone": "viseur", "action": "v_weapon_pip_fade_toggle", "voyant": { "chemin": "weapons.settings.use_fading_pips", "type": "booleen" } },
-            { "libelle": "Magnified UI", "icone": "loupe", "action": "v_weapon_ui_scale_toggle", "voyant": { "chemin": "weapons.settings.magnified_ui", "type": "booleen" } }
+            { "libelle": "Magnified UI", "icone": "loupe", "action": "v_weapon_ui_scale_toggle", "voyant": { "chemin": "weapons.settings.magnified_ui", "type": "booleen" } },
+            { "libelle": "Decoys", "action": null, "champ": "leurres" }
           ]
         },
         {
           "titre": "Power",
           "boutons": [
-            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
-            { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } }
+            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
+            { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
+            { "libelle": "Hull", "action": null, "champ": "coque" }
           ]
         },
         {
@@ -401,7 +300,9 @@
           "boutons": [
             { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
             { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
-            { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } }
+            { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
+            { "libelle": "Speed", "action": null, "champ": "vitesse" },
+            { "libelle": "G-force", "action": null, "champ": "g" }
           ]
         }
       ]
@@ -410,13 +311,18 @@
       "titre": "Mining",
       "disposition": "grille",
       "infos": [
-        "vaisseau",
-        "vol",
+        "tete_vaisseau",
+        { "titre": "Flight", "tuiles": [
+          "vitesse",
+          "altitude_radar",
+          "vitesse_verticale",
+          "cap"
+        ] },
         "quantum",
+        "boucliers",
         "energie",
-        "alertes",
-        "jeu",
-        "perf"
+        "systemes",
+        "alertes"
       ],
       "categories": ["spaceship_mining", "spaceship_scanning"],
       "colonne": [
@@ -447,9 +353,11 @@
           "titre": "Ship",
           "boutons": [
             { "libelle": "Jettison volatile", "icone": "cargo", "action": "v_jettison_volatile_cargo" },
-            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" }
+            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" },
+            { "libelle": "H2 fuel", "action": null, "champ": "hydrogene" },
+            { "libelle": "Hull", "action": null, "champ": "coque" }
           ]
         }
       ]
@@ -458,13 +366,13 @@
       "titre": "Salvage",
       "disposition": "grille",
       "infos": [
-        "vaisseau",
+        "tete_vaisseau",
         "vol",
         "quantum",
+        "boucliers",
         "energie",
-        "alertes",
-        "jeu",
-        "perf"
+        "systemes",
+        "alertes"
       ],
       "categories": ["spaceship_salvage"],
       "colonne": [
@@ -505,9 +413,12 @@
         {
           "titre": "Ship",
           "boutons": [
-            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" }
+            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" },
+            { "libelle": "Speed", "action": null, "champ": "vitesse" },
+            { "libelle": "H2 fuel", "action": null, "champ": "hydrogene" },
+            { "libelle": "Hull", "action": null, "champ": "coque" }
           ]
         }
       ]

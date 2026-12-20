@@ -12,15 +12,16 @@ import {
   type Bouton,
   type ConfigBoutons,
   type Emplacement,
-  type Onglet,
+  type Section,
+  type Tuile,
   type PageMode,
 } from '../commun/boutons';
 import { chaineLieux, CHAMPS_PAR_ID, formater, lireChamp } from '../commun/champs';
 import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
-import { cheminTrace, COMPTE_POUR_REMONTEE, FENETRES_TRACE_S, largeurTuile, libelleAction, libelleCategorie, niveauOnglet, ongletARemonter, pageActions, Traces } from './infos';
+import { cheminTrace, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import type { EtatVoyant } from '../commun/voyants';
-import { icone } from './icones';
+import { icone, iconeChamp } from './icones';
 import {
   basculerForcage,
   disponibilite,
@@ -52,13 +53,11 @@ const etat = {
   derniereEmote: null as { libelle: string; action: string | null } | null,
   /** La dernière trame (sans en-tête ni événements) ; null hors jeu. */
   donnees: null as Donnees | null,
-  /** Onglet du panneau de droite : « journal », « actions », ou le titre d'un onglet d'infos. */
-  onglet: 'journal',
+  /** Ce que montre le panneau de droite : le tableau, ou à sa place le journal ou les actions (#26). */
+  vue: 'tableau' as 'tableau' | 'journal' | 'actions',
   /** Catégorie affichée par l'onglet « Actions », par page de mode, et sa page. */
   categorie: {} as Partial<Record<Mode, string>>,
   pageCategorie: 0,
-  dernierToucherPanneau: 0,
-  niveauxOnglets: [] as string[],
   /** Tuile « navigation » : combien de niveaux remonter depuis le lieu le plus précis. */
   remontee: 0,
   fenetres: new Map<string, number>(),
@@ -94,8 +93,58 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const echapper = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * La valeur d'un champ, sa jauge et les bornes de son échelle : le même bloc dans un
+ * bouton, un instrument et une tuile du panneau (#26). Les valeurs arrivent par majMesure.
+ */
+function htmlMesure(champ: string): string {
+  const c = CHAMPS_PAR_ID.get(champ);
+  const bornes = c?.echelle
+    ? [String(c.echelle[0]), String(c.echelle[1])]
+    : c && (c.format === 'ratio' || c.pourcentDuMax)
+      ? ['0', '100']
+      : null;
+  const echelle = bornes ? `<span class="bornes"><span>${echapper(bornes[0]!)}</span><span>${echapper(bornes[1]!)}</span></span>` : '';
+  return `<span class="mesure"><span class="valeur"><b></b><i></i></span><span class="jauge"><span class="plein"></span><span class="repere"></span></span>${echelle}</span>`;
+}
+
 function htmlBouton(id: string, b: Bouton, classes: string, style = ''): string {
-  return `<button class="btn ${classes}" data-id="${id}" style="${style}">${icone(b.icone)}<span>${echapper(b.libelle)}</span><span class="legende"></span></button>`;
+  if (!b.champ) {
+    return `<button class="btn ${classes}" data-id="${id}" style="${style}">${icone(b.icone)}<span>${echapper(b.libelle)}</span><span class="legende"></span></button>`;
+  }
+  // Un instrument (champ sans action) se lit comme une carte : icône et nom en tête, valeur, jauge.
+  const instrument = !b.action && !b.raccourci;
+  const nomIcone = b.icone ?? iconeChamp(b.champ);
+  const tete = instrument
+    ? `<span class="tete">${icone(nomIcone)}<span>${echapper(b.libelle)}</span></span>`
+    : `${icone(nomIcone)}<span>${echapper(b.libelle)}</span>`;
+  return `<button class="btn ${classes} avec-mesure${instrument ? ' instrument' : ''}" data-id="${id}" data-champ="${echapper(b.champ)}" style="${style}">${tete}${htmlMesure(b.champ)}<span class="legende"></span></button>`;
+}
+
+/** Écrit une lecture dans un bloc de htmlMesure : texte, unité, niveau, jauge pleine ou repère. */
+function majMesure(el: HTMLElement, a: { texte: string; unite: string; niveau: string; barre?: number; repere?: boolean; clignote?: boolean }): void {
+  const b = el.querySelector('.mesure .valeur b');
+  if (b) b.textContent = a.texte;
+  const i = el.querySelector('.mesure .valeur i');
+  if (i) i.textContent = a.unite;
+  el.dataset.niveau = a.niveau;
+  el.classList.toggle('clignote', a.clignote === true);
+  const jauge = el.querySelector<HTMLElement>('.mesure .jauge');
+  if (!jauge) return;
+  jauge.hidden = a.barre === undefined;
+  jauge.classList.toggle('a-repere', a.repere === true);
+  const p = `${((a.barre ?? 0) * 100).toFixed(1)}%`;
+  jauge.querySelector<HTMLElement>('.plein')!.style.width = a.repere ? '0' : p;
+  jauge.querySelector<HTMLElement>('.repere')!.style.left = p;
+}
+
+/** Les boutons et instruments qui portent un champ, à chaque trame. */
+function majMesuresBoutons(): void {
+  const d = etat.donnees;
+  scene.querySelectorAll<HTMLElement>('.btn[data-champ]').forEach((el) => {
+    const c = CHAMPS_PAR_ID.get(el.dataset.champ ?? '');
+    if (c) majMesure(el, formater(c, lireChamp(d, c)));
+  });
 }
 
 function construireRail(): void {
@@ -233,7 +282,7 @@ function construirePage(mode: Mode): void {
     for (const el of elements) el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
   }
   etat.derniereEmote = null;
-  construireOnglets(mode);
+  construireTableau(mode);
 }
 
 // --- appui ---
@@ -497,30 +546,32 @@ function rendre(): void {
   majInfos();
 }
 
-// --- panneau de droite : journal, onglets d'infos, actions du jeu ---
+// --- panneau de droite : le tableau, le journal, les actions du jeu ---
 //
-// Le journal reste le premier onglet. Les onglets d'infos viennent de boutons.json
-// (`infos` de chaque page) ; « Actions » range toutes les actions que le jeu accepte,
-// par catégorie, dans la grille du centre. Une tuile n'affiche qu'une valeur : seule
-// une tuile qui nomme une action, ou une tuile spéciale, fait quelque chose à l'appui.
+// Le tableau montre toutes les sections de la page à la fois, sans onglet (#26) : des
+// tuiles pour les valeurs, des voyants pour les états tout-ou-rien, et une ligne en tête
+// (le vaisseau, le joueur). Le journal et la liste des actions ne sont pas de la
+// télémétrie : deux boutons de la tête les ouvrent à la place du tableau, un second
+// appui le rend. Une tuile n'affiche qu'une valeur : seule une tuile qui nomme une
+// action, ou une tuile spéciale, fait quelque chose à l'appui.
 
 let modeAffiche_: Mode = 'a_pied';
 const PAR_PAGE_ACTIONS = 60;
 
-function ongletsDe(mode: Mode): Onglet[] {
+function sectionsDe(mode: Mode): Section[] {
   return etat.boutons?.modes[mode].infos ?? [];
 }
 
-function construireOnglets(mode: Mode): void {
+// La géométrie du tableau, comptée par infos.ts, est celle que dessine le CSS.
+scene.style.setProperty('--tuile-h', `${GEOMETRIE.tuile}px`);
+scene.style.setProperty('--voyant-h', `${GEOMETRIE.voyant}px`);
+scene.style.setProperty('--ecart-rangees', `${GEOMETRIE.ecart}px`);
+scene.style.setProperty('--ecart-sections', `${GEOMETRIE.ecartSections}px`);
+scene.style.setProperty('--colonnes', String(GEOMETRIE.colonnes));
+scene.style.setProperty('--voyants-rangee', String(GEOMETRIE.voyantsParRangee));
+
+function construireTableau(mode: Mode): void {
   modeAffiche_ = mode;
-  const infos = ongletsDe(mode);
-  // Changement de page : on garde l'onglet s'il existe sous le même titre.
-  if (etat.onglet !== 'journal' && etat.onglet !== 'actions' && !infos.some((o) => o.titre === etat.onglet)) etat.onglet = 'journal';
-  etat.niveauxOnglets = infos.map(() => 'normal');
-  const titres = [['journal', 'Log'], ...infos.map((o) => [o.titre, o.titre]), ['actions', 'Actions']];
-  $<HTMLElement>('#onglets').innerHTML = titres
-    .map(([cle, titre]) => `<button class="onglet" data-onglet="${echapper(cle!)}">${echapper(titre!)}<span class="point"></span></button>`)
-    .join('');
   construireCote();
 }
 
@@ -529,47 +580,75 @@ function oublier(prefixe: string): void {
   for (const id of [...affiches.keys()]) if (id.startsWith(prefixe)) affiches.delete(id);
 }
 
-function htmlTuile(mode: Mode, i: number, k: number, t: Onglet['tuiles'][number]): string {
+function libelleTuile(champ: string): string {
+  return CHAMPS_PAR_ID.get(champ)?.libelle ?? (champ === 'lien' ? 'Game link' : 'Location');
+}
+
+function htmlTuile(id: string, t: Tuile): string {
   const c = CHAMPS_PAR_ID.get(t.champ);
   const classes = ['tuile', `l${largeurTuile(t)}`, t.trace ? 'avec-trace' : '', t.action || t.trace || !c ? 'cliquable' : ''].filter(Boolean).join(' ');
-  const libelle = c?.libelle ?? (t.champ === 'lien' ? 'Game link' : 'Location');
   const trace = t.trace ? `<svg class="trace" viewBox="0 0 300 34" preserveAspectRatio="none"><polyline points=""/></svg><span class="fenetre"></span>` : '';
-  return `<div class="${classes}" data-id="tuile/${mode}/${i}/${k}" data-champ="${echapper(t.champ)}"><span class="nom">${echapper(libelle)}</span><span class="valeur"><b></b><i></i></span><span class="barre"><span></span></span>${trace}<span class="legende"></span></div>`;
+  return `<div class="${classes}" data-id="${id}" data-champ="${echapper(t.champ)}"><span class="nom">${icone(iconeChamp(t.champ))}<span>${echapper(libelleTuile(t.champ))}</span></span>${htmlMesure(t.champ)}${trace}<span class="legende"></span></div>`;
+}
+
+/** Un voyant : le nom seul, allumé selon le niveau du champ. */
+function htmlVoyant(id: string, t: Tuile): string {
+  return `<div class="voyant${t.action ? ' cliquable' : ''}" data-id="${id}" data-champ="${echapper(t.champ)}"><span class="lampe"></span><span class="nom">${echapper(libelleTuile(t.champ))}</span><span class="legende"></span></div>`;
+}
+
+/** Une valeur de la ligne de tête : le texte seul, sans nom ni jauge. */
+function htmlElementLigne(id: string, t: Tuile): string {
+  return `<span class="element" data-id="${id}" data-champ="${echapper(t.champ)}" title="${echapper(libelleTuile(t.champ))}"><span class="mesure"><span class="valeur"><b></b><i></i></span></span></span>`;
 }
 
 function construireCote(): void {
   const mode = modeAffiche_;
   oublier('tuile/');
   oublier('toutes/');
-  document.querySelectorAll<HTMLElement>('#onglets .onglet').forEach((el) => el.classList.toggle('actif', el.dataset.onglet === etat.onglet));
   const journal = $<HTMLElement>('#journal');
   const infos = $<HTMLElement>('#infos');
   const toutes = $<HTMLElement>('#toutes');
-  journal.hidden = etat.onglet !== 'journal';
-  infos.hidden = etat.onglet === 'journal';
-  const enActions = etat.onglet === 'actions';
-  toutes.hidden = !enActions;
-  $<HTMLElement>('#centre').classList.toggle('masque', enActions);
+  const vue = etat.vue;
+  document.querySelectorAll<HTMLElement>('#vues .onglet').forEach((el) => el.classList.toggle('actif', el.dataset.vue === vue));
+  journal.hidden = vue !== 'journal';
+  infos.hidden = vue === 'journal';
+  toutes.hidden = vue !== 'actions';
+  $<HTMLElement>('#centre').classList.toggle('masque', vue === 'actions');
 
-  if (enActions) {
+  const sections = sectionsDe(mode);
+  const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;
+  $<HTMLElement>('#ligne').innerHTML = ligne ? ligne.tuiles.map((t, k) => htmlElementLigne(`tuile/${mode}/0/${k}`, t)).join('<span class="sep">·</span>') : '';
+
+  if (vue === 'actions') {
     construireActions(mode);
-  } else if (etat.onglet !== 'journal') {
-    const i = ongletsDe(mode).findIndex((o) => o.titre === etat.onglet);
-    const o = ongletsDe(mode)[i];
-    infos.innerHTML = o ? `<div class="tuiles">${o.tuiles.map((t, k) => htmlTuile(mode, i, k, t)).join('')}</div>` : '';
-    o?.tuiles.forEach((t, k) => {
+  } else if (vue === 'tableau') {
+    infos.innerHTML = `<div class="tableau">${sections
+      .map((s, i) => {
+        if (s.style === 'ligne') return '';
+        const id = (k: number) => `tuile/${mode}/${i}/${k}`;
+        const corps =
+          s.style === 'voyants'
+            ? `<div class="voyants">${s.tuiles.map((t, k) => htmlVoyant(id(k), t)).join('')}</div>`
+            : `<div class="tuiles">${s.tuiles.map((t, k) => htmlTuile(id(k), t)).join('')}</div>`;
+        return `<section class="section" data-section="${i}"><h3>${echapper(s.titre)}</h3>${corps}</section>`;
+      })
+      .join('')}</div>`;
+  }
+  // Les tuiles et voyants qui envoient une action, ou qui réagissent à l'appui.
+  sections.forEach((s, i) =>
+    s.tuiles.forEach((t, k) => {
       const id = `tuile/${mode}/${i}/${k}`;
-      const el = infos.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      const el = scene.querySelector(`#cote [data-id="${CSS.escape(id)}"]`);
       if (!el) return;
       if (t.action) {
-        const bouton: Bouton = { libelle: CHAMPS_PAR_ID.get(t.champ)?.libelle ?? t.champ, action: t.action };
+        const bouton: Bouton = { libelle: libelleTuile(t.champ), action: t.action };
         affiches.set(id, { bouton, elements: [el], voyantDe: etat.voyantParAction.get(t.action) });
         el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
       } else {
         el.addEventListener('pointerdown', () => toucherTuile(t.champ, t.trace === true));
       }
-    });
-  }
+    }),
+  );
   majBoutons();
   majInfos();
 }
@@ -641,85 +720,67 @@ function construireActions(mode: Mode): void {
   }
 }
 
-/** Valeurs des tuiles visibles, points des onglets, et l'onglet critique qui remonte. */
+/** La lecture d'une tuile, d'un voyant ou d'un élément de la ligne : champ, ou tuile spéciale. */
+function lecture(champ: string): { texte: string; unite: string; niveau: string; barre?: number; repere?: boolean; clignote?: boolean } {
+  const d = etat.donnees;
+  if (champ === 'lien') {
+    const p = pastille(etat.pontJoint ? (etat.synthese?.etat.code ?? 'demarrage') : null);
+    return {
+      texte: p.texte,
+      unite: etat.synthese?.tramesParSeconde ? `${etat.synthese.tramesParSeconde} fps` : '',
+      niveau: p.ton === 'bon' ? 'actif' : p.ton === 'mauvais' ? 'danger' : 'normal',
+    };
+  }
+  if (champ === 'navigation') {
+    const chaine = chaineLieux(d);
+    if (!chaine.length) return { texte: '—', unite: '', niveau: 'absent' };
+    const n = etat.remontee % chaine.length;
+    return { texte: chaine[chaine.length - 1 - n]!, unite: chaine.length > 1 ? `${chaine.length - n}/${chaine.length}` : '', niveau: 'normal' };
+  }
+  const c = CHAMPS_PAR_ID.get(champ);
+  return c ? formater(c, lireChamp(d, c)) : { texte: '—', unite: '', niveau: 'absent' };
+}
+
+/** Valeurs du tableau et de la ligne de tête, niveaux des sections, à chaque trame. */
 function majInfos(): void {
   const mode = modeAffiche_;
   const d = etat.donnees;
   const maintenant = Date.now();
-  // Les traces se nourrissent même onglet fermé : la courbe est prête quand on l'ouvre.
-  for (const o of ongletsDe(mode)) {
-    for (const t of o.tuiles) {
+  // Les traces se nourrissent même tableau fermé : la courbe est prête quand on y revient.
+  for (const s of sectionsDe(mode)) {
+    for (const t of s.tuiles) {
       if (!t.trace) continue;
       const c = CHAMPS_PAR_ID.get(t.champ);
       if (c) traces.ajouter(c.id, formater(c, lireChamp(d, c)).nombre, maintenant);
     }
   }
-  const niveaux = ongletsDe(mode).map((o) => niveauOnglet(o, d));
-  const critiques = ongletsDe(mode).map((o) => niveauOnglet(o, d, COMPTE_POUR_REMONTEE));
-  const remonte = ongletARemonter(etat.niveauxOnglets, critiques, etat.dernierToucherPanneau, maintenant);
-  etat.niveauxOnglets = critiques;
-  if (remonte !== null) {
-    etat.onglet = ongletsDe(mode)[remonte]!.titre;
-    construireCote();
-    return;
-  }
-  document.querySelectorAll<HTMLElement>('#onglets .onglet').forEach((el) => {
-    const i = ongletsDe(mode).findIndex((o) => o.titre === el.dataset.onglet);
-    el.dataset.niveau = i >= 0 ? niveaux[i]! : '';
-  });
-
-  document.querySelectorAll<HTMLElement>('#infos .tuile').forEach((el) => {
+  majMesuresBoutons();
+  document.querySelectorAll<HTMLElement>('#cote [data-champ]').forEach((el) => {
     const champ = el.dataset.champ ?? '';
-    let texte = '—';
-    let unite = '';
-    let niveau = 'absent';
-    let barre: number | undefined;
-    let clignote = false;
-    if (champ === 'lien') {
-      const p = pastille(etat.pontJoint ? (etat.synthese?.etat.code ?? 'demarrage') : null);
-      texte = p.texte;
-      unite = etat.synthese?.tramesParSeconde ? `${etat.synthese.tramesParSeconde} fps` : '';
-      niveau = p.ton === 'bon' ? 'actif' : p.ton === 'mauvais' ? 'danger' : 'normal';
-    } else if (champ === 'navigation') {
-      const chaine = chaineLieux(d);
-      if (chaine.length) {
-        const n = etat.remontee % chaine.length;
-        texte = chaine[chaine.length - 1 - n]!;
-        unite = chaine.length > 1 ? `${chaine.length - n}/${chaine.length}` : '';
-        niveau = 'normal';
-      }
-    } else {
-      const c = CHAMPS_PAR_ID.get(champ);
-      if (c) {
-        const a = formater(c, lireChamp(d, c));
-        ({ texte, unite, niveau, barre } = a);
-        clignote = a.clignote === true;
-      }
-    }
-    el.querySelector('.valeur b')!.textContent = texte;
-    el.querySelector('.valeur i')!.textContent = unite;
-    el.dataset.niveau = niveau;
-    el.classList.toggle('clignote', clignote);
-    const b = el.querySelector<HTMLElement>('.barre');
-    b!.hidden = barre === undefined;
-    if (barre !== undefined) b!.querySelector('span')!.style.width = `${(barre * 100).toFixed(1)}%`;
+    const a = lecture(champ);
+    majMesure(el, a);
     if (el.classList.contains('avec-trace')) {
       const s = etat.fenetres.get(champ) ?? 60;
       el.querySelector('polyline')!.setAttribute('points', cheminTrace(traces.fenetre(champ, s, maintenant), s, maintenant, 300, 34));
       el.querySelector('.fenetre')!.textContent = s >= 60 ? `${s / 60} min` : `${s} s`;
     }
   });
+  // Le titre d'une section prend la couleur de son pire champ : une alerte se voit de loin.
+  const sections = sectionsDe(mode);
+  document.querySelectorAll<HTMLElement>('#infos .section').forEach((el) => {
+    const s = sections[Number(el.dataset.section)];
+    el.dataset.niveau = s ? niveauSection(s, d) : 'normal';
+  });
 }
 
-$<HTMLElement>('#onglets').addEventListener('pointerdown', (e) => {
+$<HTMLElement>('#vues').addEventListener('pointerdown', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('.onglet');
-  if (!el?.dataset.onglet) return;
-  etat.onglet = el.dataset.onglet;
+  const vue = el?.dataset.vue as 'journal' | 'actions' | undefined;
+  if (!vue) return;
+  // Un second appui sur la vue ouverte rend le tableau.
+  etat.vue = etat.vue === vue ? 'tableau' : vue;
   construireCote();
 });
-// Le joueur a la main sur le panneau : rien ne remonte seul pendant un moment.
-$<HTMLElement>('#cote').addEventListener('pointerdown', () => (etat.dernierToucherPanneau = Date.now()), { capture: true });
-$<HTMLElement>('#toutes').addEventListener('pointerdown', () => (etat.dernierToucherPanneau = Date.now()), { capture: true });
 
 function indexerVoyantsParAction(): void {
   etat.voyantParAction = new Map();
@@ -757,7 +818,7 @@ function brancher(): void {
     etat.donnees = null;
     traces.vider();
     rendre();
-    if (etat.onglet === 'actions') construireCote();
+    if (etat.vue === 'actions') construireCote();
     setTimeout(brancher, 1000);
   });
   ws.addEventListener('message', (m) => {
@@ -801,7 +862,7 @@ function recevoir(msg: MessagePont): void {
       break;
     case 'actions':
       etat.actions = msg.actions;
-      if (etat.onglet === 'actions') construireCote();
+      if (etat.vue === 'actions') construireCote();
       break;
     case 'donnees':
       etat.donnees = msg.donnees;

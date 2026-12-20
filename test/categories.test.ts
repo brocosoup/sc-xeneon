@@ -1,5 +1,5 @@
 // Phase « catégories » : le catalogue des champs contre les .proto, la lecture des
-// trames, les onglets de boutons.json, le rangement des actions du jeu par page, et
+// trames, le tableau de boutons.json, le rangement des actions du jeu par page, et
 // les données que le pont pousse à l'écran.
 
 import * as protoLoader from '@grpc/proto-loader';
@@ -10,15 +10,14 @@ import { CHAMPS, CHAMPS_PAR_ID, formater, formaterDistance, formaterDuree, lireC
 import { actionsDeLaPage, MODES, validerBoutons, type ConfigBoutons } from '../src/commun/boutons';
 import { chargerBoutons } from '../src/pont/charger-boutons';
 import {
-  CALME_APRES_TOUCHER_MS,
-  CASES_PAR_ONGLET,
-  casesOnglet,
-  COMPTE_POUR_REMONTEE,
+  GEOMETRIE,
+  hauteurSection,
+  hauteurTableau,
   libelleAction,
   libelleCategorie,
-  niveauOnglet,
-  ongletARemonter,
+  niveauSection,
   pageActions,
+  rangeesSection,
   Traces,
 } from '../src/interface/infos';
 import { Pont } from '../src/pont/pont';
@@ -254,7 +253,10 @@ describe('lecture d’une trame', () => {
 
   it('jauges, lieux, distances, durées, int64 en texte', () => {
     expect(voir('sante', { actor: { vitals: { health: { current: 20, max: 100 } } } })).toMatchObject({ texte: '20', niveau: 'danger', barre: 0.2 });
-    expect(voir('temperature_corps', { actor: { vitals: { body_temperature: { current: 36.8, max: 42 } } } })).toMatchObject({ texte: '36.8', barre: undefined });
+    // Pas de « plein » : un repère sur l'échelle 33–41 °C, jamais 36.8/42 (#26).
+    const t = voir('temperature_corps', { actor: { vitals: { body_temperature: { current: 36.8, max: 42 } } } });
+    expect(t).toMatchObject({ texte: '36.8', repere: true });
+    expect(t.barre).toBeCloseTo((36.8 - 33) / 8, 6);
     const lieux = { actor: { state: { location: { hierarchy: [{ id: 's', display_name: 'Stanton' }, { id: 'h', display_name: '' }] } } } };
     expect(voir('systeme', lieux).texte).toBe('Stanton');
     expect(voir('lieu', lieux).texte).toBe('h'); // sans nom affiché : l'identifiant
@@ -297,9 +299,9 @@ describe('lecture d’une trame', () => {
   });
 });
 
-// --- boutons.json : onglets et catégories ---
+// --- boutons.json : tableau et catégories ---
 
-describe('config/boutons.json : onglets et catégories', () => {
+describe('config/boutons.json : tableau et catégories', () => {
   const charge = chargerBoutons();
   const config = charge.config!;
 
@@ -308,8 +310,8 @@ describe('config/boutons.json : onglets et catégories', () => {
     expect(charge.avertissements).toEqual([]);
   });
 
-  it('chaque onglet tient à l’écran sans défiler', () => {
-    const trop = MODES.flatMap((m) => config.modes[m].infos.filter((o) => casesOnglet(o) > CASES_PAR_ONGLET).map((o) => `${m}/${o.titre} : ${casesOnglet(o)}`));
+  it('chaque tableau tient à l’écran sans défiler, toutes sections ensemble', () => {
+    const trop = MODES.filter((m) => hauteurTableau(config.modes[m].infos) > GEOMETRIE.hauteur).map((m) => `${m} : ${hauteurTableau(config.modes[m].infos)} px`);
     expect(trop).toEqual([]);
   });
 
@@ -324,7 +326,7 @@ describe('config/boutons.json : onglets et catégories', () => {
     expect(new Set(rangees).size).toBe(rangees.length);
   });
 
-  it('une tuile inconnue est ignorée avec un avertissement ; un onglet partagé absent est une erreur', () => {
+  it('une tuile inconnue est ignorée avec un avertissement ; une section partagée absente est une erreur', () => {
     const page = (infos: unknown, categories?: unknown) => ({ titre: 't', colonne: [], disposition: 'grille', groupes: [], infos, categories });
     const brut = (infos: unknown, extra: object = {}) => ({ modes: Object.fromEntries(MODES.map((m) => [m, page(infos)])), ...extra });
     const r = validerBoutons(brut([{ titre: 'A', tuiles: ['vitesse', 'champ_du_futur', { champ: 'cap', action: 'v_x', trace: true }] }]));
@@ -333,7 +335,7 @@ describe('config/boutons.json : onglets et catégories', () => {
     expect(r.config.modes.vol.infos[0]!.tuiles).toEqual([{ champ: 'vitesse' }, { champ: 'cap', action: 'v_x', trace: true }]);
     expect(r.avertissements.some((a) => a.includes('champ_du_futur'))).toBe(true);
     expect(validerBoutons(brut(['absent'])).ok).toBe(false);
-    const partage = validerBoutons(brut(['commun'], { onglets: { commun: { titre: 'C', tuiles: ['fps'] } } }));
+    const partage = validerBoutons(brut(['commun'], { sections: { commun: { titre: 'C', tuiles: ['fps'] } } }));
     expect(partage.ok && partage.config.modes.combat.infos[0]!.titre).toBe('C');
     expect(validerBoutons(brut([], { categorie_inconnue: 'nulle_part' })).ok).toBe(false);
   });
@@ -387,19 +389,12 @@ describe('actions du jeu rangées par page', () => {
   });
 });
 
-describe('onglet critique et traces', () => {
-  it('remonte le premier onglet qui passe en danger, pas pendant 10 s après un toucher, et une fois', () => {
-    expect(ongletARemonter(['normal', 'normal'], ['normal', 'danger'], 0, 100_000)).toBe(1);
-    expect(ongletARemonter(['normal', 'danger'], ['normal', 'danger'], 0, 100_000)).toBeNull();
-    expect(ongletARemonter(['normal'], ['danger'], 100_000 - CALME_APRES_TOUCHER_MS + 1, 100_000)).toBeNull();
-  });
-
-  it('un FPS en rouge colore l’onglet mais ne le fait pas remonter', () => {
-    const perf = { titre: 'Perf', tuiles: [{ champ: 'fps' }] };
-    const d = { game: { debug: { fps: 8 } } };
-    expect(niveauOnglet(perf, d)).toBe('danger');
-    expect(niveauOnglet(perf, d, COMPTE_POUR_REMONTEE)).toBe('normal');
-    expect(niveauOnglet({ titre: 'Ship', tuiles: [{ champ: 'coque' }] }, { vehicle: { state: { health: 0.1 } } }, COMPTE_POUR_REMONTEE)).toBe('danger');
+describe('tableau et traces', () => {
+  it('le titre d’une section prend le pire niveau de ses champs', () => {
+    const perf = { titre: 'Perf', style: 'tuiles' as const, tuiles: [{ champ: 'fps' }] };
+    expect(niveauSection(perf, { game: { debug: { fps: 8 } } })).toBe('danger');
+    expect(niveauSection(perf, { game: { debug: { fps: 120 } } })).toBe('normal');
+    expect(niveauSection({ titre: 'Ship', style: 'tuiles', tuiles: [{ champ: 'coque' }] }, { vehicle: { state: { health: 0.1 } } })).toBe('danger');
   });
 
   it('traces : un point toutes les 250 ms au plus, cinq minutes gardées, fenêtre demandée', () => {
@@ -416,9 +411,19 @@ describe('onglet critique et traces', () => {
     expect(t.fenetre('ping', 10, 400_000)).toEqual([]);
   });
 
-  it('cases : une tuile large passe à la rangée suivante', () => {
-    expect(casesOnglet({ titre: 'x', tuiles: [{ champ: 'cap' }, { champ: 'fps', trace: true }] })).toBe(6);
-    expect(casesOnglet({ titre: 'x', tuiles: [{ champ: 'vaisseau' }, { champ: 'cap' }, { champ: 'pseudo' }] })).toBe(5);
+  it('hauteur : une tuile large passe à la rangée suivante ; la ligne ne compte pas', () => {
+    const { teteSection: t, tuile, voyant, ecart, ecartSections } = GEOMETRIE;
+    const deux = { titre: 'x', style: 'tuiles' as const, tuiles: [{ champ: 'cap' }, { champ: 'fps', trace: true }] };
+    expect(rangeesSection(deux)).toBe(2);
+    expect(hauteurSection(deux)).toBe(t + 2 * tuile + ecart);
+    // 2 + 1 + 2 cases : la troisième tuile tient, la quatrième passe dessous.
+    expect(rangeesSection({ titre: 'x', style: 'tuiles', tuiles: [{ champ: 'vaisseau' }, { champ: 'cap' }, { champ: 'pseudo' }] })).toBe(2);
+    const lampes = { titre: 'x', style: 'voyants' as const, tuiles: Array.from({ length: GEOMETRIE.voyantsParRangee + 1 }, () => ({ champ: 'feux' })) };
+    expect(hauteurSection(lampes)).toBe(t + 2 * voyant + ecart);
+    const ligne = { titre: 'x', style: 'ligne' as const, tuiles: [{ champ: 'vaisseau' }] };
+    expect(hauteurSection(ligne)).toBe(0);
+    expect(hauteurTableau([ligne, deux, lampes])).toBe(hauteurSection(deux) + hauteurSection(lampes) + ecartSections);
+    expect(hauteurTableau([])).toBe(0);
   });
 });
 

@@ -131,6 +131,7 @@ export const ACTIONS_SIMULATION: TriggerableAction[] = [
   { action_name: 'v_deploy_landing_system', category: 'spaceship_general', holdable: false },
   { action_name: 'v_toggle_landing_system', category: 'spaceship_general', holdable: false },
   { action_name: 'v_invoke_ping', category: 'spaceship_radar', holdable: true },
+  { action_name: 'v_scanning_trigger_scan', category: 'spaceship_scanning', holdable: true },
   { action_name: 'v_master_mode_set_scm', category: 'spaceship_general', holdable: false },
   { action_name: 'v_master_mode_set_stealth', category: 'spaceship_general', holdable: false },
 ];

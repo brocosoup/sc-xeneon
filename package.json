@@ -10,8 +10,13 @@
     "simu": "tsx src/pont/cli.ts --simu",
     "faux-jeu": "tsx src/simu/cli.ts",
     "enregistrer": "tsx src/outils/enregistrer.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/interface",
+    "test": "vitest run",
+    "dev": "tsx src/pont/dev.ts",
+    "build:interface": "vite build",
+    "build:electron": "esbuild src/electron/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=out/main.mjs --external:electron --external:bufferutil --external:utf-8-validate --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
+    "build": "npm run build:interface && npm run build:electron",
+    "app": "npm run build && electron ."
   },
   "repository": {
     "type": "git",
@@ -27,13 +32,19 @@
   "homepage": "https://github.com/StephLafEI/sc-xeneon#readme",
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
-    "@grpc/proto-loader": "^0.8.1"
+    "@grpc/proto-loader": "^0.8.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
-  "private": true
+  "private": true,
+  "main": "out/main.mjs"
 }

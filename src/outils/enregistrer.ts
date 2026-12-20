@@ -8,8 +8,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { racineProjet } from '../pont/racine';
 import { chargerConfig, verifierPassphrase } from '../pont/config';
 import { ConnexionTelemetrie } from '../pont/connexion';
 import { ecrireEntete, ecrireTrame } from '../simu/enregistrement';
@@ -30,8 +30,7 @@ if (refus) {
   process.exit(1);
 }
 
-const ICI = path.dirname(fileURLToPath(import.meta.url));
-const dossier = path.resolve(ICI, '../../enregistrements');
+const dossier = path.join(racineProjet(), 'enregistrements');
 fs.mkdirSync(dossier, { recursive: true });
 const horodatage = new Date().toISOString().replace(/[:.]/g, '-');
 const fichier = values.sortie ? path.resolve(values.sortie) : path.join(dossier, `capture-${horodatage}.jsonl`);

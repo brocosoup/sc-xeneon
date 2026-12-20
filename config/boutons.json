@@ -1,0 +1,222 @@
+{
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. action null : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton.",
+  "modes": {
+    "a_pied": {
+      "titre": "On foot",
+      "disposition": "maquette",
+      "colonne": [
+        { "libelle": "MobiGlas", "icone": "mobiglas", "action": "mobiglas" },
+        { "libelle": "Helmet", "icone": "casque", "action": "toggleEquipHelmet" },
+        { "libelle": "Wipe", "icone": "visiere", "action": "visor_wipe" }
+      ],
+      "emplacements": {
+        "emote_haut": { "libelle": "Hello", "action": "emote_wave", "a_verifier": true, "note": "ou emote_greet" },
+        "emote_droite_haut": { "libelle": "Cheer", "action": "emote_cheer" },
+        "emote_droite_bas": { "libelle": "Call", "action": "emote_come", "a_verifier": true },
+        "emote_gauche_bas": { "libelle": "Taunt", "action": "emote_taunt" },
+        "emote_gauche_haut": { "libelle": "Mood", "action": null, "note": "aucun correspondant évident : choisir une emote_* dans l'export" },
+        "emote_centre": { "libelle": "Salute", "icone": "rejouer", "action": "emote_salute", "note": "rejoue la dernière emote touchée, Salute par défaut" },
+        "pit_menu": { "libelle": "Pit menu", "icone": "menu", "action": "pc_pit_inventory", "a_verifier": true },
+        "chat": { "libelle": "Chat", "icone": "chat", "action": null, "note": "absente de la liste connue" },
+        "accept": { "libelle": "Accept", "icone": "oui", "action": null, "note": "absente de la liste connue" },
+        "decline": { "libelle": "Decline", "icone": "non", "action": null, "note": "absente de la liste connue" },
+        "repool": { "libelle": "Repool", "icone": "munitions", "action": null, "note": "absente de la liste connue" },
+        "underbarrel": { "libelle": "Underbarrel", "icone": "arme", "action": null, "note": "arme à main : absente de l'API (combat exclu)" },
+        "reload_ub": { "libelle": "Reload UB", "icone": "arme", "action": null, "note": "arme à main : absente de l'API (combat exclu)" },
+        "tractor_plus": { "libelle": "Tractor +", "icone": "haut", "action": null, "note": "seul le rayon tracteur du véhicule existe (tractor_beam_vehicle_*)" },
+        "tractor_moins": { "libelle": "Tractor −", "icone": "bas", "action": null, "note": "seul le rayon tracteur du véhicule existe" },
+        "zero_plus": { "libelle": "Zero +", "icone": "haut", "action": null, "note": "absente de la liste connue" },
+        "zero_moins": { "libelle": "Zero −", "icone": "bas", "action": null, "note": "absente de la liste connue" },
+        "lower": { "libelle": "Lower", "icone": "baisser", "action": null, "note": "arme à main : absente de l'API" },
+        "drop": { "libelle": "Drop", "icone": "lacher", "action": null, "note": "arme à main : absente de l'API" },
+        "customise": { "libelle": "Customise", "icone": "cle", "action": null, "note": "absente de la liste connue" },
+        "camera": { "libelle": "Camera", "icone": "camera", "action": null, "note": "absente de la liste connue" },
+        "signal_oui": { "libelle": "Yes", "icone": "pouce_haut", "action": "emote_agree", "a_verifier": true },
+        "signal_non": { "libelle": "No", "icone": "pouce_bas", "action": "emote_disagree", "a_verifier": true },
+        "signal_avant": { "libelle": "Forward", "icone": "avant", "action": "emote_point", "a_verifier": true },
+        "signal_stop": { "libelle": "Stop", "icone": "stop", "action": "emote_wait", "a_verifier": true },
+        "signal_gauche": { "libelle": "Left", "icone": "gauche", "action": null, "note": "absente de la liste connue" },
+        "signal_droite": { "libelle": "Right", "icone": "droite", "action": null, "note": "absente de la liste connue" },
+        "rescue": { "libelle": "Rescue", "icone": "sauvetage", "action": null, "note": "absente de la liste connue" },
+        "starmap": { "libelle": "Starmap", "icone": "carte", "action": "v_starmap" }
+      }
+    },
+    "vol": {
+      "titre": "Flight",
+      "disposition": "grille",
+      "colonne": [
+        { "libelle": "Flight ready", "icone": "puissance", "action": "v_flightready" },
+        { "libelle": "MobiGlas", "icone": "mobiglas", "action": "mobiglas" },
+        { "libelle": "Starmap", "icone": "carte", "action": "v_starmap" }
+      ],
+      "groupes": [
+        {
+          "titre": "Ship",
+          "boutons": [
+            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+            { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
+            { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
+            { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
+            { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
+            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement" }
+          ]
+        },
+        {
+          "titre": "Master mode",
+          "boutons": [
+            { "libelle": "NAV", "icone": "nav", "action": "v_master_mode_set_nav", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_NAVIGATION" } },
+            { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } }
+          ]
+        },
+        {
+          "titre": "Flight assists",
+          "boutons": [
+            { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
+            { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } },
+            { "libelle": "Speed limiter", "icone": "limiteur", "action": "v_ifcs_speed_limiter_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_speed_limiter", "type": "disponibilite" } },
+            { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
+            { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
+            { "libelle": "Proximity", "icone": "proximite", "action": "v_ifcs_proximity_assist_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_proximity_assist", "type": "disponibilite" } },
+            { "libelle": "Grav comp", "icone": "gravite", "action": "v_ifcs_gravity_compensation_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_gravity_compensation", "type": "disponibilite" } }
+          ]
+        },
+        {
+          "titre": "Comms & power",
+          "boutons": [
+            { "libelle": "ATC", "icone": "tour", "action": "v_atc_request" },
+            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
+            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
+            { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
+            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+          ]
+        }
+      ]
+    },
+    "combat": {
+      "titre": "Combat",
+      "disposition": "grille",
+      "colonne": [
+        { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } },
+        { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
+        { "libelle": "Night vision", "icone": "amplification", "action": "v_light_amplification_toggle" }
+      ],
+      "groupes": [
+        {
+          "titre": "Weapons",
+          "boutons": [
+            { "libelle": "Gimbal lock", "icone": "cardan", "action": "v_weapon_gimbals_state_toggle", "voyant": { "chemin": "weapons.settings.gimbals_locked", "type": "booleen" } },
+            { "libelle": "Staggered", "icone": "arme", "action": "v_weapon_staggered_fire_toggle", "voyant": { "chemin": "weapons.settings.staggered_fire", "type": "booleen" } },
+            { "libelle": "Precision lines", "icone": "viseur", "action": "v_weapon_pip_prec_line_toggle", "voyant": { "chemin": "weapons.settings.precision_lines", "type": "booleen" } },
+            { "libelle": "Single pip", "icone": "viseur", "action": "v_weapon_pip_combination_type_toggle", "voyant": { "chemin": "weapons.settings.use_single_pips", "type": "booleen" } },
+            { "libelle": "Lag pips", "icone": "viseur", "action": "v_weapon_pip_toggle_lead_lag", "voyant": { "chemin": "weapons.settings.use_lag_pips", "type": "booleen" } },
+            { "libelle": "Fading pips", "icone": "viseur", "action": "v_weapon_pip_fade_toggle", "voyant": { "chemin": "weapons.settings.use_fading_pips", "type": "booleen" } },
+            { "libelle": "Magnified UI", "icone": "loupe", "action": "v_weapon_ui_scale_toggle", "voyant": { "chemin": "weapons.settings.magnified_ui", "type": "booleen" } }
+          ]
+        },
+        {
+          "titre": "Power",
+          "boutons": [
+            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
+            { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } }
+          ]
+        },
+        {
+          "titre": "Flight",
+          "boutons": [
+            { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
+            { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
+            { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } }
+          ]
+        }
+      ]
+    },
+    "minage": {
+      "titre": "Mining",
+      "disposition": "grille",
+      "colonne": [
+        { "libelle": "Mining mode", "icone": "laser", "action": "v_set_mining_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_MINING" } },
+        { "libelle": "Scan", "icone": "scan", "action": "v_scanning_trigger_scan" },
+        { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" }
+      ],
+      "groupes": [
+        {
+          "titre": "Laser",
+          "boutons": [
+            { "libelle": "Laser type", "icone": "laser", "action": "v_toggle_mining_laser_type" },
+            { "libelle": "Module 1", "icone": "module", "action": "v_mining_use_consumable1" },
+            { "libelle": "Module 2", "icone": "module", "action": "v_mining_use_consumable2" },
+            { "libelle": "Module 3", "icone": "module", "action": "v_mining_use_consumable3" },
+            { "libelle": "Modifier", "icone": "module", "action": "v_mining_use_permanent_modifier" }
+          ]
+        },
+        {
+          "titre": "Scan",
+          "boutons": [
+            { "libelle": "Focus +", "icone": "haut", "action": "v_inc_scan_focus_level" },
+            { "libelle": "Focus −", "icone": "bas", "action": "v_dec_scan_focus_level" },
+            { "libelle": "Scan mode", "icone": "scan", "action": "v_set_scan_mode" }
+          ]
+        },
+        {
+          "titre": "Ship",
+          "boutons": [
+            { "libelle": "Jettison volatile", "icone": "cargo", "action": "v_jettison_volatile_cargo" },
+            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+            { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
+            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" }
+          ]
+        }
+      ]
+    },
+    "recuperation": {
+      "titre": "Salvage",
+      "disposition": "grille",
+      "colonne": [
+        { "libelle": "Salvage mode", "icone": "faisceau", "action": "v_set_salvage_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_SALVAGE" } },
+        { "libelle": "Tractor +", "icone": "haut", "action": "tractor_beam_vehicle_increase_distance" },
+        { "libelle": "Tractor −", "icone": "bas", "action": "tractor_beam_vehicle_decrease_distance" }
+      ],
+      "groupes": [
+        {
+          "titre": "Heads",
+          "boutons": [
+            { "libelle": "All heads", "icone": "faisceau", "action": "v_salvage_focus_all_heads" },
+            { "libelle": "Left head", "icone": "gauche", "action": "v_salvage_focus_left" },
+            { "libelle": "Right head", "icone": "droite", "action": "v_salvage_focus_right" },
+            { "libelle": "Fracture", "icone": "faisceau", "action": "v_salvage_focus_fracture" },
+            { "libelle": "Disintegrate", "icone": "faisceau", "action": "v_salvage_focus_disintegrate" }
+          ]
+        },
+        {
+          "titre": "Modifiers",
+          "boutons": [
+            { "libelle": "Focused", "icone": "module", "action": "v_salvage_cycle_modifiers_focused" },
+            { "libelle": "Left", "icone": "module", "action": "v_salvage_cycle_modifiers_left" },
+            { "libelle": "Right", "icone": "module", "action": "v_salvage_cycle_modifiers_right" },
+            { "libelle": "Structural", "icone": "module", "action": "v_salvage_cycle_modifiers_structural" }
+          ]
+        },
+        {
+          "titre": "Beams",
+          "boutons": [
+            { "libelle": "Spacing +", "icone": "haut", "action": "v_salvage_increase_beam_spacing" },
+            { "libelle": "Spacing −", "icone": "bas", "action": "v_salvage_decrease_beam_spacing" },
+            { "libelle": "Spacing axis", "icone": "cardan", "action": "v_salvage_toggle_beam_spacing_axis" },
+            { "libelle": "Gimbal mode", "icone": "cardan", "action": "v_salvage_toggle_gimbal_mode" },
+            { "libelle": "Reset gimbal", "icone": "rejouer", "action": "v_salvage_reset_gimbal" }
+          ]
+        },
+        {
+          "titre": "Ship",
+          "boutons": [
+            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+            { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
+            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" }
+          ]
+        }
+      ]
+    }
+  }
+}

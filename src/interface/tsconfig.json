@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": [".", "../commun"],
+  "//": "exclude redéfini : celui du parent (src/interface) retirerait toute l'interface de la vérification",
+  "exclude": []
+}

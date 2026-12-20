@@ -8,10 +8,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { racineProjet } from './racine';
 
-const ICI = path.dirname(fileURLToPath(import.meta.url));
-export const DOSSIER_CONFIG = path.resolve(ICI, '../../config');
+export const DOSSIER_CONFIG = path.join(racineProjet(), 'config');
 export const FICHIER_LOCAL = path.join(DOSSIER_CONFIG, 'config.local.json');
 const FICHIER_EXEMPLE = path.join(DOSSIER_CONFIG, 'config.example.json');
 
@@ -37,10 +36,19 @@ export interface ConfigPont {
     fichier: string;
     port: number;
   };
+  /** WebSocket vers l'interface, sur 127.0.0.1 seulement. 0 = un port libre (Electron). */
+  interface: { port: number };
+  /**
+   * Écran du tableau de bord. `null` : celui qui mesure 2560×720.
+   * Un nombre : l'index dans la liste que l'appli affiche au démarrage.
+   */
+  ecran: { forcer: number | null };
 }
 
-type Partiel = Partial<Omit<ConfigPont, 'simulation' | 'provenancePassphrase'>> & {
+type Partiel = Partial<Omit<ConfigPont, 'simulation' | 'provenancePassphrase' | 'interface' | 'ecran'>> & {
   simulation?: Partial<ConfigPont['simulation']>;
+  interface?: Partial<ConfigPont['interface']>;
+  ecran?: Partial<ConfigPont['ecran']>;
 };
 
 function lireJson(fichier: string): Partiel {
@@ -81,6 +89,8 @@ export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DO
     ...exemple,
     ...local,
     simulation: { ...exemple.simulation, ...local.simulation },
+    interface: { ...exemple.interface, ...local.interface },
+    ecran: { ...exemple.ecran, ...local.ecran },
   };
 
   let passphrase: string | undefined;
@@ -111,5 +121,7 @@ export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DO
       fichier: fusion.simulation?.fichier ?? '',
       port: fusion.simulation?.port ?? 2952,
     },
+    interface: { port: fusion.interface?.port ?? 2953 },
+    ecran: { forcer: typeof fusion.ecran?.forcer === 'number' ? fusion.ecran.forcer : null },
   };
 }

@@ -1,0 +1,203 @@
+// Le modèle de config/boutons.json, et sa validation.
+// Partagé par le pont et l'interface : aucun import Node ici.
+
+import type { Mode } from './messages';
+
+export const MODES: readonly Mode[] = ['a_pied', 'vol', 'combat', 'minage', 'recuperation'];
+
+/**
+ * Comment un champ de télémétrie allume un voyant (d'après sc-field-catalog/fields.toml) :
+ * - `booleen` : le champ vaut vrai ;
+ * - `disponibilite` : un `Availability`, allumé si `active`, sans voyant si `enabled` est faux ;
+ * - `deploiement` : un `VehicleComponentDeploymentState`, allumé si DEPLOYED ;
+ * - `egal` : le champ vaut exactement `valeur` (une énumération : porte ouverte, master mode…).
+ */
+export interface Voyant {
+  chemin: string;
+  type: 'booleen' | 'disponibilite' | 'deploiement' | 'egal';
+  valeur?: string;
+  /** Allumé quand le champ dit le contraire (découplé = « coupled » inactif). */
+  inverse?: boolean;
+}
+
+export interface Bouton {
+  libelle: string;
+  /** Nom d'icône de src/interface/icones.ts ; sans icône, le libellé seul. */
+  icone?: string;
+  /** Nom d'action du jeu ; `null` : aucun correspondant connu, bouton grisé. */
+  action: string | null;
+  voyant?: Voyant;
+  /** Le rapprochement entre le libellé et l'action est une supposition à confirmer. */
+  a_verifier?: boolean;
+  note?: string;
+}
+
+/** Emplacements de la page « maquette », dans l'ordre où la maquette les dispose. */
+export const EMPLACEMENTS_MAQUETTE = [
+  'emote_haut',
+  'emote_droite_haut',
+  'emote_droite_bas',
+  'emote_gauche_bas',
+  'emote_gauche_haut',
+  'emote_centre',
+  'pit_menu',
+  'chat',
+  'accept',
+  'decline',
+  'repool',
+  'underbarrel',
+  'reload_ub',
+  'tractor_plus',
+  'tractor_moins',
+  'zero_plus',
+  'zero_moins',
+  'lower',
+  'drop',
+  'customise',
+  'camera',
+  'signal_oui',
+  'signal_non',
+  'signal_avant',
+  'signal_stop',
+  'signal_gauche',
+  'signal_droite',
+  'rescue',
+  'starmap',
+] as const;
+export type Emplacement = (typeof EMPLACEMENTS_MAQUETTE)[number];
+
+export interface Groupe {
+  titre: string;
+  boutons: Bouton[];
+}
+
+export interface PageMode {
+  titre: string;
+  /** Sous la pastille du rail : jusqu'à trois boutons, le premier en grand. */
+  colonne: Bouton[];
+  disposition: 'maquette' | 'grille';
+  /** Pour `maquette` : un bouton par emplacement (un emplacement absent reste vide). */
+  emplacements?: Partial<Record<Emplacement, Bouton>>;
+  /** Pour `grille` : des groupes, de gauche à droite. */
+  groupes?: Groupe[];
+}
+
+export interface ConfigBoutons {
+  modes: Record<Mode, PageMode>;
+}
+
+/** Actions jamais proposées, même si une configuration les nomme. */
+export const ACTIONS_EXCLUES = new Set(['v_self_destruct', 'v_eject', 'v_emergency_exit']);
+
+export type ResultatValidation = { ok: true; config: ConfigBoutons; avertissements: string[] } | { ok: false; erreurs: string[] };
+
+function texte(x: unknown): x is string {
+  return typeof x === 'string';
+}
+
+function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[]): Bouton | undefined {
+  if (typeof b !== 'object' || b === null) {
+    erreurs.push(`${ou} : un objet est attendu`);
+    return undefined;
+  }
+  const o = b as Record<string, unknown>;
+  if (!texte(o.libelle)) erreurs.push(`${ou}.libelle : texte attendu`);
+  if (o.action !== null && !texte(o.action)) erreurs.push(`${ou}.action : texte ou null attendu`);
+  if (o.icone !== undefined && !texte(o.icone)) erreurs.push(`${ou}.icone : texte attendu`);
+  let action = (o.action as string | null) ?? null;
+  if (action && ACTIONS_EXCLUES.has(action)) {
+    avert.push(`${ou} : « ${action} » est exclue et ne sera jamais envoyée`);
+    action = null;
+  }
+  let voyant: Voyant | undefined;
+  if (o.voyant !== undefined) {
+    const v = o.voyant as Record<string, unknown>;
+    const types = ['booleen', 'disponibilite', 'deploiement', 'egal'];
+    if (typeof v !== 'object' || v === null || !texte(v.chemin) || !texte(v.type) || !types.includes(v.type)) {
+      erreurs.push(`${ou}.voyant : { chemin, type: ${types.join(' | ')} } attendu`);
+    } else if (v.type === 'egal' && !texte(v.valeur)) {
+      erreurs.push(`${ou}.voyant.valeur : obligatoire pour le type « egal »`);
+    } else {
+      voyant = {
+        chemin: v.chemin,
+        type: v.type as Voyant['type'],
+        valeur: texte(v.valeur) ? v.valeur : undefined,
+        inverse: v.inverse === true,
+      };
+    }
+  }
+  return {
+    libelle: texte(o.libelle) ? o.libelle : '?',
+    icone: texte(o.icone) ? o.icone : undefined,
+    action,
+    voyant,
+    a_verifier: o.a_verifier === true,
+    note: texte(o.note) ? o.note : undefined,
+  };
+}
+
+/** Valide un objet lu depuis boutons.json ; ne lève jamais. */
+export function validerBoutons(brut: unknown): ResultatValidation {
+  const erreurs: string[] = [];
+  const avert: string[] = [];
+  const racine = brut as { modes?: Record<string, unknown> } | null;
+  if (typeof racine !== 'object' || racine === null || typeof racine.modes !== 'object' || racine.modes === null) {
+    return { ok: false, erreurs: ['« modes » manquant à la racine'] };
+  }
+  const modes = {} as Record<Mode, PageMode>;
+  for (const m of MODES) {
+    const p = racine.modes[m] as Record<string, unknown> | undefined;
+    if (!p || typeof p !== 'object') {
+      erreurs.push(`modes.${m} : page manquante`);
+      continue;
+    }
+    const colonne = Array.isArray(p.colonne) ? p.colonne : [];
+    if (colonne.length > 3) avert.push(`modes.${m}.colonne : seuls les trois premiers boutons s'affichent`);
+    const page: PageMode = {
+      titre: texte(p.titre) ? p.titre : m,
+      colonne: colonne
+        .slice(0, 3)
+        .map((b, i) => validerBouton(b, `modes.${m}.colonne[${i}]`, erreurs, avert))
+        .filter((b): b is Bouton => !!b),
+      disposition: p.disposition === 'maquette' ? 'maquette' : 'grille',
+    };
+    if (page.disposition === 'maquette') {
+      const e = (p.emplacements ?? {}) as Record<string, unknown>;
+      page.emplacements = {};
+      for (const [cle, b] of Object.entries(e)) {
+        if (!(EMPLACEMENTS_MAQUETTE as readonly string[]).includes(cle)) {
+          avert.push(`modes.${m}.emplacements.${cle} : emplacement inconnu, ignoré`);
+          continue;
+        }
+        const v = validerBouton(b, `modes.${m}.emplacements.${cle}`, erreurs, avert);
+        if (v) page.emplacements[cle as Emplacement] = v;
+      }
+    } else {
+      const g = Array.isArray(p.groupes) ? p.groupes : [];
+      page.groupes = g.map((gr, i) => {
+        const o = (gr ?? {}) as Record<string, unknown>;
+        return {
+          titre: texte(o.titre) ? o.titre : '',
+          boutons: (Array.isArray(o.boutons) ? o.boutons : [])
+            .map((b, j) => validerBouton(b, `modes.${m}.groupes[${i}].boutons[${j}]`, erreurs, avert))
+            .filter((b): b is Bouton => !!b),
+        };
+      });
+    }
+    modes[m] = page;
+  }
+  if (erreurs.length) return { ok: false, erreurs };
+  return { ok: true, config: { modes }, avertissements: avert };
+}
+
+/** Tous les boutons d'une configuration, avec un identifiant stable pour les voyants. */
+export function tousLesBoutons(c: ConfigBoutons): Array<{ id: string; bouton: Bouton }> {
+  const sortie: Array<{ id: string; bouton: Bouton }> = [];
+  for (const m of MODES) {
+    const p = c.modes[m];
+    p.colonne.forEach((b, i) => sortie.push({ id: `${m}/colonne/${i}`, bouton: b }));
+    for (const [cle, b] of Object.entries(p.emplacements ?? {})) if (b) sortie.push({ id: `${m}/${cle}`, bouton: b });
+    p.groupes?.forEach((g, i) => g.boutons.forEach((b, j) => sortie.push({ id: `${m}/g${i}/${j}`, bouton: b })));
+  }
+  return sortie;
+}

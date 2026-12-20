@@ -11,7 +11,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
 
-État : le pont (connexion, reconnexion, flux figé, simulation), l'écran et la coquille Electron sont faits. Dans cette phase, un appui sur un bouton ne fait qu'un retour visuel : rien n'est envoyé au jeu. Les actions et l'export de la liste des actions sont à venir (#1).
+État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions sont faits. Restent à venir (#1) : toutes les infos de l'API et toutes les actions du jeu dans les pages de mode, au moins tout ce que fait le plugin StarDeck de CIG (#7) ; les raccourcis clavier ; l'export de la liste des actions.
 
 ## Installation
 
@@ -71,6 +71,9 @@ Les autres réglages ont leur valeur par défaut dans [config/config.example.jso
 | `simulation.actif` | `false` | se brancher au faux jeu plutôt qu'au jeu |
 | `simulation.fichier` | vide | capture à rejouer ; vide = scénario synthétique |
 | `simulation.port` | `2952` | port du faux jeu |
+| `interface.port` | `2953` | WebSocket vers l'écran (`npm run dev`) ; l'appli prend un port libre |
+| `ecran.forcer` | `null` | index de l'écran du tableau de bord ; `null` : celui qui mesure 2560×720 |
+| `actionsExclues` | `[]` | actions que le pont n'enverra jamais |
 
 ## Lancer le pont en console
 
@@ -135,9 +138,31 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `a_verifier: true` : association supposée, à confirmer dans le jeu ;
 - `note` : texte libre.
 
-Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs. Une action d'autodestruction ou d'éjection est retirée au chargement et ne sera jamais envoyée.
+Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs.
 
-Les noms d'action viennent d'une capture publiée par CIG (le plugin Stream Deck du SDK), pas de la liste du jeu. Plusieurs boutons de la maquette n'ont aucune action correspondante : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés jusqu'à ce que la liste réelle en montre une (`npm run actions:exporter`, à venir).
+Les noms d'action viennent du plugin StarDeck de CIG. Les 89 qu'emploie `boutons.json` figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés.
+
+### Les actions
+
+Il faut **Game Telemetry Actions** activé dans le jeu (voir plus haut). Un appui envoie une seule demande au pont. Le pont n'appelle le jeu que si :
+- le jeu est en ligne ;
+- l'action est dans la liste qu'il a rendue ;
+- elle n'est pas dans `actionsExclues` (configuration, vide par défaut) ;
+- les freins la laissent passer.
+
+Les freins :
+- un bouton attend la réponse avant d'accepter un nouvel appui ;
+- la même action est refusée à moins de 400 ms ;
+- au plus quatre actions partent par seconde.
+
+Rien n'est jamais répété ni relancé, même après un refus.
+
+- **Action maintenable** (`v_invoke_ping`, limiteur de vitesse…) : un appui court l'envoie simplement. Un appui long l'envoie au relâcher, maintenue aussi longtemps que le doigt, 10 s au plus.
+- **Action à confirmer** : `v_eject`, `v_emergency_exit`, `v_self_destruct`, `v_jettison_volatile_cargo`, comme dans StarDeck. Il faut maintenir 1,5 s ; une jauge se remplit, et l'action part au relâcher. Un appui plus court n'envoie rien. Le pont le vérifie aussi.
+- **Réponse** : le bouton s'allume si le jeu accepte. Sinon, le refus s'affiche sur le bouton et au journal (« Too fast », « Blocked by game », « Game offline »…).
+- **Centre de la roue d'emotes** : il rejoue la dernière emote touchée.
+
+Chaque demande écrit une ligne en console : le nom de l'action et son statut.
 
 ### Développer l'interface
 
@@ -186,6 +211,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
 - la compatibilité : un champ inconnu, une énumération inconnue, une trame illisible ;
 - le contrat : renvoyé à un nouveau client, et gardé pendant un passage par le menu ;
 - les événements ;
+- les actions : chaque frein, une action inconnue, exclue ou non confirmée jamais reçue par le jeu, aucun envoi hors ligne, le maintien plafonné, le statut rendu, aucune relance après un refus, aucune action sans appui ;
 - une erreur de configuration, qui ne cite pas le fichier ;
 - l'écran : le WebSocket refuse une connexion sans le bon jeton, et aucun message ne porte la passphrase. La liste d'actions et les voyants se vident quand le jeu se ferme. Chaque voyant de `boutons.json` suit un champ qui existe dans les `.proto`, avec une valeur qui existe dans son énumération.
 

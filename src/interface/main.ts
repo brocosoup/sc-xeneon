@@ -3,12 +3,22 @@
 // Le DOM d'une page est construit une fois par changement de mode ou de boutons.json ;
 // chaque message du pont ne fait ensuite que changer des classes et des textes.
 
-import { MODES, type Bouton, type ConfigBoutons, type Emplacement, type PageMode } from '../commun/boutons';
+import { ACTIONS_A_CONFIRMER, CONFIRMATION_MS, MODES, type Bouton, type ConfigBoutons, type Emplacement, type PageMode } from '../commun/boutons';
 import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import type { EtatVoyant } from '../commun/voyants';
 import { icone } from './icones';
-import { basculerForcage, disponibilite, LEGENDES, libelleInterface, modeAffiche, pastille, rendreContrat } from './logique';
+import {
+  basculerForcage,
+  disponibilite,
+  LEGENDES,
+  libelleInterface,
+  libelleStatut,
+  maintienPour,
+  modeAffiche,
+  pastille,
+  rendreContrat,
+} from './logique';
 
 // --- état ---
 
@@ -186,36 +196,143 @@ function construirePage(mode: Mode): void {
   for (const [id, bouton] of tous) {
     const elements = [...scene.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)];
     affiches.set(id, { bouton, elements });
-    for (const el of elements) el.addEventListener('pointerdown', () => appuyer(id, bouton, el));
+    for (const el of elements) el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
   }
   etat.derniereEmote = null;
 }
 
 // --- appui ---
+//
+// Un appui envoie une seule demande au pont, qui seul décide si elle part vers le jeu.
+// Rien n'est répété : ni en restant appuyé, ni après un refus.
 
-function appuyer(id: string, bouton: Bouton, el: Element): void {
+/** Boutons qui attendent la réponse à leur demande : un nouvel appui est ignoré. */
+const verrouilles = new Set<string>();
+/** Statut d'un refus affiché à la place de la légende, jusqu'à l'instant donné. */
+const refus = new Map<string, { texte: string; jusqua: number }>();
+const attentes = new Map<number, { id: string; libelle: string; minuterie: ReturnType<typeof setTimeout> }>();
+let prochaineDemande = 1;
+/** Le pont répond en 5 s au plus (délai gRPC) : passé ce délai, le bouton se libère. */
+const ATTENTE_MAX_MS = 6000;
+
+function maintenable(action: string): boolean {
+  return etat.actions.liste?.find((a) => a.action_name === action)?.holdable === true;
+}
+
+function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void {
   el.classList.add('appuye');
   setTimeout(() => el.classList.remove('appuye'), 140);
+  const centre = id.endsWith('/emote_centre');
   // La roue : une emote touchée devient celle que le centre rejoue.
-  if (id.includes('/emote_') && !id.endsWith('/emote_centre')) {
+  if (id.includes('/emote_') && !centre) {
     etat.derniereEmote = { libelle: bouton.libelle, action: bouton.action };
     const t = document.getElementById('emote-centre');
     if (t) t.textContent = bouton.libelle;
   }
-  // Déclenchement dans le jeu : phase « actions » (#1). Ici, aucun message n'est envoyé.
+  const action = centre ? (etat.derniereEmote?.action ?? bouton.action) : bouton.action;
+  const libelle = centre ? (etat.derniereEmote?.libelle ?? bouton.libelle) : bouton.libelle;
+  if (!action) return; // bouton sans action : grisé, rien à envoyer
+  if (disponibilite({ ...bouton, action }, etat.actions.liste) === 'absente') return;
+  if (verrouilles.has(id)) return;
+
+  const aConfirmer = ACTIONS_A_CONFIRMER.has(action);
+  const tenue = maintenable(action);
+  if (!tenue && !aConfirmer) {
+    demander(id, libelle, action, undefined);
+    return;
+  }
+  // Maintenable ou à confirmer : tout se décide au relâcher. La durée de l'appui devient
+  // hold_ms (maintenable) et confirme l'action (à confirmer, 1,5 s comme StarDeck).
+  // Aucune minuterie n'envoie rien ; un appui annulé par le système n'envoie rien.
+  const debut = performance.now();
+  const elements = affiches.get(id)?.elements ?? [el];
+  const classe = aConfirmer ? 'confirmation' : 'maintien';
+  for (const x of elements) x.classList.add(classe);
+  const finir = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    window.removeEventListener('pointerup', finir);
+    window.removeEventListener('pointercancel', finir);
+    for (const x of elements) x.classList.remove(classe);
+    if (ev.type !== 'pointerup') return;
+    const duree = performance.now() - debut;
+    if (aConfirmer && duree < CONFIRMATION_MS) {
+      signaler(id, 'Hold 1.5 s to confirm');
+      return;
+    }
+    demander(id, libelle, action, tenue ? maintienPour(duree) : undefined, aConfirmer ? Math.round(duree) : undefined);
+  };
+  window.addEventListener('pointerup', finir);
+  window.addEventListener('pointercancel', finir);
+}
+
+function demander(id: string, libelle: string, action: string, holdMs: number | undefined, appuiMs?: number): void {
+  const demande = prochaineDemande++;
+  verrouilles.add(id);
+  const minuterie = setTimeout(() => conclure(demande, 'SANS_REPONSE'), ATTENTE_MAX_MS);
+  attentes.set(demande, { id, libelle, minuterie });
+  majBoutons();
+  envoyer({
+    type: 'action',
+    action,
+    demande,
+    ...(holdMs === undefined ? {} : { hold_ms: holdMs }),
+    ...(appuiMs === undefined ? {} : { appui_ms: appuiMs }),
+  });
+}
+
+/** Un texte à la place de la légende, 1,5 s, sans rien envoyer. */
+function signaler(id: string, texte: string): void {
+  refus.set(id, { texte, jusqua: Date.now() + 1500 });
+  setTimeout(() => majBoutons(), 1550);
+  majBoutons();
+}
+
+function conclure(demande: number, statut: string): void {
+  const a = attentes.get(demande);
+  if (!a) return;
+  attentes.delete(demande);
+  clearTimeout(a.minuterie);
+  verrouilles.delete(a.id);
+  const elements = affiches.get(a.id)?.elements ?? [];
+  const classe = statut === 'OK' ? 'reussi' : 'refuse';
+  for (const el of elements) {
+    el.classList.add(classe);
+    setTimeout(() => el.classList.remove(classe), statut === 'OK' ? 400 : 1500);
+  }
+  if (statut !== 'OK') {
+    refus.set(a.id, { texte: libelleStatut(statut), jusqua: Date.now() + 1500 });
+    setTimeout(() => majBoutons(), 1550);
+    etat.journal = [
+      ...etat.journal,
+      { type: 'ACTION', libelle: `${a.libelle} · ${libelleStatut(statut)}`, heureJeuMs: Date.now(), sequence: '' },
+    ].slice(-50);
+    majJournal();
+  }
+  majBoutons();
+}
+
+/** Pont perdu : plus aucune réponse n'arrivera. */
+function abandonnerAttentes(): void {
+  for (const [demande, a] of attentes) {
+    clearTimeout(a.minuterie);
+    attentes.delete(demande);
+    verrouilles.delete(a.id);
+  }
 }
 
 // --- mises à jour ---
 
 function majBoutons(): void {
-  for (const { bouton, elements } of affiches.values()) {
+  for (const [id, { bouton, elements }] of affiches) {
     const d = disponibilite(bouton, etat.actions.liste);
     for (const el of elements) {
       el.classList.toggle('sans-action', d === 'sans-action');
       el.classList.toggle('absente', d === 'absente');
       el.classList.toggle('a-verifier', bouton.a_verifier === true);
+      el.classList.toggle('envoi', verrouilles.has(id));
       const legende = el.querySelector('.legende');
-      if (legende) legende.textContent = LEGENDES[d];
+      const r = refus.get(id);
+      if (legende) legende.textContent = r && r.jusqua > Date.now() ? r.texte : LEGENDES[d];
     }
   }
   for (const [id, { elements }] of affiches) {
@@ -276,7 +393,12 @@ function majJournal(): void {
   el.innerHTML = `${erreurActions}<ul>${[...etat.journal]
     .reverse()
     .slice(0, 9)
-    .map((e) => `<li><span class="heure">${heure(e.heureJeuMs)}</span><span>${echapper(libelleInterface(e.type))}</span></li>`)
+    .map(
+      (e) =>
+        `<li${e.type === 'ACTION' ? ' class="action"' : ''}><span class="heure">${heure(e.heureJeuMs)}</span><span>${echapper(
+          e.type === 'ACTION' ? e.libelle : libelleInterface(e.type),
+        )}</span></li>`,
+    )
     .join('')}</ul>`;
 }
 
@@ -326,6 +448,7 @@ function brancher(): void {
   });
   ws.addEventListener('close', () => {
     etat.pontJoint = false;
+    abandonnerAttentes();
     etat.actions = { liste: null, erreur: null };
     etat.voyants = {};
     rendre();
@@ -374,6 +497,9 @@ function recevoir(msg: MessagePont): void {
     case 'voyants':
       etat.voyants = msg.voyants;
       break;
+    case 'resultat_action':
+      conclure(msg.demande, msg.statut);
+      return;
     case 'boutons':
       etat.boutons = msg.boutons;
       etat.erreursBoutons = msg.erreursBoutons;

@@ -34,10 +34,33 @@ export type MessagePont =
   | { type: 'evenements'; evenements: EvenementJeu[] }
   | { type: 'actions'; actions: EtatActions }
   | { type: 'voyants'; voyants: Record<string, EtatVoyant> }
-  | { type: 'boutons'; boutons: ConfigBoutons | null; erreursBoutons: string[] };
+  | { type: 'boutons'; boutons: ConfigBoutons | null; erreursBoutons: string[] }
+  /** Réponse à une demande d'action, envoyée à la seule interface qui l'a faite. */
+  | { type: 'resultat_action'; demande: number; action: string; statut: StatutAction; message: string };
 
-/** Ce que l'interface peut demander. Les déclenchements d'action viennent avec la phase « actions ». */
-export type MessageInterface = { type: 'rafraichir_actions' };
+/**
+ * Le statut d'une demande d'action :
+ * - ceux du jeu (TriggerGameActionStatus, sans le préfixe) : OK, UNKNOWN_ACTION,
+ *   MAP_INACTIVE, RATE_LIMITED, FAILED, HOLD_NOT_ALLOWED, FILTERED, UNSPECIFIED ;
+ * - ceux du pont, quand la demande n'est pas partie : HORS_LIGNE (jeu absent ou liste
+ *   inconnue), INCONNUE (absente de la liste du jeu), EXCLUE (par la configuration),
+ *   A_CONFIRMER (appui trop court pour une action à confirmer), FREINEE (trop tôt),
+ *   EN_COURS (la même action attend encore sa réponse), MAINTIEN_INTERDIT (maintien
+ *   demandé sur une action qui ne se maintient pas), ERREUR (appel gRPC en échec).
+ * Une valeur inconnue d'une version future du jeu arrive telle quelle.
+ */
+export type StatutAction = string;
+
+/** Ce que l'interface peut demander. */
+export type MessageInterface =
+  | { type: 'rafraichir_actions' }
+  /**
+   * Une action, sur un appui du joueur. `demande` est choisi par l'interface pour
+   * reconnaître la réponse ; `hold_ms` (actions maintenables seulement) est la durée
+   * de maintien demandée au jeu ; `appui_ms`, la durée de l'appui, qui confirme une
+   * action de ACTIONS_A_CONFIRMER.
+   */
+  | { type: 'action'; action: string; demande: number; hold_ms?: number; appui_ms?: number };
 
 /** Taille du journal gardé par le pont et rejoué à une interface qui se branche. */
 export const TAILLE_JOURNAL = 50;

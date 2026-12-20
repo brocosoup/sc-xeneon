@@ -374,3 +374,29 @@ html, body {
   letter-spacing: 0.04em;
   white-space: pre-line;
 }
+
+/* Actions : envoi en cours, maintien, réponse du jeu. */
+.btn.envoi { opacity: 0.7; }
+.btn.maintien { border-color: var(--allume); box-shadow: inset 0 0 30px rgba(127, 214, 255, 0.35); }
+.btn.reussi { border-color: var(--allume); box-shadow: 0 0 18px rgba(127, 214, 255, 0.55); }
+.btn.refuse { border-color: var(--alerte); box-shadow: 0 0 14px rgba(242, 179, 61, 0.45); }
+.btn.refuse .legende { color: var(--alerte); }
+.roue .part.reussi .secteur, .roue .part.reussi .centre { stroke: var(--allume); stroke-width: 3; }
+.roue .part.refuse .secteur, .roue .part.refuse .centre { stroke: var(--alerte); stroke-width: 3; }
+#journal li.action { color: var(--alerte); }
+/* À confirmer : une jauge se remplit en 1,5 s ; relâcher avant n'envoie rien. */
+.btn.confirmation { border-color: var(--alerte); }
+.btn.confirmation::after {
+  content: '';
+  position: absolute;
+  top: auto;
+  right: auto;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  width: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--alerte);
+  animation: confirmer 1.5s linear forwards;
+}
+@keyframes confirmer { to { width: 100%; } }

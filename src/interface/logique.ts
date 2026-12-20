@@ -118,3 +118,36 @@ export function rendreContrat(c: ContratAffiche | null, maintenantMs: number): C
     vide: false,
   };
 }
+
+/** Statut d'une demande d'action, en un mot pour l'écran. Un statut inconnu s'affiche tel quel. */
+const STATUTS: Record<string, string> = {
+  OK: 'OK',
+  UNKNOWN_ACTION: 'Unknown action',
+  MAP_INACTIVE: 'Not now',
+  RATE_LIMITED: 'Too fast',
+  FAILED: 'Failed',
+  HOLD_NOT_ALLOWED: 'No hold',
+  FILTERED: 'Blocked by game',
+  UNSPECIFIED: 'No answer',
+  HORS_LIGNE: 'Game offline',
+  INCONNUE: 'Unavailable',
+  EXCLUE: 'Excluded',
+  FREINEE: 'Too fast',
+  EN_COURS: 'Busy',
+  MAINTIEN_INTERDIT: 'No hold',
+  ERREUR: 'Error',
+  SANS_REPONSE: 'No answer',
+};
+
+export function libelleStatut(statut: string): string {
+  return STATUTS[statut] ?? statut;
+}
+
+/** En dessous, un appui sur une action maintenable est un appui simple. */
+export const SEUIL_MAINTIEN_MS = 400;
+
+/** Durée de maintien à envoyer pour un appui de `dureeMs` ; undefined : appui simple. */
+export function maintienPour(dureeMs: number): number | undefined {
+  if (!Number.isFinite(dureeMs) || dureeMs < SEUIL_MAINTIEN_MS) return undefined;
+  return Math.min(10_000, Math.round(dureeMs));
+}

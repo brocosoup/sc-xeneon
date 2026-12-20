@@ -225,7 +225,7 @@ function construireMaquette(page: PageMode, mode: Mode): string {
     curseur(907, 'tractor_plus', 'tractor_moins', 'Tractor', 'faisceau'),
     curseur(1043, 'zero_plus', 'zero_moins', 'Zero', 'viseur'),
     b('lower', '', 'left:907px;top:348px;width:116px;height:142px;font-size:16px'),
-    b('drop', '', 'left:1043px;top:348px;width:116px;height:142px;font-size:16px'),
+    b('lampe', '', 'left:1043px;top:348px;width:116px;height:142px;font-size:16px'),
     b('customise', '', 'left:907px;top:510px;width:116px;height:145px;font-size:14px'),
     b('camera', '', 'left:1043px;top:510px;width:116px;height:145px;font-size:16px'),
     b('signal_oui', '', 'left:1195px;top:25px;width:148px;height:118px;border-radius:16px 0 0 16px'),
@@ -235,7 +235,7 @@ function construireMaquette(page: PageMode, mode: Mode): string {
     b('signal_stop', '', 'left:1344px;top:188px;width:148px;height:150px;border-radius:0 16px 0 0'),
     b('signal_gauche', '', 'left:1195px;top:339px;width:148px;height:151px;border-radius:0 0 0 16px'),
     b('signal_droite', '', 'left:1344px;top:339px;width:148px;height:151px;border-radius:0 0 16px 0'),
-    b('rescue', 'sauvetage', 'left:1195px;top:510px;width:140px;height:145px'),
+    b('mode_tir', '', 'left:1195px;top:510px;width:140px;height:145px'),
     b('starmap', '', 'left:1353px;top:510px;width:139px;height:145px'),
   ].join('');
 }
@@ -313,6 +313,11 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
     etat.derniereEmote = { libelle: bouton.libelle, action: bouton.action };
     const t = document.getElementById('emote-centre');
     if (t) t.textContent = bouton.libelle;
+  }
+  // Une vue de l'appli (Pit menu, #30) : comme les boutons de la tête du panneau, rien ne part au jeu.
+  if (bouton.vue) {
+    ouvrirVue(bouton.vue);
+    return;
   }
   // Un raccourci clavier : une combinaison par appui, sans maintien ni confirmation. Le
   // pont lit les touches dans boutons.json d'après l'identifiant du bouton.
@@ -784,11 +789,14 @@ function majInfos(): void {
 $<HTMLElement>('#vues').addEventListener('pointerdown', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('.onglet');
   const vue = el?.dataset.vue as 'journal' | 'actions' | undefined;
-  if (!vue) return;
-  // Un second appui sur la vue ouverte rend le tableau.
+  if (vue) ouvrirVue(vue);
+});
+
+/** Un second appui sur la vue ouverte rend le tableau. */
+function ouvrirVue(vue: 'journal' | 'actions'): void {
   etat.vue = etat.vue === vue ? 'tableau' : vue;
   construireCote();
-});
+}
 
 function indexerVoyantsParAction(): void {
   etat.voyantParAction = new Map();

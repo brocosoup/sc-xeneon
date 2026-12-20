@@ -16,6 +16,12 @@ export interface Touche {
   code: number;
   /** Touche du bloc étendu (préfixe E0) : flèches, Inser, Suppr, Ctrl et Alt de droite… */
   etendue: boolean;
+  /**
+   * Un cran de molette, vers le haut (1) ou le bas (-1), à la place d'une touche (#30) :
+   * le rayon tracteur à pied n'a que la molette. Un cran n'est ni un clic ni un maintien ;
+   * les boutons de la souris (mouse1…) n'ont pas de nom ici, donc aucun tir possible.
+   */
+  molette?: 1 | -1;
 }
 
 export const MODIFICATEURS: ReadonlySet<string> = new Set(['lalt', 'ralt', 'lctrl', 'rctrl', 'lshift', 'rshift']);
@@ -45,11 +51,15 @@ const ETENDUES: Record<string, number> = {
   home: 0x47, up: 0x48, pgup: 0x49, left: 0x4b, right: 0x4d, end: 0x4f, down: 0x50, pgdn: 0x51, insert: 0x52, delete: 0x53,
 };
 
-export const NOMS_DE_TOUCHES: readonly string[] = [...Object.keys(SIMPLES), ...Object.keys(ETENDUES)];
+/** Les noms de Star Citizen pour la molette (actionmaps.xml, « mwheel_up »). */
+const MOLETTES: Record<string, 1 | -1> = { mwheel_up: 1, mwheel_down: -1 };
+
+export const NOMS_DE_TOUCHES: readonly string[] = [...Object.keys(SIMPLES), ...Object.keys(ETENDUES), ...Object.keys(MOLETTES)];
 
 export function touche(nom: string): Touche | undefined {
   if (Object.hasOwn(SIMPLES, nom)) return { nom, code: SIMPLES[nom]!, etendue: false };
   if (Object.hasOwn(ETENDUES, nom)) return { nom, code: ETENDUES[nom]!, etendue: true };
+  if (Object.hasOwn(MOLETTES, nom)) return { nom, code: 0, etendue: false, molette: MOLETTES[nom]! };
   return undefined;
 }
 

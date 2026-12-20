@@ -13,6 +13,8 @@ export type Disponibilite =
   | 'affichage'
   /** Un raccourci clavier à la place d'une action : ne dépend pas de la liste du jeu. */
   | 'raccourci'
+  /** Ouvre une vue de l'appli (#30) : rien ne part au jeu, jamais grisé. */
+  | 'vue'
   /** L'action n'est pas dans la liste que le jeu a rendue. */
   | 'absente'
   /** Liste inconnue : jeu fermé ou pas encore lue. Le bouton n'est pas grisé pour autant. */
@@ -20,6 +22,7 @@ export type Disponibilite =
 
 export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disponibilite {
   if (b.raccourci) return 'raccourci';
+  if (b.vue) return 'vue';
   if (!b.action) return b.champ ? 'affichage' : 'sans-action';
   if (liste === null) return 'hors-ligne';
   return liste.some((a) => a.action_name === b.action) ? 'ok' : 'absente';
@@ -30,6 +33,7 @@ export const LEGENDES: Record<Disponibilite, string> = {
   'sans-action': 'no action',
   affichage: '',
   raccourci: '',
+  vue: 'in app',
   absente: 'unavailable',
   'hors-ligne': '',
 };

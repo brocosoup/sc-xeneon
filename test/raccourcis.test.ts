@@ -45,7 +45,7 @@ describe('écriture d’un raccourci', () => {
     const vus = new Map<string, string>();
     for (const n of NOMS_DE_TOUCHES) {
       const t = touche(n)!;
-      const cle = `${t.code}:${t.etendue}`;
+      const cle = `${t.code}:${t.etendue}:${t.molette ?? 0}`;
       expect(vus.get(cle), `${n} et ${vus.get(cle)}`).toBeUndefined();
       vus.set(cle, n);
     }
@@ -58,6 +58,14 @@ describe('écriture d’un raccourci', () => {
     // Pas de nom hérité d'Object.prototype pris pour une touche.
     expect('erreur' in analyserRaccourci('constructor')).toBe(true);
     expect('erreur' in analyserRaccourci('lalt+tostring')).toBe(true);
+  });
+
+  it('#30 : un cran de molette, en dernier comme une touche ; jamais un clic', () => {
+    expect(touche('mwheel_up')).toEqual({ nom: 'mwheel_up', code: 0, etendue: false, molette: 1 });
+    expect(touche('mwheel_down')?.molette).toBe(-1);
+    expect(analyserRaccourci('lalt+mwheel_down')).toMatchObject({ texte: 'lalt+mwheel_down' });
+    expect('erreur' in analyserRaccourci('mwheel_up+n')).toBe(true);
+    for (const clic of ['mouse1', 'mouse2', 'mouse3', 'lalt+mouse1']) expect('erreur' in analyserRaccourci(clic), clic).toBe(true);
   });
 });
 
@@ -89,6 +97,17 @@ describe('boutons.json : `raccourci`', () => {
     expect(disponibilite({ libelle: 'x', action: null }, [])).toBe('sans-action');
     expect(legendeRaccourci('lalt+np_5')).toBe('LALT+NUM 5');
     expect(libelleStatut('PAS_DE_FOCUS')).toBe('Game not focused');
+  });
+
+  it('#30 : `vue` ouvre une vue de l’appli, sans action ni raccourci, et n’est jamais grisé', () => {
+    const r = avec({ action: null, vue: 'actions' });
+    expect(r.ok && r.config.modes.vol.colonne[0]!.vue).toBe('actions');
+    expect(avec({ action: 'v_lights', vue: 'actions' })).toMatchObject({ ok: false });
+    expect(avec({ action: null, raccourci: 'f1', vue: 'journal' })).toMatchObject({ ok: false });
+    expect(avec({ action: null, vue: 'inventaire' })).toMatchObject({ ok: false });
+    const b: Bouton = { libelle: 'Pit menu', action: null, vue: 'actions' };
+    expect(disponibilite(b, null)).toBe('vue');
+    expect(disponibilite(b, [])).toBe('vue');
   });
 });
 
@@ -266,6 +285,12 @@ describe('l’auxiliaire Windows', () => {
     lances[1]!.dire(`${lances[1]!.recues[0]!.split(' ')[0]} OK`);
     expect(await envoi).toEqual({ statut: 'OK', message: '' });
     expect(lances[1]!.recues[0]).toMatch(/^\d+ envoyer StarCitizen 50 59:0$/);
+    // Un cran de molette part sous la forme m:<sens> (#30).
+    const molette = clavier.envoyer([touche('lalt')!, touche('mwheel_down')!]);
+    while ((lances[1]!.recues.length as number) !== 2) await new Promise((r) => setTimeout(r, 10));
+    expect(lances[1]!.recues[1]).toMatch(/^\d+ envoyer StarCitizen 50 56:0,m:-1$/);
+    lances[1]!.dire(`${lances[1]!.recues[1]!.split(' ')[0]} OK`);
+    expect(await molette).toEqual({ statut: 'OK', message: '' });
     clavier.fermer();
   }, 10_000);
 
@@ -284,6 +309,8 @@ describe('l’auxiliaire Windows', () => {
         expect(typeof (await clavier.premier())).toBe('string');
         const r = await clavier.envoyer([touche('scrolllock')!]);
         expect(r.statut).toBe('PAS_DE_FOCUS');
+        // La molette passe par le même chemin, et la même garde (#30).
+        expect((await clavier.envoyer([touche('lalt')!, touche('mwheel_up')!])).statut).toBe('PAS_DE_FOCUS');
       } finally {
         clavier.fermer();
       }

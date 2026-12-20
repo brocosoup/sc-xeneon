@@ -47,7 +47,16 @@ export interface Bouton {
    * action ni raccourci, le bouton n'envoie rien : c'est un instrument, pas un bouton grisé.
    */
   champ?: string;
+  /**
+   * À la place d'une action (`action` à null) : ouvre une vue du panneau de droite de
+   * l'appli, comme ses boutons Log et Actions, et n'envoie rien au jeu (#30).
+   */
+  vue?: VueBouton;
 }
+
+/** Les vues que peut ouvrir un bouton : celles de la tête du panneau de droite. */
+export const VUES_BOUTON = ['actions', 'journal'] as const;
+export type VueBouton = (typeof VUES_BOUTON)[number];
 
 /** Une case d'une section du tableau : un champ de champs.ts, ou une tuile spéciale. */
 export interface Tuile {
@@ -97,7 +106,7 @@ export const EMPLACEMENTS_MAQUETTE = [
   'zero_plus',
   'zero_moins',
   'lower',
-  'drop',
+  'lampe',
   'customise',
   'camera',
   'signal_oui',
@@ -106,7 +115,7 @@ export const EMPLACEMENTS_MAQUETTE = [
   'signal_stop',
   'signal_gauche',
   'signal_droite',
-  'rescue',
+  'mode_tir',
   'starmap',
 ] as const;
 export type Emplacement = (typeof EMPLACEMENTS_MAQUETTE)[number];
@@ -210,6 +219,12 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     if (!texte(o.champ) || !CHAMPS_PAR_ID.has(o.champ)) erreurs.push(`${ou}.champ : « ${String(o.champ)} » n'est pas un champ de src/commun/champs.ts`);
     else champ = o.champ;
   }
+  let vue: VueBouton | undefined;
+  if (o.vue !== undefined) {
+    if (!(VUES_BOUTON as readonly unknown[]).includes(o.vue)) erreurs.push(`${ou}.vue : ${VUES_BOUTON.join(' ou ')} attendu`);
+    else if (action !== null || raccourci !== undefined) erreurs.push(`${ou} : une vue de l'appli n'envoie rien au jeu, ni action ni raccourci`);
+    else vue = o.vue as VueBouton;
+  }
   return {
     libelle: texte(o.libelle) ? o.libelle : '?',
     icone: texte(o.icone) ? o.icone : undefined,
@@ -220,6 +235,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     ...(maintien === undefined ? {} : { maintien_ms: maintien }),
     ...(raccourci === undefined ? {} : { raccourci }),
     ...(champ === undefined ? {} : { champ }),
+    ...(vue === undefined ? {} : { vue }),
   };
 }
 

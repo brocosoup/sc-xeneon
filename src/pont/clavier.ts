@@ -34,7 +34,7 @@ const REPONSE_MAX_MS = 3_000;
 /**
  * Le script de l'auxiliaire. Ses commandes, une par ligne :
  *   `<n> premier` → `<n> OK <processus au premier plan>` (rien n'est envoyé) ;
- *   `<n> envoyer <processus attendu> <tenue ms> <code>:<0|1>,…` → `<n> OK`,
+ *   `<n> envoyer <processus attendu> <tenue ms> <code>:<0|1>,…` (`m:1` ou `m:-1` : un cran de molette) → `<n> OK`,
  *   `<n> PAS_DE_FOCUS <processus au premier plan>` ou `<n> ERREUR <raison>`.
  */
 export const SCRIPT_AUXILIAIRE = String.raw`
@@ -64,18 +64,28 @@ public static class ScXeneonClavier {
     i.u.ki.dwFlags = 0x0008u | (etendue ? 0x0001u : 0u) | (relache ? 0x0002u : 0u);
     return i;
   }
-  public static string Envoyer(string attendu, int tenue, ushort[] codes, bool[] etendues) {
+  // Un cran de molette (MOUSEEVENTF_WHEEL, 120 par cran) : rien à relâcher.
+  static INPUT Molette(int sens) {
+    INPUT i = new INPUT(); i.type = 0;
+    i.u.mi.mouseData = (uint)(sens * 120);
+    i.u.mi.dwFlags = 0x0800u;
+    return i;
+  }
+  public static string Envoyer(string attendu, int tenue, ushort[] codes, bool[] etendues, int[] molettes) {
     string premier = Premier();
     if (!string.Equals(premier, attendu, StringComparison.OrdinalIgnoreCase)) return "PAS_DE_FOCUS " + premier;
     int n = codes.Length;
-    INPUT[] bas = new INPUT[n]; INPUT[] haut = new INPUT[n];
-    for (int k = 0; k < n; k++) { bas[k] = Touche(codes[k], etendues[k], false); haut[k] = Touche(codes[n - 1 - k], etendues[n - 1 - k], true); }
+    // Les touches s'enfoncent dans l'ordre et se relâchent dans l'ordre inverse ; un cran de
+    // molette part avec les touches enfoncées et n'a pas de relâcher.
+    var bas = new System.Collections.Generic.List<INPUT>(); var haut = new System.Collections.Generic.List<INPUT>();
+    for (int k = 0; k < n; k++) bas.Add(molettes[k] != 0 ? Molette(molettes[k]) : Touche(codes[k], etendues[k], false));
+    for (int k = n - 1; k >= 0; k--) if (molettes[k] == 0) haut.Add(Touche(codes[k], etendues[k], true));
     int taille = Marshal.SizeOf(typeof(INPUT));
-    uint parties = SendInput((uint)n, bas, taille);
+    uint parties = SendInput((uint)bas.Count, bas.ToArray(), taille);
     Thread.Sleep(tenue);
     // Toujours relâcher ce qui a pu être enfoncé, même après un envoi partiel.
-    SendInput((uint)n, haut, taille);
-    if (parties != n) return "ERREUR SendInput " + Marshal.GetLastWin32Error();
+    if (haut.Count > 0) SendInput((uint)haut.Count, haut.ToArray(), taille);
+    if (parties != bas.Count) return "ERREUR SendInput " + Marshal.GetLastWin32Error();
     return "OK";
   }
 }
@@ -88,9 +98,13 @@ while ($true) {
   try {
     if ($p[1] -eq 'premier') { $r = 'OK ' + [ScXeneonClavier]::Premier() }
     elseif ($p[1] -eq 'envoyer') {
-      $codes = @(); $etendues = @()
-      foreach ($t in $p[4].Split(',')) { $c = $t.Split(':'); $codes += [uint16]$c[0]; $etendues += ($c[1] -eq '1') }
-      $r = [ScXeneonClavier]::Envoyer($p[2], [int]$p[3], [uint16[]]$codes, [bool[]]$etendues)
+      $codes = @(); $etendues = @(); $molettes = @()
+      foreach ($t in $p[4].Split(',')) {
+        $c = $t.Split(':')
+        if ($c[0] -eq 'm') { $codes += [uint16]0; $etendues += $false; $molettes += [int]$c[1] }
+        else { $codes += [uint16]$c[0]; $etendues += ($c[1] -eq '1'); $molettes += 0 }
+      }
+      $r = [ScXeneonClavier]::Envoyer($p[2], [int]$p[3], [uint16[]]$codes, [bool[]]$etendues, [int[]]$molettes)
     }
     else { $r = 'ERREUR commande inconnue' }
   } catch { $r = 'ERREUR ' + $_.Exception.GetType().Name }
@@ -132,7 +146,7 @@ export class ClavierWindows implements Clavier {
 
   async envoyer(touches: readonly Touche[]): Promise<{ statut: StatutClavier; message: string }> {
     if (touches.length === 0) return { statut: 'ERREUR', message: 'aucune touche' };
-    const codes = touches.map((t) => `${t.code}:${t.etendue ? 1 : 0}`).join(',');
+    const codes = touches.map((t) => (t.molette ? `m:${t.molette}` : `${t.code}:${t.etendue ? 1 : 0}`)).join(',');
     const r = await this.demander(`envoyer ${this.processusJeu} ${TENUE_MS} ${codes}`);
     if (r === null) return { statut: 'CLAVIER_INDISPONIBLE', message: '' };
     if (r === 'OK') return { statut: 'OK', message: '' };

@@ -1,5 +1,6 @@
 // #28 : le combat n'est plus une page à part. Il vit dans la page vol : ce que l'API offre
 // part par l'API, le reste (contre-mesures, ciblage) par les touches par défaut du jeu.
+// #30 : à pied, plus aucun bouton vide.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,25 +50,38 @@ describe('combat dans la page vol', () => {
     expect(g.boutons.find((b) => b.libelle === 'Noise')?.champ).toBe('bruit');
   });
 
-  it('à pied, les armes à main suivent aussi les touches par défaut du jeu', () => {
+  it('à pied, les touches par défaut du jeu (#28, #30)', () => {
     const e = config().modes.a_pied.emplacements!;
     const touches = Object.fromEntries(Object.entries(e).filter(([, b]) => b?.raccourci).map(([k, b]) => [k, b!.raccourci]));
     expect(touches).toEqual({
+      chat: 'f12', // toggle_chat
+      accept: 'lbracket', // notification_accept
+      decline: 'rbracket', // notification_decline
       repool: 'lalt+1', // ammoRepool
       underbarrel: 'u', // weapon_auxiliary_action
       reload_ub: 'lalt+b', // reloadSecondary
+      tractor_plus: 'mwheel_up', // tractor_beam_increase_distance : molette seulement
+      tractor_moins: 'mwheel_down', // tractor_beam_decrease_distance
       zero_plus: 'pgup', // weapon_zeroing_increase
       zero_moins: 'pgdn', // weapon_zeroing_decrease
       lower: 'lalt+r', // toggle_lowered
       customise: 'j', // customize
+      camera: 'f4', // thirdperson
+      mode_tir: 'b', // weapon_change_firemode
     });
-    // drop n'a aucune touche par défaut : le bouton reste grisé plutôt que d'en inventer une.
-    expect(e.drop?.raccourci).toBeUndefined();
   });
 
-  it('un raccourci ne tape qu’une combinaison du fichier, jamais une souris', () => {
+  it('#30 : aucun bouton à pied sans rien derrière, et Pit menu n’envoie rien au jeu', () => {
+    const e = config().modes.a_pied.emplacements!;
+    const vides = Object.entries(e).filter(([, b]) => b && !b.action && !b.raccourci && !b.vue && !b.champ).map(([k]) => k);
+    expect(vides).toEqual([]);
+    expect(e.pit_menu).toMatchObject({ action: null, vue: 'actions' });
+    expect(e.pit_menu?.raccourci).toBeUndefined();
+  });
+
+  it('un raccourci ne tape qu’une combinaison du fichier : jamais un clic, au plus un cran de molette', () => {
     const tous = MODES.flatMap((m) => [...config().modes[m].colonne, ...(config().modes[m].groupes ?? []).flatMap((g) => g.boutons), ...Object.values(config().modes[m].emplacements ?? {}).filter((b) => b !== undefined)]);
-    for (const b of tous.filter((x) => x.raccourci)) expect(b.raccourci, b.libelle).not.toMatch(/mouse|mwheel/);
+    for (const b of tous.filter((x) => x.raccourci)) expect(b.raccourci, b.libelle).not.toMatch(/mouse/);
   });
 
   it('cinq groupes de huit au plus par page : ils tiennent entre la colonne et le panneau', () => {

@@ -214,7 +214,7 @@ function construireMaquette(page: PageMode, mode: Mode): string {
   return [
     construireRoue(page, mode),
     `<div class="colonne-b">`,
-    b('pit_menu', 'horizontal', 'top:25px;height:140px'),
+    b('pit_menu', '', 'top:25px;height:140px'),
     b('chat', '', 'top:185px;height:145px'),
     b('accept', '', 'top:347px;height:145px'),
     b('decline', '', 'top:510px;height:145px'),

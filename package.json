@@ -1,0 +1,39 @@
+{
+  "name": "sc-xeneon",
+  "version": "0.1.0",
+  "description": "Tableau de bord tactile local (non officiel) pour la télémétrie de Star Citizen, sur Corsair Xeneon Edge",
+  "scripts": {
+    "postinstall": "npm run proto:types",
+    "proto:types": "proto-loader-gen-types --keepCase --longs=String --enums=String --arrays --grpcLib=@grpc/grpc-js -I proto -O src/genere sc/game/telemetry/v1/api.proto sc/game/telemetry/v1/types.proto",
+    "proto:maj": "tsx scripts/maj-proto.ts",
+    "pont": "tsx src/pont/cli.ts",
+    "simu": "tsx src/pont/cli.ts --simu",
+    "faux-jeu": "tsx src/simu/cli.ts",
+    "enregistrer": "tsx src/outils/enregistrer.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/StephLafEI/sc-xeneon.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/StephLafEI/sc-xeneon/issues"
+  },
+  "homepage": "https://github.com/StephLafEI/sc-xeneon#readme",
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}

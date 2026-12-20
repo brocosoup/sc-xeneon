@@ -1,0 +1,12 @@
+{
+  "adresse": "127.0.0.1:2942",
+  "figeApresMs": 2000,
+  "relanceApresFigeMs": 15000,
+  "attenteMinMs": 1000,
+  "attenteMaxMs": 30000,
+  "simulation": {
+    "actif": false,
+    "fichier": "",
+    "port": 2952
+  }
+}

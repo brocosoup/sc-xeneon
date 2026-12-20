@@ -1,0 +1,357 @@
+/* Scène fixe de 2560×720 (Xeneon Edge), mise à l'échelle de la fenêtre par main.ts.
+   Tactile : aucun état de survol, zones d'appui d'au moins 110 px, pas de sélection de texte. */
+
+:root {
+  --fond: #07090b;
+  --panneau-haut: #1c1f24;
+  --panneau-bas: #0e1013;
+  --bord: #353a41;
+  --bord-fort: #59606a;
+  --texte: #e2e6ea;
+  --texte-doux: #8b9199;
+  --allume: #7fd6ff;
+  --alerte: #f2b33d;
+  --danger: #ff5f52;
+  --vert: #5fd68a;
+  --sauvetage: #d9772a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  cursor: default;
+}
+
+#scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2560px;
+  height: 720px;
+  transform-origin: 0 0;
+  background:
+    radial-gradient(circle, #1a1e24 1.2px, transparent 1.4px) 0 0 / 20px 20px,
+    var(--fond);
+  color: var(--texte);
+  font-family: Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif;
+  font-stretch: semi-condensed;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  overflow: hidden;
+}
+
+.panneau {
+  background: linear-gradient(180deg, var(--panneau-haut), var(--panneau-bas));
+  border: 1.5px solid var(--bord);
+  border-radius: 16px;
+}
+
+/* --- rail des modes --- */
+
+#rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 165px;
+  height: 720px;
+  padding-top: 80px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 0 / 26px 100% no-repeat;
+  border-right: 2px solid #23272d;
+  border-radius: 0 60px 60px 0;
+}
+
+.mode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 130px;
+  height: 98px;
+  margin: 0 0 2px 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #1f2328;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 19px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.mode .icone { width: 40px; height: 40px; margin-bottom: 6px; }
+.mode.actif { color: #fff; }
+.mode.actif::after {
+  content: '';
+  position: absolute;
+  right: -22px;
+  top: 14px;
+  width: 6px;
+  height: 70px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+}
+.mode .etiquette {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  font-size: 11px;
+  color: var(--texte-doux);
+}
+.mode.force .etiquette { color: var(--alerte); }
+
+.pastille {
+  position: absolute;
+  left: 14px;
+  top: 618px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 172px;
+  height: 36px;
+  padding: 0 14px;
+  border: 2px solid currentColor;
+  border-radius: 18px;
+  background: #0b0d10;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--alerte);
+}
+.pastille .point { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
+.pastille .texte { overflow: hidden; text-overflow: ellipsis; }
+.pastille[data-ton='bon'] { color: var(--vert); }
+.pastille[data-ton='info'] { color: var(--allume); }
+.pastille[data-ton='mauvais'] { color: var(--danger); }
+.simulation {
+  position: absolute;
+  left: 20px;
+  top: 660px;
+  font-size: 12px;
+  color: var(--alerte);
+}
+
+/* --- boutons --- */
+
+.btn {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  background: linear-gradient(180deg, var(--panneau-haut), var(--panneau-bas));
+  border: 1.5px solid var(--bord);
+  border-radius: 16px;
+  color: var(--texte);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.1;
+  transition: transform 60ms, border-color 120ms, box-shadow 120ms;
+}
+.btn .icone { width: 46px; height: 46px; flex: none; }
+.btn.grand { font-size: 26px; gap: 22px; }
+.btn.grand .icone { width: 84px; height: 84px; }
+.btn.grand::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: -1px;
+  width: 90px;
+  height: 4px;
+  border-radius: 2px;
+  background: #c9ced4;
+}
+.btn.horizontal { flex-direction: row; gap: 20px; }
+/* Légende sous le bouton, jamais dans la rangée : elle déborderait. */
+.btn .legende:not(:empty) { position: absolute; left: 0; right: 0; bottom: 12px; }
+.btn.appuye { transform: scale(0.96); border-color: #fff; }
+
+.btn.allume {
+  border-color: var(--allume);
+  color: #fff;
+  box-shadow: inset 0 0 22px rgba(127, 214, 255, 0.22), 0 0 10px rgba(127, 214, 255, 0.25);
+}
+.btn.allume .icone { color: var(--allume); }
+.btn.eteint .icone { opacity: 0.75; }
+
+.btn .legende {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: var(--texte-doux);
+}
+.btn.sans-action, .btn.absente { opacity: 0.32; }
+.btn.a-verifier::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--alerte);
+}
+
+/* --- colonne sous le rail, et contrat --- */
+
+#colonne { position: absolute; left: 197px; top: 25px; width: 270px; height: 470px; }
+#colonne .btn:nth-child(1) { left: 0; top: 0; width: 270px; height: 305px; }
+#colonne .btn:nth-child(2) { left: 0; top: 325px; width: 126px; height: 142px; }
+#colonne .btn:nth-child(3) { left: 144px; top: 325px; width: 126px; height: 142px; }
+
+#contrat {
+  position: absolute;
+  left: 197px;
+  top: 510px;
+  width: 270px;
+  height: 145px;
+  padding: 18px 20px;
+  border-left: 3px solid #9aa1a9;
+  border-radius: 6px 16px 16px 16px;
+}
+#contrat .titre { font-size: 14px; color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#contrat .objectif {
+  margin-top: 10px;
+  font-size: 18px;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  max-height: 44px;
+  overflow: hidden;
+}
+#contrat .progres { position: absolute; left: 20px; right: 20px; bottom: 14px; display: flex; gap: 6px; align-items: center; }
+#contrat .segment { width: 30px; height: 4px; border-radius: 2px; background: #3d434a; }
+#contrat .segment.fait { background: #d8dde2; }
+#contrat .reste { margin-left: auto; font-size: 13px; color: var(--texte-doux); }
+#contrat.vide .objectif { color: var(--texte-doux); font-size: 15px; text-transform: uppercase; letter-spacing: 0.12em; }
+
+/* --- zone centrale --- */
+
+#centre { position: absolute; left: 495px; top: 0; width: 1500px; height: 720px; }
+
+.roue { position: absolute; left: 0; top: 90px; width: 500px; height: 500px; pointer-events: none; z-index: 2; }
+.roue .graduation { fill: none; stroke: #3a3f46; stroke-width: 4; stroke-dasharray: 2 14; }
+.roue .secteur {
+  pointer-events: visiblePainted;
+  fill: url(#degrade-roue);
+  stroke: #444a52;
+  stroke-width: 2;
+}
+.roue .part.appuye .secteur, .roue .part.appuye .centre { stroke: #fff; }
+.roue .part.sans-action, .roue .part.absente { opacity: 0.32; }
+/* Une supposition à confirmer : un point, comme sur les boutons, pas un contour. */
+.roue .part.a-verifier text:first-of-type { text-decoration: underline dotted var(--alerte); text-underline-offset: 8px; }
+.roue text { fill: var(--texte); font-size: 24px; font-weight: 600; letter-spacing: 0.14em; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.roue .centre { pointer-events: visiblePainted; fill: #0b0d10; stroke: #50565e; stroke-width: 3; }
+.roue .centre-icone { color: var(--texte); }
+.roue .sous-texte { font-size: 15px; fill: var(--texte-doux); }
+
+.colonne-b .btn { left: 365px; width: 258px; padding-left: 140px; }
+/* La roue couvre la moitié gauche de ces boutons : la légende suit le texte. */
+.colonne-b .btn .legende:not(:empty) { left: 140px; }
+.etroit { position: absolute; }
+
+.curseur {
+  position: absolute;
+  top: 25px;
+  width: 116px;
+  height: 305px;
+  border: 1.5px solid var(--bord);
+  border-radius: 58px;
+  background: linear-gradient(180deg, var(--panneau-haut), var(--panneau-bas));
+}
+.curseur .btn { left: 6px; width: 104px; height: 96px; border: none; background: none; border-radius: 50px; }
+.curseur .btn.plus { top: 8px; }
+.curseur .btn.moins { top: 199px; }
+/* Dans la pilule, les chevrons seuls, comme la maquette : le libellé est au milieu. */
+.curseur .btn > span { display: none; }
+.curseur .btn .icone { width: 54px; height: 54px; }
+.curseur:has(.btn.sans-action, .btn.absente) .milieu { opacity: 0.32; }
+.curseur .milieu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 108px;
+  height: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.curseur .milieu .icone { width: 38px; height: 38px; }
+
+.signaux-titre {
+  position: absolute;
+  left: 1195px;
+  top: 150px;
+  width: 297px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.btn.sauvetage {
+  border-color: var(--sauvetage);
+  background:
+    repeating-linear-gradient(135deg, #e8892c 0 10px, transparent 10px 20px) top / 100% 7px no-repeat,
+    linear-gradient(180deg, #4a2a12, #24150a);
+}
+.btn.sauvetage .icone { color: #ffb27a; }
+
+/* Pages en grille (vol, combat, minage, récupération) */
+.groupes { position: absolute; left: 0; top: 25px; display: flex; gap: 26px; height: 630px; }
+.groupe { position: relative; display: flex; flex-direction: column; }
+.groupe h2 { margin: 0 0 10px 4px; height: 24px; font-size: 15px; font-weight: 400; color: var(--texte-doux); letter-spacing: 0.14em; }
+.grille { display: grid; grid-template-columns: repeat(2, 148px); grid-auto-rows: 140px; gap: 12px; }
+.grille .btn { position: relative; width: 148px; height: 140px; font-size: 16px; }
+.grille .btn .icone { width: 40px; height: 40px; }
+
+/* --- journal --- */
+
+#journal { position: absolute; left: 2022px; top: 25px; width: 465px; height: 630px; padding: 50px 40px 30px; overflow: hidden; }
+#journal .vide-titre { font-size: 17px; font-weight: 600; }
+#journal .vide-texte { margin-top: 8px; font-size: 16px; text-transform: none; letter-spacing: 0.06em; }
+#journal ul { list-style: none; margin: 0; padding: 0; }
+#journal li {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  padding: 14px 0;
+  border-bottom: 1px solid #262a30;
+  font-size: 18px;
+}
+#journal li .heure { font-size: 14px; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+#journal li:first-child { color: #fff; }
+
+#alerte {
+  position: absolute;
+  left: 500px;
+  top: 250px;
+  width: 1500px;
+  padding: 30px 40px;
+  z-index: 10;
+  background: #2a0f0d;
+  border: 2px solid var(--danger);
+  border-radius: 16px;
+  font-size: 20px;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  white-space: pre-line;
+}

@@ -6,13 +6,12 @@
 // différence entre « pas de partie actor » (menu principal) et « actor vide ».
 
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import type { ProtoGrpcType } from '../genere/api';
+import { racineProjet } from './racine';
 
-const ICI = path.dirname(fileURLToPath(import.meta.url));
-export const DOSSIER_PROTO = path.resolve(ICI, '../../proto');
+export const DOSSIER_PROTO = path.join(racineProjet(), 'proto');
 
 export const OPTIONS_CHARGEMENT: protoLoader.Options = {
   keepCase: true,

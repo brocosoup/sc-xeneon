@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Rien ne sort de la machine : scripts locaux seulement, WebSocket vers 127.0.0.1 seulement. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ws://127.0.0.1:*"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sc-xeneon</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="scene">
+      <nav id="rail"></nav>
+      <div id="pastille" class="pastille"><span class="point"></span><span class="texte">CONNECTING</span></div>
+      <section id="colonne"></section>
+      <section id="contrat" class="panneau"></section>
+      <main id="centre"></main>
+      <aside id="journal" class="panneau"></aside>
+      <div id="alerte" hidden></div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

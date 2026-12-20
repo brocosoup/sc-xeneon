@@ -11,7 +11,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
 
-État : le pont (connexion, reconnexion, flux figé, simulation) est fait. L'interface, la coquille Electron, les actions et l'export des actions sont à venir (#1).
+État : le pont (connexion, reconnexion, flux figé, simulation), l'écran et la coquille Electron sont faits. Dans cette phase, un appui sur un bouton ne fait qu'un retour visuel : rien n'est envoyé au jeu. Les actions et l'export de la liste des actions sont à venir (#1).
 
 ## Installation
 
@@ -95,6 +95,55 @@ Une ligne par changement d'état et par événement, plus une synthèse par seco
 | `trop_d_essais` | trop de passphrases fausses : le jeu refuse tout pendant environ une seconde |
 | `erreur` | autre cause, détaillée ; nouvel essai |
 
+## Lancer l'écran sur le Xeneon Edge
+
+```powershell
+npm run app               # construit, puis ouvre l'écran ; jeu réel
+npm run app -- --simu     # avec le faux jeu
+```
+
+Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui dont la définition physique est 2560×720 (ou 720×2560, s'il est tourné) et s'y ouvre en plein écran, sans cadre. Si aucun écran ne correspond, elle s'ouvre en fenêtre sur l'écran principal. Pour choisir un autre écran :
+
+- `npm run app -- --ecran 1` : l'écran d'index 1 de la liste ;
+- ou `"ecran": { "forcer": 1 }` dans `config/config.local.json`.
+
+`--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre.
+
+L'écran affiche :
+- à gauche, les modes (à pied, vol, combat, minage, récupération). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
+- la pastille d'état : pont injoignable, jeu fermé, menu, en jeu, flux figé, passphrase refusée… ;
+- le contrat suivi : objectif courant et progression ;
+- une page de boutons par mode, et à droite le journal des événements, le plus récent en haut.
+
+Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison.
+
+L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. La page n'a aucun accès au système.
+
+### Les boutons : `config/boutons.json`
+
+L'association bouton → nom d'action vit dans [config/boutons.json](config/boutons.json), une entrée par bouton :
+
+```json
+{ "libelle": "Lights", "icone": "feux", "action": "v_lights",
+  "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } }
+```
+
+- `action` : le nom tel que le jeu le liste, ou `null` (bouton grisé) ;
+- `voyant` (facultatif) : le champ de télémétrie qui allume le bouton. Les types possibles sont `booleen`, `disponibilite` (`enabled`/`active`), `deploiement` (valeur en `_DEPLOYED`) et `egal` (avec `valeur`). `inverse: true` inverse le résultat. Un voyant ne fait qu'afficher : il ne déclenche jamais rien ;
+- `a_verifier: true` : association supposée, à confirmer dans le jeu ;
+- `note` : texte libre.
+
+Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs. Une action d'autodestruction ou d'éjection est retirée au chargement et ne sera jamais envoyée.
+
+Les noms d'action viennent d'une capture publiée par CIG (le plugin Stream Deck du SDK), pas de la liste du jeu. Plusieurs boutons de la maquette n'ont aucune action correspondante : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés jusqu'à ce que la liste réelle en montre une (`npm run actions:exporter`, à venir).
+
+### Développer l'interface
+
+```powershell
+npm run dev               # pont + Vite, rechargement à chaud ; ouvrir l'URL affichée
+npm run dev -- --simu
+```
+
 ## Développer sans le jeu : la simulation
 
 ```powershell
@@ -105,7 +154,7 @@ npm run faux-jeu -- --figer                    # après la dernière trame : flu
 npm run enregistrer -- --duree 120             # capture du vrai jeu, 120 s
 ```
 
-Le faux jeu est un vrai serveur gRPC, construit sur les mêmes `.proto`. Le pont s'y branche exactement comme au jeu : passphrase vérifiée, codes d'erreur, contrat envoyé une fois par révision et par client, refus d'une même action répétée à moins de 200 ms. Sa passphrase est fixe et publique (`simulation`). Le scénario synthétique est écrit à la main d'après `types.proto` : ses noms et valeurs sont inventés. Seule une capture montre ce que le jeu envoie réellement.
+Le faux jeu est un vrai serveur gRPC, construit sur les mêmes `.proto`. Le pont s'y branche exactement comme au jeu : passphrase vérifiée, codes d'erreur, contrat envoyé une fois par révision et par client, refus d'une même action répétée à moins de 200 ms. Sa passphrase est fixe et publique (`simulation`). Il accepte toutes les actions que nomme `boutons.json` : en simulation, rien n'est grisé faute d'action. Le scénario synthétique est écrit à la main d'après `types.proto` : ses noms et valeurs sont inventés. Seule une capture montre ce que le jeu envoie réellement.
 
 ## Mise à jour du jeu : régénérer les .proto
 
@@ -135,12 +184,20 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
 - la compatibilité : un champ inconnu, une énumération inconnue, une trame illisible ;
 - le contrat : renvoyé à un nouveau client, et gardé pendant un passage par le menu ;
 - les événements ;
-- une erreur de configuration, qui ne cite pas le fichier.
+- une erreur de configuration, qui ne cite pas le fichier ;
+- l'écran : le WebSocket refuse une connexion sans le bon jeton, et aucun message ne porte la passphrase. La liste d'actions et les voyants se vident quand le jeu se ferme. Chaque voyant de `boutons.json` suit un champ qui existe dans les `.proto`, avec une valeur qui existe dans son énumération.
+
+Après une mise à jour des `.proto`, ce dernier test dit quel voyant suit un champ disparu.
+
+Pour regarder l'écran sans écran Xeneon : `npx electron . --simu --capture ecran.png --attente 12,22` enregistre une capture à 12 s et une à 22 s (après `npm run build`).
 
 ## Sous le capot
 
 - `src/pont/` : connexion gRPC (`@grpc/grpc-js`, `@grpc/proto-loader` à l'exécution), attente progressive, verrou de contrat, configuration.
 - `src/commun/` : ce que le pont transmet à l'interface, sans dépendance à Node : états, mode, contrat, événements.
+- `src/pont/pont.ts`, `serveur-interface.ts` : le pont complet et son WebSocket local.
+- `src/interface/` : la page (HTML, CSS, TypeScript, construite par Vite), sans dépendance à Node. Les icônes sont dessinées pour ce projet : aucune image du jeu.
+- `src/electron/` : la coquille, regroupée par esbuild.
 - `src/simu/` : faux jeu, format des captures, scénario synthétique.
 - `proto/` : copies non modifiées du SDK, avec leur licence.
 

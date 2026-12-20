@@ -8,5 +8,11 @@
     "actif": false,
     "fichier": "",
     "port": 2952
+  },
+  "interface": {
+    "port": 2953
+  },
+  "ecran": {
+    "forcer": null
   }
 }

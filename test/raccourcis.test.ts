@@ -4,7 +4,9 @@
 // n'est lancé qu'avec un processus attendu qui n'existe pas, si bien que sa garde refuse
 // toujours avant SendInput.
 
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { PassThrough } from 'node:stream';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -225,7 +227,46 @@ describe('Pont : un raccourci sur appui', () => {
   });
 });
 
+/** Un faux auxiliaire : rien n'est lancé ni tapé, le test écrit ses réponses. */
+class FauxAuxiliaire extends EventEmitter {
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly stdin = new PassThrough();
+  readonly recues: string[] = [];
+  constructor() {
+    super();
+    this.stdin.setEncoding('utf8');
+    this.stdin.on('data', (d: string) => this.recues.push(...d.trim().split('\n')));
+  }
+  dire(ligne: string): void {
+    this.stdout.write(`${ligne}\r\n`);
+  }
+  kill(): boolean {
+    return true; // la fin arrive plus tard, quand le test émet « exit »
+  }
+}
+
 describe('l’auxiliaire Windows', () => {
+  it('un ancien auxiliaire qui finit tard n’annule pas la demande faite au nouveau', async () => {
+    const lances: FauxAuxiliaire[] = [];
+    const clavier = new ClavierWindows('StarCitizen', () => {
+      const p = new FauxAuxiliaire();
+      lances.push(p);
+      setImmediate(() => p.dire('PRET'));
+      return p as never;
+    });
+    const f1 = [touche('f1')!];
+    // Le premier reste muet : délai dépassé, il est tué (sa fin n'arrive pas encore).
+    expect(await clavier.envoyer(f1)).toMatchObject({ statut: 'ERREUR' });
+    const envoi = clavier.envoyer(f1);
+    while (lances[1]?.recues.length !== 1) await new Promise((r) => setTimeout(r, 10));
+    lances[0]!.emit('exit', null, 'SIGTERM');
+    lances[1]!.dire(`${lances[1]!.recues[0]!.split(' ')[0]} OK`);
+    expect(await envoi).toEqual({ statut: 'OK', message: '' });
+    expect(lances[1]!.recues[0]).toMatch(/^\d+ envoyer StarCitizen 50 59:0$/);
+    clavier.fermer();
+  }, 10_000);
+
   it('ne contient aucune boucle d’envoi : une ligne lue, une combinaison au plus', () => {
     expect(SCRIPT_AUXILIAIRE.match(/SendInput\(/g)?.length).toBe(3); // déclaration, appui, relâcher
     expect(SCRIPT_AUXILIAIRE).toContain('Premier()');

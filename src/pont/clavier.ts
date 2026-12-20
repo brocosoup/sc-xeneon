@@ -111,9 +111,9 @@ const lancerPowerShell: Lanceur = () =>
 export class ClavierWindows implements Clavier {
   private proc: ChildProcessWithoutNullStreams | null = null;
   private pret: Promise<boolean> | null = null;
-  private tampon = '';
   private n = 0;
-  private readonly attentes = new Map<number, (ligne: string) => void>();
+  /** Demandes en attente, avec l'auxiliaire qui doit y répondre. */
+  private readonly attentes = new Map<number, { proc: ChildProcessWithoutNullStreams; resoudre: (ligne: string) => void }>();
 
   constructor(
     private readonly processusJeu = PROCESSUS_JEU,
@@ -161,13 +161,14 @@ export class ClavierWindows implements Clavier {
         this.fermer();
         resoudre(false);
       }, DEMARRAGE_MAX_MS);
+      let tampon = '';
       proc.stdout.setEncoding('utf8');
       proc.stdout.on('data', (morceau: string) => {
-        this.tampon += morceau;
+        tampon += morceau;
         let i: number;
-        while ((i = this.tampon.indexOf('\n')) >= 0) {
-          const ligne = this.tampon.slice(0, i).replace(/\r$/, '');
-          this.tampon = this.tampon.slice(i + 1);
+        while ((i = tampon.indexOf('\n')) >= 0) {
+          const ligne = tampon.slice(0, i).replace(/\r$/, '');
+          tampon = tampon.slice(i + 1);
           if (ligne === 'PRET') {
             clearTimeout(delai);
             resoudre(true);
@@ -175,8 +176,10 @@ export class ClavierWindows implements Clavier {
           }
           const espace = ligne.indexOf(' ');
           const n = Number(ligne.slice(0, espace));
-          this.attentes.get(n)?.(ligne.slice(espace + 1));
+          const a = this.attentes.get(n);
+          if (a?.proc !== proc) continue;
           this.attentes.delete(n);
+          a.resoudre(ligne.slice(espace + 1));
         }
       });
       // La sortie d'erreur n'est pas relayée : elle ne porte rien d'utile à l'écran.
@@ -187,8 +190,13 @@ export class ClavierWindows implements Clavier {
           this.proc = null;
           this.pret = null;
         }
-        for (const r of this.attentes.values()) r('ERREUR auxiliaire arrêté');
-        this.attentes.clear();
+        // Seulement les demandes faites à cet auxiliaire : un ancien, tué après un délai,
+        // peut finir pendant qu'un nouveau sert déjà la demande suivante.
+        for (const [n, a] of this.attentes) {
+          if (a.proc !== proc) continue;
+          this.attentes.delete(n);
+          a.resoudre('ERREUR auxiliaire arrêté');
+        }
         resoudre(false);
       };
       proc.on('error', fin);
@@ -210,9 +218,12 @@ export class ClavierWindows implements Clavier {
         if (this.proc === proc) this.fermer();
         resoudre('ERREUR délai dépassé');
       }, REPONSE_MAX_MS);
-      this.attentes.set(n, (ligne) => {
-        clearTimeout(delai);
-        resoudre(ligne);
+      this.attentes.set(n, {
+        proc,
+        resoudre: (ligne) => {
+          clearTimeout(delai);
+          resoudre(ligne);
+        },
       });
       proc.stdin.write(`${n} ${commande}\n`);
     });

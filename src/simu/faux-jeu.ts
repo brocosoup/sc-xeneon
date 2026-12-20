@@ -43,6 +43,10 @@ export interface OptionsFauxJeu {
    * du jeu dont les .proto ont changé (champ inconnu ajouté, trame illisible).
    */
   alterer?: (octets: Buffer) => Buffer;
+  /** Les N premiers ListTriggerableActions rendent UNAVAILABLE (pour les tests). */
+  echecsListe?: number;
+  /** Délai avant la réponse de ListTriggerableActions (pour les tests). */
+  delaiListeMs?: number;
 }
 
 export interface ActionRecue {
@@ -63,6 +67,8 @@ export interface FauxJeu {
   appelsTotal: number;
   /** Appels refusés pour passphrase absente ou fausse. */
   refusPassphrase: number;
+  /** ListTriggerableActions reçus, refusés compris. */
+  appelsListe: number;
   /** Tant qu'il est vrai, chaque appel renvoie sa dernière trame, même séquence. */
   fige: boolean;
   /** Ferme tous les appels ouverts avec UNAUTHENTICATED, comme une passphrase régénérée. */
@@ -108,6 +114,7 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
     appelsFlux: 0,
     appelsTotal: 0,
     refusPassphrase: 0,
+    appelsListe: 0,
     fige: false,
     regenererPassphrase(nouvelle) {
       passphrase = nouvelle;
@@ -215,9 +222,16 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
     },
 
     ListTriggerableActions(appel, rappel) {
+      etat.appelsListe += 1;
       const r = controler(appel.metadata);
       if (r) return rappel(r);
-      rappel(null, { actions });
+      const repondre = () => {
+        if ((options.echecsListe ?? 0) >= etat.appelsListe) {
+          rappel({ code: grpc.status.UNAVAILABLE, details: 'liste indisponible (simulation)' });
+        } else rappel(null, { actions });
+      };
+      if (options.delaiListeMs) setTimeout(repondre, options.delaiListeMs);
+      else repondre();
     },
 
     TriggerGameAction(appel, rappel) {

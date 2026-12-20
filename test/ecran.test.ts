@@ -9,7 +9,7 @@ import { chargerBoutons } from '../src/pont/charger-boutons';
 import { OPTIONS_CHARGEMENT } from '../src/pont/proto';
 import { ServeurInterface, nouveauJeton } from '../src/pont/serveur-interface';
 import { Pont } from '../src/pont/pont';
-import { demarrerFauxJeu } from '../src/simu/faux-jeu';
+import { demarrerFauxJeu, type OptionsFauxJeu } from '../src/simu/faux-jeu';
 import { scenarioSynthetique, ACTIONS_SIMULATION } from '../src/simu/scenario';
 import { actionsSimulation } from '../src/simu/demarrer';
 import { basculerForcage, disponibilite, modeAffiche, pastille, rendreContrat, tempsRestant } from '../src/interface/logique';
@@ -242,8 +242,8 @@ describe('ServeurInterface', () => {
 describe('Pont contre le faux jeu', () => {
   const PASSPHRASE = 'passphrase-du-pont-de-test';
 
-  async function monter() {
-    const faux = await demarrerFauxJeu({ passphrase: PASSPHRASE, trames: scenarioSynthetique(), intervalleMs: 10, actions: ACTIONS_SIMULATION });
+  async function monter(o: Partial<OptionsFauxJeu> = {}) {
+    const faux = await demarrerFauxJeu({ passphrase: PASSPHRASE, trames: scenarioSynthetique(), intervalleMs: 10, actions: ACTIONS_SIMULATION, ...o });
     nettoyage.push(() => faux.arreter());
     const jeton = nouveauJeton();
     const pont = new Pont({
@@ -284,6 +284,57 @@ describe('Pont contre le faux jeu', () => {
     expect(derniereListe?.type === 'actions' && derniereListe.actions.liste).toBeNull();
     const derniersVoyants = c.messages.filter((m) => m.type === 'voyants').at(-1);
     expect(derniersVoyants?.type === 'voyants' && derniersVoyants.voyants).toEqual({});
+  });
+});
+
+describe('Pont : lecture de la liste des actions', () => {
+  const PASSPHRASE = 'passphrase-du-pont-de-test';
+  async function monter(o: Partial<OptionsFauxJeu>) {
+    const faux = await demarrerFauxJeu({ passphrase: PASSPHRASE, trames: scenarioSynthetique(), intervalleMs: 10, actions: ACTIONS_SIMULATION, ...o });
+    nettoyage.push(() => faux.arreter());
+    const jeton = nouveauJeton();
+    const pont = new Pont({
+      connexion: { adresse: `127.0.0.1:${faux.port}`, passphrase: PASSPHRASE, figeApresMs: 2000, relanceApresFigeMs: 0, attenteMinMs: 100, attenteMaxMs: 400 },
+      jeton,
+      simulation: true,
+    });
+    nettoyage.push(() => pont.arreter());
+    const port = await pont.demarrer(0);
+    const c = await ouvrir(`ws://127.0.0.1:${port}/?jeton=${jeton}`);
+    if (!('ws' in c)) throw new Error('connexion refusée');
+    return { faux, c };
+  }
+  const listes = (messages: MessagePont[]) => messages.flatMap((m) => (m.type === 'actions' ? [m.actions] : []));
+
+  it('un échec se dit à l’interface, puis le pont réessaie seul', async () => {
+    const { faux, c } = await monter({ echecsListe: 1 });
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(listes(c.messages).at(-1)?.erreur).toMatch(/UNAVAILABLE/);
+    await new Promise((r) => setTimeout(r, 5500));
+    const derniere = listes(c.messages).at(-1);
+    expect(derniere?.erreur).toBeNull();
+    expect(derniere?.liste?.length).toBeGreaterThan(0);
+    expect(faux.appelsListe).toBe(2);
+  }, 10_000);
+
+  it('les demandes de l’interface sont freinées à une par seconde', async () => {
+    const { faux, c } = await monter({});
+    await new Promise((r) => setTimeout(r, 800));
+    const avant = faux.appelsListe;
+    // Espacées de 100 ms : chaque lecture est finie avant la suivante, seul le frein limite.
+    for (let i = 0; i < 6; i += 1) {
+      c.ws.send(JSON.stringify({ type: 'rafraichir_actions' }));
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(faux.appelsListe - avant).toBe(1);
+  });
+
+  it('une réponse arrivée après la fermeture du jeu ne réécrit pas la liste vidée', async () => {
+    const { faux, c } = await monter({ delaiListeMs: 1500 });
+    await new Promise((r) => setTimeout(r, 500));
+    await faux.arreter();
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(listes(c.messages).at(-1)).toEqual({ liste: null, erreur: null });
   });
 });
 

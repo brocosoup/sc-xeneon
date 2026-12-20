@@ -238,7 +238,7 @@ function majRail(mode: Mode): void {
 }
 
 function majPastille(): void {
-  const p = pastille(etat.pontJoint ? (etat.synthese?.etat.code ?? 'demarrage') : null);
+  const p = pastille(erreurDemarrage ? 'erreur' : etat.pontJoint ? (etat.synthese?.etat.code ?? 'demarrage') : null);
   const el = $<HTMLElement>('#pastille');
   el.dataset.ton = p.ton;
   el.querySelector('.texte')!.textContent = p.texte;
@@ -263,12 +263,17 @@ function majContrat(): void {
 
 function majJournal(): void {
   const el = $<HTMLElement>('#journal');
+  // La liste des actions n'a pas pu être lue : le dire, et laisser le joueur relancer
+  // la lecture d'un appui (le pont réessaie aussi seul, toutes les quelques secondes).
+  const erreurActions = etat.actions.erreur
+    ? `<button class="erreur-actions" type="button"><span>${echapper(etat.actions.erreur)}</span><span class="relancer">tap to retry</span></button>`
+    : '';
   if (etat.journal.length === 0) {
-    el.innerHTML = '<div class="vide-titre">Waiting</div><div class="vide-texte">Events from the game appear here</div>';
+    el.innerHTML = `${erreurActions}<div class="vide-titre">Waiting</div><div class="vide-texte">Events from the game appear here</div>`;
     return;
   }
   const heure = (ms: number | null) => (ms === null ? '--:--:--' : new Date(ms).toLocaleTimeString('en-GB'));
-  el.innerHTML = `<ul>${[...etat.journal]
+  el.innerHTML = `${erreurActions}<ul>${[...etat.journal]
     .reverse()
     .slice(0, 9)
     .map((e) => `<li><span class="heure">${heure(e.heureJeuMs)}</span><span>${echapper(libelleInterface(e.type))}</span></li>`)
@@ -277,7 +282,11 @@ function majJournal(): void {
 
 function majAlerte(): void {
   const el = $<HTMLElement>('#alerte');
-  const lignes = etat.erreursBoutons.length ? ['boutons.json is invalid:', ...etat.erreursBoutons] : [];
+  const lignes = erreurDemarrage
+    ? ['sc-xeneon cannot start:', erreurDemarrage]
+    : etat.erreursBoutons.length
+      ? ['boutons.json is invalid:', ...etat.erreursBoutons]
+      : [];
   el.hidden = lignes.length === 0;
   el.textContent = lignes.join('\n');
 }
@@ -300,8 +309,11 @@ function rendre(): void {
 const parametres = new URLSearchParams(location.search);
 const port = parametres.get('ws');
 const jeton = parametres.get('jeton');
+/** Le pont n'a pas pu démarrer : la coquille ouvre quand même l'écran, avec la raison. */
+const erreurDemarrage = parametres.get('erreur');
 
 function brancher(): void {
+  if (erreurDemarrage) return;
   if (!port || !jeton) {
     etat.erreursBoutons = ['URL incomplète : ?ws=<port>&jeton=<jeton> attendus (le pont les affiche au démarrage).'];
     majAlerte();
@@ -372,7 +384,10 @@ function recevoir(msg: MessagePont): void {
   rendre();
 }
 
+$<HTMLElement>('#journal').addEventListener('pointerdown', (e) => {
+  if ((e.target as Element).closest('.erreur-actions')) envoyer({ type: 'rafraichir_actions' });
+});
+
 if (!construireRailFait) construireRail();
 rendre();
 brancher();
-void envoyer;

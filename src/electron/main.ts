@@ -59,12 +59,21 @@ let lance: PontLance | undefined;
 async function demarrer(): Promise<void> {
   // Aucune permission pour la page : ni micro, ni caméra, ni notifications, ni rien d'autre.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, rappel) => rappel(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
 
-  lance = await lancerPont({ simulation: values.simu === true, portInterface: 0 });
-  for (const ligne of lance.journal) console.log(ligne);
+  let erreur: string | null = null;
+  try {
+    lance = await lancerPont({ simulation: values.simu === true, portInterface: 0 });
+    for (const ligne of lance.journal) console.log(ligne);
+  } catch (e) {
+    // Config illisible, adresse refusée, port pris… : l'écran le dit au lieu de rester noir.
+    // Ces messages ne citent jamais le contenu de la configuration (voir config.ts).
+    erreur = (e as Error).message;
+    console.error(`Démarrage impossible : ${erreur}`);
+  }
 
-  const forcer = typeof values.ecran === 'string' ? Number(values.ecran) : lance.config.ecran.forcer;
-  const { ecran, pourquoi } = choisirEcran(Number.isInteger(forcer) ? (forcer as number) : null);
+  const forcerArg = typeof values.ecran === 'string' ? Number(values.ecran) : (lance?.config.ecran.forcer ?? null);
+  const { ecran, pourquoi } = choisirEcran(Number.isInteger(forcerArg) ? (forcerArg as number) : null);
   console.log(`affichage : ${pourquoi}`);
 
   const pleinEcran = ecran !== null && values.fenetre !== true && !values.capture;
@@ -84,6 +93,7 @@ async function demarrer(): Promise<void> {
   });
   // La page ne navigue nulle part et n'ouvre aucune fenêtre.
   fenetre.webContents.on('will-navigate', (e) => e.preventDefault());
+  fenetre.webContents.on('will-redirect', (e) => e.preventDefault());
   fenetre.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   fenetre.once('ready-to-show', () => {
@@ -93,14 +103,14 @@ async function demarrer(): Promise<void> {
 
   const page = path.join(racineProjet(), 'dist', 'interface', 'index.html');
   if (!fs.existsSync(page)) throw new Error(`${page} absent : lancer « npm run build:interface »`);
-  await fenetre.loadFile(page, { query: { ws: String(lance.port), jeton: lance.jeton } });
+  await fenetre.loadFile(page, { query: lance ? { ws: String(lance.port), jeton: lance.jeton } : { erreur: erreur ?? 'inconnue' } });
 
   if (typeof values.capture === 'string') {
     // --attente 9,20,30 : une capture à chaque instant (f-9.png, f-20.png…), comptés
     // depuis le chargement de la page ; une seule valeur garde le nom donné.
     const cible = path.resolve(values.capture);
-    const attente = typeof values.attente === 'string' ? values.attente : '8';
-    const instants = attente.split(',').map(Number).filter((n: number) => n > 0);
+    const lus = (typeof values.attente === 'string' ? values.attente : '').split(',').map(Number).filter((n: number) => n > 0);
+    const instants = lus.length ? lus : [8];
     const derniere = Math.max(...instants);
     for (const s of instants) {
       setTimeout(async () => {

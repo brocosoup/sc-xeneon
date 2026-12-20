@@ -115,7 +115,9 @@ L'écran affiche :
 - le contrat suivi : objectif courant et progression ;
 - une page de boutons par mode, et à droite le journal des événements, le plus récent en haut.
 
-Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison.
+Si le pont ne peut pas démarrer (configuration illisible, adresse refusée), l'écran s'ouvre quand même, avec la pastille « ERROR » et la raison.
+
+Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison. Si le jeu répond mais que la liste ne se lit pas, un cadre orange le dit en haut du journal. Le pont réessaie seul toutes les 5 s, et un appui sur le cadre relance la lecture, au plus une fois par seconde.
 
 L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. La page n'a aucun accès au système.
 

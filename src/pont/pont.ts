@@ -19,6 +19,10 @@ const VIVANTS: ReadonlySet<CodeEtat> = new Set(['connecte', 'menu', 'en_jeu', 'f
 const INTERVALLE_SYNTHESE_MS = 100;
 /** Délai des appels unaires, comme le client de référence (rpc.rs, RPC_TIMEOUT). */
 const DELAI_UNAIRE_MS = 5000;
+/** Liste illisible alors que le jeu répond : nouvel essai après ce délai, tant que la session dure. */
+const RELANCE_LISTE_MS = 5000;
+/** Une demande de l'interface ne relance pas la lecture plus d'une fois par seconde. */
+const INTERVALLE_DEMANDE_MS = 1000;
 
 export interface OptionsPont {
   connexion: OptionsConnexion;
@@ -38,6 +42,10 @@ export class Pont {
   private voyantsParId: Array<{ id: string; voyant: Voyant }> = [];
   private vivant = false;
   private listeEnCours = false;
+  /** Change à chaque session de jeu : une réponse d'une session finie est ignorée. */
+  private session = 0;
+  private derniereDemande = 0;
+  private minuterieRelance: NodeJS.Timeout | undefined;
   private dernierEnvoiSynthese = 0;
   private minuterieSynthese: NodeJS.Timeout | undefined;
   private arreterSurveillance: () => void = () => {};
@@ -76,6 +84,7 @@ export class Pont {
 
   async arreter(): Promise<void> {
     clearTimeout(this.minuterieSynthese);
+    clearTimeout(this.minuterieRelance);
     this.arreterSurveillance();
     this.connexion.arreter();
     await this.serveur.arreter();
@@ -101,7 +110,10 @@ export class Pont {
   }
 
   private recevoir(m: MessageInterface): void {
-    if (m.type === 'rafraichir_actions' && this.vivant) this.listerActions();
+    if (m.type !== 'rafraichir_actions' || !this.vivant) return;
+    if (Date.now() - this.derniereDemande < INTERVALLE_DEMANDE_MS) return;
+    this.derniereDemande = Date.now();
+    this.listerActions();
   }
 
   private planifierSynthese(): void {
@@ -117,8 +129,14 @@ export class Pont {
   private surEtat(code: CodeEtat): void {
     const etaitVivant = this.vivant;
     this.vivant = VIVANTS.has(code);
-    if (this.vivant && !etaitVivant) this.listerActions();
+    if (this.vivant && !etaitVivant) {
+      this.session += 1;
+      this.listerActions();
+    }
     if (!this.vivant && etaitVivant) {
+      this.session += 1;
+      clearTimeout(this.minuterieRelance);
+      this.listeEnCours = false;
       // Jeu parti : la liste et les voyants ne valent plus rien.
       this.actions = { liste: null, erreur: null };
       this.serveur.diffuser({ type: 'actions', actions: this.actions });
@@ -132,13 +150,21 @@ export class Pont {
     const auth = this.connexion.metadonnees();
     if ('raison' in auth) return;
     this.listeEnCours = true;
+    clearTimeout(this.minuterieRelance);
+    const session = this.session;
     this.connexion
       .clientGrpc()
       .ListTriggerableActions({}, auth.md, { deadline: Date.now() + DELAI_UNAIRE_MS }, (err, rep) => {
+        // Le jeu est parti (ou revenu) pendant l'appel : cette réponse ne vaut plus.
+        if (session !== this.session) return;
         this.listeEnCours = false;
         if (err) {
           if (err.code === grpc.status.UNAUTHENTICATED || err.code === grpc.status.RESOURCE_EXHAUSTED) this.connexion.signalerRefus();
-          this.actions = { liste: null, erreur: `liste des actions illisible : ${grpc.status[err.code] ?? err.code}` };
+          this.actions = { liste: null, erreur: `Action list unreadable (${grpc.status[err.code] ?? err.code})` };
+          // Lecture seule, pas une action de jeu : on réessaie tant que la session dure.
+          this.minuterieRelance = setTimeout(() => {
+            if (this.vivant && session === this.session) this.listerActions();
+          }, RELANCE_LISTE_MS);
         } else {
           this.actions = {
             liste: (rep?.actions ?? []).map((a) => ({

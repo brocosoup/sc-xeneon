@@ -329,6 +329,25 @@ html, body {
 #journal .vide-titre { font-size: 17px; font-weight: 600; }
 #journal .vide-texte { margin-top: 8px; font-size: 16px; text-transform: none; letter-spacing: 0.06em; }
 #journal ul { list-style: none; margin: 0; padding: 0; }
+#journal .erreur-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-height: 110px;
+  margin: -20px 0 24px;
+  padding: 18px 20px;
+  border: 1.5px solid var(--alerte);
+  border-radius: 12px;
+  background: rgba(240, 170, 60, 0.08);
+  color: var(--alerte);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+#journal .erreur-actions .relancer { font-size: 13px; color: var(--texte-doux); text-transform: uppercase; }
 #journal li {
   display: flex;
   gap: 18px;

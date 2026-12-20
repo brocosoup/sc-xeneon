@@ -62,6 +62,21 @@ function choisirEcran(forcer: number | null): { ecran: Display | null; pourquoi:
 let lance: PontLance | undefined;
 /** Gardée ici : une icône que plus rien ne référence disparaît de la zone de notification. */
 let icone: Tray | undefined;
+let principale: BrowserWindow | undefined;
+
+/**
+ * Ramène la fenêtre devant sans lui donner le focus (#20) : sans bouton dans la barre des
+ * tâches, l'icône de notification est le seul moyen de la retrouver. Passer au premier plan
+ * permanent puis en revenir aussitôt la remonte en tête ; le jeu reste la fenêtre active.
+ */
+function amenerDevant(): void {
+  const f = principale;
+  if (!f || f.isDestroyed()) return;
+  if (f.isMinimized()) f.restore();
+  f.showInactive();
+  f.setAlwaysOnTop(true);
+  f.setAlwaysOnTop(false);
+}
 
 /** Un carré orange de 16 px, dessiné ici : le dépôt n'embarque aucune image d'icône. */
 function poserIcone(): void {
@@ -70,7 +85,14 @@ function poserIcone(): void {
   for (let i = 0; i < cote * cote; i++) pixels.set([0x20, 0x8c, 0xf0, 0xff], i * 4); // BGRA
   icone = new Tray(nativeImage.createFromBitmap(pixels, { width: cote, height: cote }));
   icone.setToolTip('sc-xeneon');
-  icone.setContextMenu(Menu.buildFromTemplate([{ label: 'Quitter sc-xeneon', click: () => app.quit() }]));
+  icone.on('click', amenerDevant);
+  icone.on('double-click', amenerDevant);
+  icone.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Afficher sc-xeneon', click: amenerDevant },
+      { label: 'Quitter sc-xeneon', click: () => app.quit() },
+    ]),
+  );
 }
 
 async function demarrer(): Promise<void> {
@@ -110,6 +132,7 @@ async function demarrer(): Promise<void> {
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  principale = fenetre;
   // La page ne navigue nulle part et n'ouvre aucune fenêtre.
   fenetre.webContents.on('will-navigate', (e) => e.preventDefault());
   fenetre.webContents.on('will-redirect', (e) => e.preventDefault());

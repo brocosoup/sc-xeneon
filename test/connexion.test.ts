@@ -266,6 +266,29 @@ describe('connexion au service de télémétrie', () => {
     expect(b.synthese().contrat?.details?.titre).toBe('Contrat 7');
   });
 
+  it('simulation en boucle : chaque tour décale ses révisions, et le contrat garde ses détails (#9)', async () => {
+    // Un tour : révision 1 puis 2, chacune avec ses détails à la première trame seulement.
+    const tour = [trameEnJeu(1), trameEnJeu(1, false), trameEnJeu(2), trameEnJeu(2, false)];
+    const f = await fauxJeu({ trames: tour, apresFin: 'boucle' });
+    const c = connexion(f.adresse, BONNE, 2000);
+    const revisions: number[] = [];
+    let enAttente = 0;
+    c.on('synthese', (s) => {
+      if (!s.contrat) return;
+      if (revisions.at(-1) !== s.contrat.revision) revisions.push(s.contrat.revision);
+      // Ici les détails voyagent avec la première trame de chaque révision : jamais d'attente.
+      if (s.contrat.enAttente) enAttente++;
+    });
+    c.demarrer();
+    await pause(700); // plusieurs tours de 80 ms
+    const contrat = c.synthese().contrat!;
+    expect(revisions.slice(0, 6)).toEqual([1, 2, 3, 4, 5, 6]); // jamais de retour en arrière
+    expect(contrat.revision).toBeGreaterThan(6);
+    expect(contrat.enAttente).toBe(false);
+    expect(contrat.details?.titre).toMatch(/^Contrat [12]$/);
+    expect(enAttente).toBe(0);
+  });
+
   it('champ inconnu d\'une version plus récente du jeu : ignoré', async () => {
     // Champ 50, type varint, valeur 1 : absent de types.proto.
     const f = await fauxJeu({ alterer: (o) => Buffer.concat([o, Buffer.from([0x90, 0x03, 0x01])]) });

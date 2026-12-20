@@ -336,7 +336,7 @@ describe('config/boutons.json : tableau et catégories', () => {
     expect(r.avertissements.some((a) => a.includes('champ_du_futur'))).toBe(true);
     expect(validerBoutons(brut(['absent'])).ok).toBe(false);
     const partage = validerBoutons(brut(['commun'], { sections: { commun: { titre: 'C', tuiles: ['fps'] } } }));
-    expect(partage.ok && partage.config.modes.combat.infos[0]!.titre).toBe('C');
+    expect(partage.ok && partage.config.modes.minage.infos[0]!.titre).toBe('C');
     expect(validerBoutons(brut([], { categorie_inconnue: 'nulle_part' })).ok).toBe(false);
   });
 
@@ -360,7 +360,7 @@ describe('actions du jeu rangées par page', () => {
   const config: ConfigBoutons = {
     categorieInconnue: 'vol',
     modes: Object.fromEntries(
-      MODES.map((m) => [m, { titre: m, colonne: [], disposition: 'grille', infos: [], groupesActions: [], categories: m === 'vol' ? ['spaceship_power', 'spaceship_movement'] : m === 'combat' ? ['spaceship_weapons'] : [] }]),
+      MODES.map((m) => [m, { titre: m, colonne: [], disposition: 'grille', infos: [], groupesActions: [], categories: m === 'vol' ? ['spaceship_power', 'spaceship_movement'] : m === 'minage' ? ['spaceship_weapons'] : [] }]),
     ) as unknown as ConfigBoutons['modes'],
   };
   const liste = [
@@ -372,7 +372,7 @@ describe('actions du jeu rangées par page', () => {
 
   it('dans l’ordre de la page, et une catégorie inconnue va dans la page par défaut', () => {
     expect(actionsDeLaPage(config, 'vol', liste).map((c) => c.categorie)).toEqual(['spaceship_power', 'spaceship_movement', 'spaceship_futur']);
-    expect(actionsDeLaPage(config, 'combat', liste).map((c) => c.categorie)).toEqual(['spaceship_weapons']);
+    expect(actionsDeLaPage(config, 'minage', liste).map((c) => c.categorie)).toEqual(['spaceship_weapons']);
     expect(actionsDeLaPage(config, 'a_pied', liste)).toEqual([]);
   });
 

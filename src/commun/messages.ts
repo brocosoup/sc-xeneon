@@ -33,7 +33,7 @@ export interface EtatConnexion {
   prochainEssaiMs: number | null;
 }
 
-export type Mode = 'a_pied' | 'vol' | 'combat' | 'minage' | 'recuperation';
+export type Mode = 'a_pied' | 'vol' | 'minage' | 'recuperation';
 
 export interface ContratAffiche {
   revision: number;

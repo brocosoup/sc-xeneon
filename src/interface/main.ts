@@ -149,7 +149,7 @@ function majMesuresBoutons(): void {
 
 function construireRail(): void {
   const rail = $<HTMLElement>('#rail');
-  const titres: Record<Mode, string> = { a_pied: 'On foot', vol: 'Flight', combat: 'Combat', minage: 'Mining', recuperation: 'Salvage' };
+  const titres: Record<Mode, string> = { a_pied: 'On foot', vol: 'Flight', minage: 'Mining', recuperation: 'Salvage' };
   rail.innerHTML = MODES.map(
     (m) =>
       `<button class="mode" data-mode="${m}">${icone(m)}<span>${echapper(etat.boutons?.modes[m].titre ?? titres[m])}</span><span class="etiquette"></span></button>`,
@@ -249,7 +249,8 @@ function construireGrille(page: PageMode, mode: Mode): string {
           .join('')}</div></section>`,
     )
     .join('');
-  return `<div class="groupes">${groupes}</div>`;
+  // Cinq groupes (le vol, avec le combat depuis #28) : des cartes plus étroites, pour tenir avant le panneau.
+  return `<div class="groupes" data-groupes="${page.groupes?.length ?? 0}">${groupes}</div>`;
 }
 
 function construirePage(mode: Mode): void {
@@ -683,7 +684,8 @@ function construireActions(mode: Mode): void {
   if (!categories.some((c) => c.categorie === etat.categorie[mode])) etat.categorie[mode] = categories[0]?.categorie;
   const active = categories.find((c) => c.categorie === etat.categorie[mode]);
   panneau.innerHTML = categories.length
-    ? `<div class="categories">${categories
+    ? // Au-delà de huit (la page vol depuis #28), deux colonnes : la liste tient sans défiler.
+      `<div class="categories${categories.length > 8 ? ' deux' : ''}">${categories
         .map(
           (c) =>
             `<button class="categorie${c === active ? ' actif' : ''}" data-categorie="${echapper(c.categorie)}"><span>${echapper(libelleCategorie(c.categorie))}</span><span class="compte">${c.actions.length}</span></button>`,

@@ -67,12 +67,14 @@ describe('mode depuis la trame', () => {
   it('selon le siège', () => {
     expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_MINING'), vehicle: {} })).toBe('minage');
     expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_SALVAGE'), vehicle: {} })).toBe('recuperation');
-    expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_MISSILE'), vehicle: {} })).toBe('combat');
+    // Le combat n'a plus de page à lui (#28) : canons, missiles et tourelle montrent le vol.
+    expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_MISSILE'), vehicle: {} })).toBe('vol');
+    expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_COMBAT'), vehicle: {} })).toBe('vol');
     expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_FLIGHT'), vehicle: {} })).toBe('vol');
     expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION'), vehicle: {} })).toBe('vol');
   });
-  it('tourelle habitée sans partie vehicle : combat', () => {
-    expect(modeDepuisTrame(assis('ACTOR_OPERATOR_MODE_TURRET'))).toBe('combat');
+  it('tourelle habitée sans partie vehicle : vol', () => {
+    expect(modeDepuisTrame(assis('ACTOR_OPERATOR_MODE_TURRET'))).toBe('vol');
   });
   it('valeur inconnue d\'une version future : vol aux commandes, à pied sinon', () => {
     expect(modeDepuisTrame({ ...assis('ACTOR_OPERATOR_MODE_FUTUR'), vehicle: {} })).toBe('vol');

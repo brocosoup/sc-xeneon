@@ -375,12 +375,14 @@ html, body {
 }
 .btn.sauvetage .icone { color: #ffb27a; }
 
-/* Pages en grille (vol, combat, minage, récupération) */
+/* Pages en grille (vol, minage, récupération) */
 .groupes { position: absolute; left: 0; top: 25px; display: flex; gap: 26px; height: 630px; }
 .groupe { position: relative; display: flex; flex-direction: column; }
 .groupe h2 { margin: 0 0 10px 4px; height: 24px; font-size: 15px; font-weight: 400; color: var(--texte-doux); letter-spacing: 0.14em; }
-.grille { display: grid; grid-template-columns: repeat(2, 148px); grid-auto-rows: 140px; gap: 12px; }
-.grille .btn { position: relative; width: 148px; height: 140px; font-size: 16px; }
+.grille { display: grid; grid-template-columns: repeat(2, var(--carte-l, 148px)); grid-auto-rows: 140px; gap: 12px; }
+/* Cinq groupes de deux colonnes tiennent entre la colonne et le panneau (495 → 1979 px) avec des cartes de 132 px. */
+.groupes[data-groupes='5'] { --carte-l: 132px; }
+.grille .btn { position: relative; width: var(--carte-l, 148px); height: 140px; font-size: 16px; }
 .grille .btn .icone { width: 40px; height: 40px; }
 
 /* --- journal --- */
@@ -602,6 +604,9 @@ html, body {
 /* --- onglet « Actions » : catégories à droite, grille au centre --- */
 
 .categories { display: flex; flex-direction: column; gap: 8px; }
+.categories.deux { display: grid; grid-template-columns: 1fr 1fr; }
+.categories.deux .categorie { min-width: 0; padding: 0 14px; font-size: 15px; }
+.categories.deux .categorie span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .categorie {
   display: flex;
   justify-content: space-between;

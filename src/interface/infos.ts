@@ -47,7 +47,7 @@ export const GEOMETRIE = {
   /** Le titre d'une section, marge comprise. */
   teteSection: 18,
   tuile: 46,
-  voyant: 24,
+  voyant: 22,
   /** Entre deux rangées d'une section. */
   ecart: 4,
   /** Entre deux sections. */

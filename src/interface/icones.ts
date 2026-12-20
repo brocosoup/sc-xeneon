@@ -8,7 +8,6 @@ const TRACES: Record<string, string> = {
   // à pied
   a_pied: '<circle cx="24" cy="10" r="5"/><path d="M24 15v15M24 30l-7 13M24 30l7 13M14 22h20"/>',
   vol: '<path d="M24 5l5 16 14 8-14 3-5 11-5-11-14-3 14-8z"/>',
-  combat: '<circle cx="24" cy="24" r="14"/><path d="M24 4v10M24 34v10M4 24h10M34 24h10"/><circle cx="24" cy="24" r="3"/>',
   minage: '<path d="M10 38l18-18M22 10l16 16M26 6l16 16-6 6-16-16z"/>',
   recuperation: '<path d="M8 36l10-10 6 6 16-16"/><path d="M30 16h10v10"/><rect x="6" y="38" width="36" height="4"/>',
   mobiglas: '<rect x="6" y="10" width="36" height="24" rx="3"/><path d="M12 16h10v12H12zM26 16h10M26 22h10M26 28h6M10 40h4M18 40h4M26 40h4M34 40h4"/>',
@@ -60,6 +59,11 @@ const TRACES: Record<string, string> = {
   amplification: '<path d="M6 24s7-12 18-12 18 12 18 12-7 12-18 12S6 24 6 24z"/><circle cx="24" cy="24" r="5"/>',
   cardan: '<circle cx="24" cy="24" r="16"/><ellipse cx="24" cy="24" rx="7" ry="16"/><path d="M8 24h32"/>',
   viseur: '<circle cx="24" cy="24" r="12"/><path d="M24 6v8M24 34v8M6 24h8M34 24h8"/>',
+  // #28 : contre-mesures et ciblage, tapés au clavier faute d'action dans l'API.
+  leurre: '<path d="M24 40V22"/><path d="M24 22c-6-4-6-12 0-16 6 4 6 12 0 16z"/><path d="M14 42c2-6 6-8 10-8s8 2 10 8"/>',
+  brouillage: '<path d="M4 24h6l4-10 6 20 6-20 6 20 4-10h8"/>',
+  cible: '<rect x="10" y="10" width="28" height="28" rx="2"/><path d="M10 18V10h8M30 10h8v8M38 30v8h-8M18 38h-8v-8"/><circle cx="24" cy="24" r="3"/>',
+  deverrouiller: '<rect x="12" y="22" width="24" height="20" rx="2"/><path d="M16 22v-6a8 8 0 0 1 15-4M24 30v5"/>',
   loupe: '<circle cx="20" cy="20" r="12"/><path d="M29 29l12 12M14 20h12M20 14v12"/>',
   laser: '<path d="M6 40l14-14M20 26l8-8 6 6-8 8z"/><path d="M34 14l6-6M36 22h6M26 6v6"/>',
   module: '<rect x="12" y="12" width="24" height="24" rx="3"/><path d="M18 6v6M30 6v6M18 36v6M30 36v6M6 18h6M6 30h6M36 18h6M36 30h6"/>',

@@ -214,10 +214,10 @@ function construireMaquette(page: PageMode, mode: Mode): string {
   return [
     construireRoue(page, mode),
     `<div class="colonne-b">`,
-    b('pit_menu', 'horizontal', 'top:25px;height:140px'),
-    b('chat', '', 'top:185px;height:145px'),
-    b('accept', '', 'top:347px;height:145px'),
-    b('decline', '', 'top:510px;height:145px'),
+    // Sans Pit menu (#32), les trois boutons se partagent la colonne.
+    b('chat', '', 'top:25px;height:198px'),
+    b('accept', '', 'top:241px;height:197px'),
+    b('decline', '', 'top:456px;height:199px'),
     `</div>`,
     b('repool', 'grand', 'left:655px;top:25px;width:232px;height:305px'),
     b('underbarrel', 'horizontal', 'left:655px;top:348px;width:232px;height:142px'),
@@ -225,7 +225,7 @@ function construireMaquette(page: PageMode, mode: Mode): string {
     curseur(907, 'tractor_plus', 'tractor_moins', 'Tractor', 'faisceau'),
     curseur(1043, 'zero_plus', 'zero_moins', 'Zero', 'viseur'),
     b('lower', '', 'left:907px;top:348px;width:116px;height:142px;font-size:16px'),
-    b('lampe', '', 'left:1043px;top:348px;width:116px;height:142px;font-size:16px'),
+    b('lampe', '', 'left:1043px;top:348px;width:116px;height:142px;font-size:14px'),
     b('customise', '', 'left:907px;top:510px;width:116px;height:145px;font-size:14px'),
     b('camera', '', 'left:1043px;top:510px;width:116px;height:145px;font-size:16px'),
     b('signal_oui', '', 'left:1195px;top:25px;width:148px;height:118px;border-radius:16px 0 0 16px'),
@@ -314,7 +314,7 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
     const t = document.getElementById('emote-centre');
     if (t) t.textContent = bouton.libelle;
   }
-  // Une vue de l'appli (Pit menu, #30) : comme les boutons de la tête du panneau, rien ne part au jeu.
+  // Une vue de l'appli (`vue`, #30) : comme les boutons de la tête du panneau, rien ne part au jeu.
   if (bouton.vue) {
     ouvrirVue(bouton.vue);
     return;
@@ -623,8 +623,12 @@ function construireCote(): void {
   document.querySelectorAll<HTMLElement>('#vues .onglet').forEach((el) => el.classList.toggle('actif', el.dataset.vue === vue));
   journal.hidden = vue !== 'journal';
   infos.hidden = vue === 'journal';
-  toutes.hidden = vue !== 'actions';
-  $<HTMLElement>('#centre').classList.toggle('masque', vue === 'actions');
+  // Les actions prennent la place des boutons de la page seulement quand il y en a à montrer :
+  // jeu fermé, la liste est inconnue, et masquer la page laissait l'écran vide (#32). Le calque
+  // des actions reste alors caché : vide mais posé sur la page, il avalait ses appuis (#32).
+  const actionsMontrees = vue === 'actions' && etat.actions.liste !== null;
+  toutes.hidden = !actionsMontrees;
+  $<HTMLElement>('#centre').classList.toggle('masque', actionsMontrees);
 
   const sections = sectionsDe(mode);
   const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;
@@ -711,12 +715,14 @@ function construireActions(mode: Mode): void {
   const p = pageActions(active.actions, etat.pageCategorie, PAR_PAGE_ACTIONS);
   etat.pageCategorie = p.page;
   const pages = p.pages > 1 ? `<button class="page" data-sens="-1">‹</button><span>${p.page + 1}/${p.pages}</span><button class="page" data-sens="1">›</button>` : '';
-  toutes.innerHTML = `<h2>${echapper(libelleCategorie(active.categorie))}<span class="pages">${pages}</span></h2><div class="grille-actions">${p.actions
+  // « Back » rend la page, comme l'onglet Actions, mais sous la main, près de la liste (#32).
+  toutes.innerHTML = `<h2>${echapper(libelleCategorie(active.categorie))}<span class="pages">${pages}<button class="retour">Back</button></span></h2><div class="grille-actions">${p.actions
     .map((a) => {
       const marques = `${a.holdable ? ' maintenable' : ''}${ACTIONS_A_CONFIRMER.has(a.action_name) ? ' a-confirmer' : ''}`;
       return `<button class="btn${marques}" data-id="toutes/${echapper(a.action_name)}"><span>${echapper(libelleAction(a.action_name))}</span><span class="legende"></span></button>`;
     })
     .join('')}</div>`;
+  toutes.querySelector<HTMLButtonElement>('.retour')?.addEventListener('pointerdown', () => ouvrirVue('actions'));
   toutes.querySelectorAll<HTMLButtonElement>('.page').forEach((el) =>
     el.addEventListener('pointerdown', () => {
       etat.pageCategorie += Number(el.dataset.sens);

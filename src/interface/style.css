@@ -64,7 +64,9 @@ html, body {
   height: 720px;
   padding-top: 80px;
   background:
-    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 0 / 26px 100% no-repeat;
+    /* Les graduations (x 121 à 147 px) s'arrêtent au-dessus de la pastille d'état (top 618 px),
+       qu'elles traverseraient. */
+    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 0 / 26px 600px no-repeat;
   border-right: 2px solid #23272d;
   border-radius: 0 60px 60px 0;
 }
@@ -103,27 +105,30 @@ html, body {
 .mode .etiquette {
   position: absolute;
   top: 4px;
-  right: 2px;
+  /* À gauche des graduations du rail (x 121 px et plus) : « AUTO » et « MANUAL » ne les recouvrent pas. */
+  right: 14px;
   font-size: 11px;
   color: var(--texte-doux);
 }
 .mode.force .etiquette { color: var(--alerte); }
 
+/* Tient dans le rail (165 px) : l'état le plus long, « GAME NOT READY », sans points de suspension. */
 .pastille {
   position: absolute;
-  left: 14px;
+  left: 10px;
   top: 618px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 172px;
-  height: 36px;
-  padding: 0 14px;
+  gap: 6px;
+  max-width: 146px;
+  height: 34px;
+  padding: 0 10px;
   border: 2px solid currentColor;
-  border-radius: 18px;
+  border-radius: 17px;
   background: #0b0d10;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.06em;
   white-space: nowrap;
   color: var(--alerte);
 }
@@ -459,14 +464,19 @@ html, body {
 /* --- panneau : la tête (ligne du vaisseau ou du joueur, journal, actions) --- */
 
 #tete { display: flex; align-items: center; gap: 8px; height: var(--tete-h); flex: none; }
-#ligne { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding-left: 4px; white-space: nowrap; overflow: hidden; }
-#ligne .element { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#ligne .element:first-child { flex-shrink: 0; max-width: 60%; }
+/* Deux lignes : le vaisseau (ou le joueur) en haut, sur toute la largeur ; le lieu et les FPS
+   dessous. Sur une seule, un nom de vaisseau réel ne laissait au lieu que « LIEU… ». */
+#ligne { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; column-gap: 8px; row-gap: 2px; padding-left: 4px; white-space: nowrap; overflow: hidden; }
+#ligne .element { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+#ligne .element:first-child { flex: 0 0 100%; }
+#ligne .mesure .valeur { justify-content: flex-start; }
+#ligne .element:first-child + .sep { display: none; }
+#ligne .element:not(:first-child):not(:last-child) { flex: 0 1 auto; }
 /* La dernière valeur (les FPS) est courte : elle ne se coupe jamais, le lieu cède la place. */
 #ligne .element:last-child { flex-shrink: 0; }
 #ligne .element .valeur b { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: #fff; text-transform: uppercase; }
 #ligne .element .valeur i { margin-left: 4px; font-size: 11px; font-style: normal; color: var(--texte-doux); text-transform: uppercase; }
-#ligne .element:not(:first-child) .valeur b { font-size: 14px; font-weight: 600; color: var(--texte-doux); }
+#ligne .element:not(:first-child) .valeur b { font-size: 12px; font-weight: 600; color: var(--texte-doux); }
 #ligne .element[data-niveau='alerte'] .valeur b { color: var(--alerte); }
 #ligne .element[data-niveau='danger'] .valeur b { color: var(--danger); }
 #ligne .sep { color: #4a5058; }
@@ -518,15 +528,16 @@ html, body {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 4px 0 6px;
   border: 1px solid #252a30;
   border-radius: 6px;
   background: #0d1013;
   color: #5d636b;
   font-size: 10px;
-  letter-spacing: 0.06em;
+  /* Serré : « SHIELD EMITTERS » tient dans un cinquième du panneau, sans points de suspension. */
+  letter-spacing: 0.01em;
   text-transform: uppercase;
 }
 .voyant .lampe { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #2c3137; }
@@ -588,7 +599,8 @@ html, body {
 .tuile .legende:empty { display: none; }
 /* Une tuile à trace a déjà son graphique : la courbe remplace la jauge. */
 .tuile.avec-trace .jauge { display: none; }
-.tuile .trace { position: absolute; right: 20px; top: 5px; width: 62%; height: 30px; }
+/* La courbe laisse au coin bas-droit la place de sa fenêtre (« 1 MIN »), sans la traverser. */
+.tuile .trace { position: absolute; right: 64px; top: 5px; width: 52%; height: 30px; }
 .tuile .trace polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0.8; }
 .tuile .fenetre { position: absolute; right: 20px; bottom: 3px; font-size: 10px; color: var(--texte-doux); }
 
@@ -621,6 +633,7 @@ html, body {
 #toutes h2 { display: flex; align-items: center; margin: 0 0 12px 4px; height: 28px; font-size: 15px; font-weight: 400; color: var(--texte-doux); letter-spacing: 0.14em; text-transform: uppercase; }
 #toutes .pages { margin-left: auto; display: flex; gap: 12px; align-items: center; }
 #toutes .page { width: 64px; height: 40px; border: 1px solid var(--bord); border-radius: 8px; background: #121519; color: var(--texte); font-size: 22px; }
+#toutes .retour { width: 120px; height: 40px; border: 1px solid var(--bord-fort); border-radius: 8px; background: #121519; color: var(--texte); font: inherit; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; }
 .grille-actions { display: grid; grid-template-columns: repeat(10, 140px); grid-auto-rows: 92px; gap: 10px 9px; }
 .grille-actions .btn { position: relative; width: 140px; height: 92px; padding: 6px 8px; font-size: 13px; letter-spacing: 0.06em; text-align: center; }
 .grille-actions .btn.maintenable::before { content: 'HOLD'; position: absolute; left: 8px; top: 6px; font-size: 9px; color: var(--texte-doux); }

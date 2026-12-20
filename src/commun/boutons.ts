@@ -94,7 +94,6 @@ export const EMPLACEMENTS_MAQUETTE = [
   'emote_gauche_bas',
   'emote_gauche_haut',
   'emote_centre',
-  'pit_menu',
   'chat',
   'accept',
   'decline',

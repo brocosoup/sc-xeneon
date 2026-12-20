@@ -71,12 +71,11 @@ describe('combat dans la page vol', () => {
     });
   });
 
-  it('#30 : aucun bouton à pied sans rien derrière, et Pit menu n’envoie rien au jeu', () => {
+  it('#30 : aucun bouton à pied sans rien derrière ; Pit menu retiré (#32)', () => {
     const e = config().modes.a_pied.emplacements!;
     const vides = Object.entries(e).filter(([, b]) => b && !b.action && !b.raccourci && !b.vue && !b.champ).map(([k]) => k);
     expect(vides).toEqual([]);
-    expect(e.pit_menu).toMatchObject({ action: null, vue: 'actions' });
-    expect(e.pit_menu?.raccourci).toBeUndefined();
+    expect(Object.keys(e)).not.toContain('pit_menu');
   });
 
   it('un raccourci ne tape qu’une combinaison du fichier : jamais un clic, au plus un cran de molette', () => {

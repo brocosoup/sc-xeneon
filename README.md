@@ -146,7 +146,7 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;
 - `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier » ;
 - `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"carburant_qt"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé ;
-- `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu. Pit menu, à pied, ouvre ainsi la liste Actions de la page.
+- `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu.
 
 Chaque page porte aussi :
 - `infos` : les sections du tableau de droite, toutes affichées ensemble. Une section a un `titre`, des `tuiles` et un `style` :
@@ -212,7 +212,7 @@ Pour ce que l'API n'offre pas, un bouton peut taper une combinaison de touches, 
 - **Écriture** : les noms de touches de Star Citizen (ceux d'`actionmaps.xml`, sans `kb1_`), joints par `+`. Des modificateurs (`lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`) puis une seule touche : `f1`, `n`, `np_5`, `np_enter`, `pgup`, `up`, `insert`, `space`… À la place de la touche, `mwheel_up` ou `mwheel_down` envoie un cran de molette : le rayon tracteur à pied n'a que la molette. Les boutons de la souris (`mouse1`…) n'ont pas de nom : un raccourci ne tire pas. La liste complète est dans [src/commun/raccourcis.ts](src/commun/raccourcis.ts). Une erreur d'écriture est signalée au chargement du fichier.
 - **Position, pas lettre** : une touche se nomme par sa place sur un clavier QWERTY américain, puisque c'est son code de balayage qui part. Sur un clavier AZERTY, la touche marquée A s'écrit `q`, et Z s'écrit `w`. Pas vérifié dans le jeu : que Star Citizen nomme ses touches de la même façon.
 - **Les touches viennent du fichier** : l'écran envoie au pont l'identifiant du bouton, et le pont lit la combinaison dans `boutons.json`. Une page ne peut donc taper que ce que le fichier prévoit.
-- **Seulement dans le jeu** : juste avant d'envoyer, le pont vérifie que la fenêtre active appartient à `StarCitizen`. Sinon, rien n'est tapé et le bouton affiche « Game not focused ». C'est ce qui empêche une combinaison d'atterrir dans OBS ou dans une discussion.
+- **Seulement dans le jeu** : juste avant d'envoyer, le pont vérifie que la fenêtre active appartient à `StarCitizen`. Sinon, rien n'est tapé et le bouton affiche « Game not focused », ou « Game offline » quand rien n'écoute non plus sur le port de télémétrie : jeu fermé le plus souvent, ou télémétrie coupée, comme le dit la pastille. C'est ce qui empêche une combinaison d'atterrir dans OBS ou dans une discussion.
 - **Freins** : ceux des actions, comptés avec elles. La combinaison est tenue 50 ms, puis relâchée. Pas de maintien ni de confirmation, et rien n'est répété.
 - **Envoi** : `SendInput` de Windows, en codes de balayage, par un processus PowerShell auxiliaire. Il démarre avec l'appli, seulement si un bouton a un raccourci, et compile un petit appel à `user32` (Add-Type). Aucun module natif n'est ajouté. Si Star Citizen tournait en administrateur, Windows bloquerait ces touches sans le dire.
 - **Simulation** : rien n'est tapé, l'appui réussit, et le pont l'écrit en console.
@@ -254,7 +254,7 @@ Chaque bouton fait quelque chose (#30) :
   | Camera | `f4` | `thirdperson` |
   | Fire mode | `b` | `weapon_change_firemode` |
 
-- **dans l'appli** : Pit menu ouvre la liste Actions de la page, à droite. Rien ne part au jeu.
+Pit menu, qui ouvrait la liste Actions de l'appli, est retiré (#32) : l'onglet **Actions** y mène déjà, et Chat, Accept et Decline se partagent sa colonne.
 
 Pas vérifié dans le jeu : que la molette envoyée par `SendInput` agisse sur le rayon tracteur. Windows peut remettre un cran de molette à la fenêtre sous le pointeur plutôt qu'à la fenêtre active, et la garde ne vérifie que la fenêtre active : si le pointeur est sur le Xeneon, le cran peut s'y perdre.
 
@@ -324,7 +324,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - rien n'est tapé en simulation ;
   - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
 - le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne clique ; une page en grille tient en cinq groupes de huit boutons au plus ;
-- la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu n'envoie rien au jeu ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
+- la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu retiré (#32) ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;

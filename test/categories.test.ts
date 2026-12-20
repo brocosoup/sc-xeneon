@@ -281,8 +281,9 @@ describe('lecture d’une trame', () => {
     const vitales = (v: Record<string, unknown>) => ({ actor: { vitals: v } });
     expect(voir('oxygene', vitales({ oxygen: { current: 1, max: 1 } }))).toMatchObject({ texte: '100', unite: '%', niveau: 'normal', barre: 1 });
     expect(voir('sante', vitales({ health: { current: 100, max: 100 } }))).toMatchObject({ texte: '100', niveau: 'normal' });
-    expect(voir('oxygene', vitales({ oxygen: { current: 0.85, max: 1 } }))).toMatchObject({ texte: '85', niveau: 'alerte' });
-    expect(voir('oxygene', vitales({ oxygen: { current: 0.5, max: 1 } }))).toMatchObject({ texte: '50', niveau: 'danger' });
+    expect(voir('oxygene', vitales({ oxygen: { current: 0.85, max: 1 } }))).toMatchObject({ texte: '85', niveau: 'alerte', barre: 0.85 });
+    expect(voir('oxygene', vitales({ oxygen: { current: 0.5, max: 1 } }))).toMatchObject({ texte: '50', niveau: 'danger', barre: 0.5 });
+    expect(voir('sante', vitales({ health: { current: 50, max: 100 } }))).toMatchObject({ texte: '50', barre: 0.5 });
     // Sans maximum, un pourcentage ne veut rien dire : tiret, jamais une alerte.
     expect(voir('oxygene', vitales({ oxygen: { current: 1 } }))).toMatchObject({ texte: '—' });
     expect(voir('oxygene', vitales({ oxygen: { current: 1, max: 0 } }))).toMatchObject({ texte: '—' });

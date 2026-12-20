@@ -71,6 +71,7 @@ export interface Champ {
    * Pour une jauge : se lire en pourcentage de son maximum, affichage et seuils compris.
    * L'échelle d'une jauge ne se devine pas : le jeu envoie l'oxygène sur 0 à 1 et la
    * santé sur 0 à 100 (relevé du 2026-12-20, #17). Seule une échelle mesurée s'y range.
+   * Le texte, les seuils et `nombre` sont alors en pourcentage ; la barre reste `current / max`.
    */
   pourcentDuMax?: boolean;
 }
@@ -461,7 +462,8 @@ export function formater(c: Champ, l: Lecture): Affichage {
         texte: cur.toFixed(c.decimales ?? 0),
         unite: c.unite ?? '',
         niveau: niveauSeuils(c, cur),
-        barre: !c.sansBarre && max && max > 0 ? Math.min(1, Math.max(0, cur / max)) : undefined,
+        // Sur la valeur brute : `cur` est déjà en pourcentage quand `pourcentDuMax`.
+        barre: !c.sansBarre && max && max > 0 ? Math.min(1, Math.max(0, brut / max)) : undefined,
         nombre: cur,
       };
     }

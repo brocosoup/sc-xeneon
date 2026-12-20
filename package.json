@@ -10,6 +10,7 @@
     "simu": "tsx src/pont/cli.ts --simu",
     "faux-jeu": "tsx src/simu/cli.ts",
     "enregistrer": "tsx src/outils/enregistrer.ts",
+    "actions:exporter": "tsx src/outils/exporter-actions.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/interface",
     "test": "vitest run",
     "dev": "tsx src/pont/dev.ts",

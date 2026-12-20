@@ -164,6 +164,15 @@ Rien n'est jamais répété ni relancé, même après un refus.
 
 Chaque demande bien formée écrit une ligne en console : le nom de l'action et son statut. Un message mal formé est ignoré sans ligne.
 
+### La liste réelle : `npm run actions:exporter`
+
+```powershell
+npm run actions:exporter                          # jeu lancé, en partie
+npm run actions:exporter -- --sortie liste.json   # ailleurs qu'à la racine
+```
+
+L'outil lit la liste des actions que le jeu accepte (`ListTriggerableActions`) et l'écrit dans `actions-disponibles.json`, à la racine du projet. Il affiche ensuite le compte d'actions par catégorie. C'est une lecture seule : rien n'est déclenché. La passphrase vient de la même configuration que le pont et n'est jamais affichée. En cas d'échec, l'outil dit pourquoi (jeu fermé, passphrase refusée…) et l'ancien fichier reste intact. La liste change avec les versions du jeu : le fichier est ignoré par git, et se régénère après chaque mise à jour.
+
 ### Développer l'interface
 
 ```powershell
@@ -181,7 +190,7 @@ npm run faux-jeu -- --figer                    # après la dernière trame : flu
 npm run enregistrer -- --duree 120             # capture du vrai jeu, 120 s
 ```
 
-Le faux jeu est un vrai serveur gRPC, construit sur les mêmes `.proto`. Le pont s'y branche exactement comme au jeu : passphrase vérifiée, codes d'erreur, contrat envoyé une fois par révision et par client, refus d'une même action répétée à moins de 200 ms. Sa passphrase est fixe et publique (`simulation`). Il accepte toutes les actions que nomme `boutons.json` : en simulation, rien n'est grisé faute d'action. Le scénario synthétique est écrit à la main d'après `types.proto` : ses noms et valeurs sont inventés. Seule une capture montre ce que le jeu envoie réellement.
+Le faux jeu est un vrai serveur gRPC, construit sur les mêmes `.proto`. Le pont s'y branche exactement comme au jeu : passphrase vérifiée, codes d'erreur, contrat envoyé une fois par révision et par client, refus d'une même action répétée à moins de 200 ms. Sa passphrase est fixe et publique (`simulation`). Il accepte la liste réelle si `actions-disponibles.json` existe (voir plus haut), sinon six actions citées par la doc du SDK. Il accepte aussi, dans les deux cas, toutes celles que nomme `boutons.json` : en simulation, rien n'est grisé faute d'action. Le scénario synthétique est écrit à la main d'après `types.proto` : ses noms et valeurs sont inventés. Seule une capture montre ce que le jeu envoie réellement.
 
 ## Mise à jour du jeu : régénérer les .proto
 
@@ -213,6 +222,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
 - les événements ;
 - les actions : chaque frein, une action inconnue, exclue ou non confirmée jamais reçue par le jeu, aucun envoi hors ligne, le maintien plafonné, le statut rendu, aucune relance après un refus, aucune action sans appui ;
 - une erreur de configuration, qui ne cite pas le fichier ;
+- l'export de la liste : la liste servie est écrite telle quelle, un refus laisse l'ancien fichier intact, et la simulation reprend une liste exportée ;
 - l'écran : le WebSocket refuse une connexion sans le bon jeton, et aucun message ne porte la passphrase. La liste d'actions et les voyants se vident quand le jeu se ferme. Chaque voyant de `boutons.json` suit un champ qui existe dans les `.proto`, avec une valeur qui existe dans son énumération.
 
 Après une mise à jour des `.proto`, ce dernier test dit quel voyant suit un champ disparu.

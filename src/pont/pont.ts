@@ -57,6 +57,8 @@ export class Pont {
   private voyants: Record<string, EtatVoyant> = {};
   private voyantsParId: Array<{ id: string; voyant: Voyant }> = [];
   private vivant = false;
+  /** Le dernier état du jeu : un raccourci refusé faute de focus, jeu fermé, se dit « hors ligne » (#32). */
+  private codeJeu: CodeEtat = 'demarrage';
   private listeEnCours = false;
   /** Change à chaque session de jeu : une réponse d'une session finie est ignorée. */
   private session = 0;
@@ -182,6 +184,7 @@ export class Pont {
   }
 
   private surEtat(code: CodeEtat): void {
+    this.codeJeu = code;
     const etaitVivant = this.vivant;
     this.vivant = VIVANTS.has(code);
     if (this.vivant && !etaitVivant) {
@@ -317,7 +320,10 @@ export class Pont {
     this.clavier.envoyer(r.touches).then(
       ({ statut, message }) => {
         this.declencheur.terminer(cleRaccourci(r.texte), decision.jeton);
-        repondre(r.texte, statut, message);
+        // Le clavier part quand même, jeu fermé : la télémétrie peut être coupée, jeu ouvert.
+        // Mais s'il n'a pas trouvé le jeu au premier plan et que rien n'écoute sur le port, le
+        // jeu est fermé : « Game not focused » ferait chercher une fenêtre qui n'existe pas.
+        repondre(r.texte, statut === 'PAS_DE_FOCUS' && this.codeJeu === 'jeu_ferme' ? 'HORS_LIGNE' : statut, message);
       },
       (e: unknown) => {
         this.declencheur.terminer(cleRaccourci(r.texte), decision.jeton);

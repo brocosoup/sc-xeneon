@@ -163,7 +163,7 @@ describe('Pont : un raccourci sur appui', () => {
     pont = fichier = undefined;
   });
 
-  async function monter(clavier: Clavier, raccourci: string | null = 'lctrl+k') {
+  async function monter(clavier: Clavier, raccourci: string | null = 'lctrl+k', passphrase = 'secret-du-test') {
     const brut = JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, { colonne: unknown[] }> };
     if (raccourci) brut.modes.vol!.colonne[0] = { libelle: 'Raccourci', action: null, raccourci };
     // Le fichier livré porte des raccourcis depuis #28 (le groupe Combat) : « aucun » se fabrique en les retirant.
@@ -173,7 +173,7 @@ describe('Pont : un raccourci sur appui', () => {
     const jeton = nouveauJeton();
     // Aucun jeu : un raccourci ne passe pas par la télémétrie.
     pont = new Pont({
-      connexion: { adresse: '127.0.0.1:1', passphrase: 'secret-du-test', figeApresMs: 5000, relanceApresFigeMs: 0, attenteMinMs: 50, attenteMaxMs: 200 },
+      connexion: { adresse: '127.0.0.1:1', passphrase, figeApresMs: 5000, relanceApresFigeMs: 0, attenteMinMs: 50, attenteMaxMs: 200 },
       simulation: false,
       jeton,
       fichierBoutons: fichier,
@@ -229,10 +229,24 @@ describe('Pont : un raccourci sur appui', () => {
   });
 
   it('jeu pas au premier plan : le refus du clavier arrive à l’écran', async () => {
-    const { ws, resultats } = await monter(new FauxClavier('PAS_DE_FOCUS'));
+    // Sans passphrase, le pont n'appelle pas le jeu : il peut tourner, télémétrie coupée.
+    const { ws, resultats } = await monter(new FauxClavier('PAS_DE_FOCUS'), 'lctrl+k', '');
+    await pause(150);
     ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 5 }));
     await pause(150);
     expect(resultats.map((r) => r.statut)).toEqual(['PAS_DE_FOCUS']);
+    ws.close();
+  });
+
+  it('jeu fermé (rien sur le port) : le même refus se dit hors ligne, pas « pas au premier plan » (#32)', async () => {
+    const clavier = new FauxClavier('PAS_DE_FOCUS');
+    const { ws, resultats } = await monter(clavier);
+    await pause(150);
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 5 }));
+    await pause(150);
+    // Le clavier a quand même été essayé : jeu ouvert télémétrie coupée, il aurait tapé.
+    expect(clavier.envois).toEqual(['lctrl+k']);
+    expect(resultats.map((r) => r.statut)).toEqual(['HORS_LIGNE']);
     ws.close();
   });
 

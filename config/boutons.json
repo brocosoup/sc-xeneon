@@ -1,5 +1,5 @@
 {
-  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). action null sans raccourci : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : onglets du panneau de droite (tuiles = champs de src/commun/champs.ts, ou noms d'onglets partagés sous « onglets »). categories : catégories du jeu rangées dans l'onglet Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). action null sans raccourci : aucun correspondant connu, bouton grisé. a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : onglets du panneau de droite (tuiles = champs de src/commun/champs.ts, ou noms d'onglets partagés sous « onglets »). groupes_actions : listes nommées d'actions en tête de l'onglet Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans l'onglet Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
   "categorie_inconnue": "vol",
   "onglets": {
     "vol": { "titre": "Flight", "tuiles": [
@@ -327,6 +327,49 @@
         "perf"
       ],
       "categories": ["spaceship_weapons", "spaceship_radar", "spaceship_target_hailing"],
+      "groupes_actions": [
+        {
+          "titre": "Combat",
+          "actions": [
+            "v_master_mode_cycle",
+            "v_master_mode_set_scm",
+            "v_master_mode_set_nav",
+            "v_set_guns_mode",
+            "v_power_toggle_weapons",
+            "v_power_set_weapons_on",
+            "v_power_set_weapons_off",
+            "v_power_toggle_shields",
+            "v_power_set_shields_on",
+            "v_power_set_shields_off",
+            "v_enter_remote_turret_1",
+            "v_enter_remote_turret_2",
+            "v_enter_remote_turret_3",
+            "v_invoke_ping",
+            "v_target_hail",
+            "v_weapon_gimbals_state_toggle",
+            "v_weapon_gimbals_state_set_locked",
+            "v_weapon_gimbals_state_set_unlocked",
+            "v_weapon_staggered_fire_toggle",
+            "v_weapon_staggered_fire_on",
+            "v_weapon_staggered_fire_off",
+            "v_weapon_pip_combination_type_toggle",
+            "v_weapon_pip_combination_type_set_single",
+            "v_weapon_pip_combination_type_set_combined_weapon_group",
+            "v_weapon_pip_toggle_lead_lag",
+            "v_weapon_pip_set_lead",
+            "v_weapon_pip_set_lag",
+            "v_weapon_pip_fade_toggle",
+            "v_weapon_pip_fade_on",
+            "v_weapon_pip_fade_off",
+            "v_weapon_pip_prec_line_toggle",
+            "v_weapon_pip_prec_line_on",
+            "v_weapon_pip_prec_line_off",
+            "v_weapon_ui_scale_toggle",
+            "v_weapon_ui_scale_on",
+            "v_weapon_ui_scale_off"
+          ]
+        }
+      ],
       "colonne": [
         { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } },
         { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },

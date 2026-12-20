@@ -6,7 +6,7 @@ import { demarrerFauxJeu, type ApresFin, type FauxJeu } from './faux-jeu';
 import { lireEnregistrement } from './enregistrement';
 import { ACTIONS_SIMULATION, scenarioSynthetique } from './scenario';
 import { chargerBoutons } from '../pont/charger-boutons';
-import { tousLesBoutons } from '../commun/boutons';
+import { MODES, tousLesBoutons } from '../commun/boutons';
 import { racineProjet } from '../pont/racine';
 import type { TriggerableAction } from '../genere/sc/game/telemetry/v1/TriggerableAction';
 
@@ -56,6 +56,12 @@ export function actionsSimulation(exportee = lireListeExportee()): TriggerableAc
     for (const { bouton } of tousLesBoutons(b.config)) {
       if (bouton.action && !liste.has(bouton.action)) {
         liste.set(bouton.action, { action_name: bouton.action, category: 'simulation', holdable: false });
+      }
+    }
+    // Les groupes de l'onglet Actions (#15) aussi, pour qu'ils se voient sans le jeu.
+    for (const m of MODES) {
+      for (const n of b.config.modes[m].groupesActions.flatMap((g) => g.actions)) {
+        if (!liste.has(n)) liste.set(n, { action_name: n, category: 'simulation', holdable: false });
       }
     }
   }

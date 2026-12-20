@@ -13,7 +13,7 @@ import { cleRaccourci, Declencheur } from './declencheur';
 import { clavierParDefaut, type Clavier } from './clavier';
 import { analyserRaccourci } from '../commun/raccourcis';
 import { chargerBoutons, surveillerBoutons, type BoutonsCharges } from './charger-boutons';
-import { tousLesBoutons, type Voyant } from '../commun/boutons';
+import { actionsDeGroupeAbsentes, tousLesBoutons, type Voyant } from '../commun/boutons';
 import { etatVoyant, type EtatVoyant } from '../commun/voyants';
 import { TAILLE_JOURNAL, type Donnees, type EtatActions, type MessageInterface, type StatutAction } from '../commun/protocole';
 import type { CodeEtat, EvenementJeu } from '../commun/messages';
@@ -231,6 +231,9 @@ export class Pont {
             })),
             erreur: null,
           };
+          // Un nom de groupe que le jeu ne liste pas : mal écrit, ou retiré par une mise à jour.
+          const absentes = this.boutons.config ? actionsDeGroupeAbsentes(this.boutons.config, this.actions.liste!) : [];
+          if (absentes.length) console.log(`boutons.json : groupes_actions, absentes de la liste du jeu : ${absentes.join(', ')}`);
         }
         this.serveur.diffuser({ type: 'actions', actions: this.actions });
       });

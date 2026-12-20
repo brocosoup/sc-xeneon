@@ -13,7 +13,7 @@ import { Declencheur } from './declencheur';
 import { chargerBoutons, surveillerBoutons, type BoutonsCharges } from './charger-boutons';
 import { tousLesBoutons, type Voyant } from '../commun/boutons';
 import { etatVoyant, type EtatVoyant } from '../commun/voyants';
-import { TAILLE_JOURNAL, type EtatActions, type MessageInterface, type StatutAction } from '../commun/protocole';
+import { TAILLE_JOURNAL, type Donnees, type EtatActions, type MessageInterface, type StatutAction } from '../commun/protocole';
 import type { CodeEtat, EvenementJeu } from '../commun/messages';
 
 const VIVANTS: ReadonlySet<CodeEtat> = new Set(['connecte', 'menu', 'en_jeu', 'fige']);
@@ -56,6 +56,9 @@ export class Pont {
   /** Change à chaque session de jeu : une réponse d'une session finie est ignorée. */
   private session = 0;
   private derniereDemande = 0;
+  private derniereReconnexion = 0;
+  private donnees: Donnees | null = null;
+  private donneesAEnvoyer = false;
   private minuterieRelance: NodeJS.Timeout | undefined;
   private dernierEnvoiSynthese = 0;
   private minuterieSynthese: NodeJS.Timeout | undefined;
@@ -81,7 +84,10 @@ export class Pont {
       if (this.journal.length > TAILLE_JOURNAL) this.journal.splice(0, this.journal.length - TAILLE_JOURNAL);
       this.serveur.diffuser({ type: 'evenements', evenements: evts });
     });
-    this.connexion.on('trame', (t) => this.calculerVoyants(t));
+    this.connexion.on('trame', (t) => {
+      this.calculerVoyants(t);
+      this.retenirDonnees(t);
+    });
 
     if (!this.options.fichierBoutons) {
       this.arreterSurveillance = surveillerBoutons((b) => {
@@ -118,12 +124,31 @@ export class Pont {
       journal: this.journal,
       actions: this.actions,
       voyants: this.voyants,
+      donnees: this.donnees,
     });
+  }
+
+  /**
+   * Les parties de la trame que l'écran affiche, sans l'en-tête ni les événements (le
+   * journal les porte). Envoyées avec la synthèse, dix fois par seconde au plus.
+   */
+  private retenirDonnees(t: Trame): void {
+    const { header: _entete, events: _evenements, ...reste } = t as Trame & Record<string, unknown>;
+    this.donnees = reste as Donnees;
+    this.donneesAEnvoyer = true;
+    this.planifierSynthese();
   }
 
   private recevoir(m: MessageInterface, ws: WebSocket): void {
     if (m.type === 'action') return this.declencher(m, ws);
     if (m.type === 'appui') return this.noterAppui(m, ws);
+    if (m.type === 'reconnecter') {
+      // Comme la touche « status » de StarDeck : relancer la connexion tout de suite.
+      if (Date.now() - this.derniereReconnexion < INTERVALLE_DEMANDE_MS) return;
+      this.derniereReconnexion = Date.now();
+      this.connexion.reconnecterMaintenant();
+      return;
+    }
     if (m.type !== 'rafraichir_actions' || !this.vivant) return;
     if (Date.now() - this.derniereDemande < INTERVALLE_DEMANDE_MS) return;
     this.derniereDemande = Date.now();
@@ -137,6 +162,10 @@ export class Pont {
       this.minuterieSynthese = undefined;
       this.dernierEnvoiSynthese = Date.now();
       this.serveur.diffuser({ type: 'synthese', synthese: this.connexion.synthese() });
+      if (this.donneesAEnvoyer) {
+        this.donneesAEnvoyer = false;
+        this.serveur.diffuser({ type: 'donnees', donnees: this.donnees });
+      }
     }, attente);
   }
 
@@ -157,6 +186,9 @@ export class Pont {
       this.serveur.diffuser({ type: 'actions', actions: this.actions });
       this.voyants = {};
       this.serveur.diffuser({ type: 'voyants', voyants: this.voyants });
+      this.donnees = null;
+      this.donneesAEnvoyer = false;
+      this.serveur.diffuser({ type: 'donnees', donnees: null });
     }
   }
 

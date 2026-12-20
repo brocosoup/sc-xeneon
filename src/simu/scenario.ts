@@ -9,6 +9,9 @@ import type { TelemetryStreamResponse } from '../genere/sc/game/telemetry/v1/Tel
 import type { ActorFrame } from '../genere/sc/game/telemetry/v1/ActorFrame';
 import type { VehicleFrame } from '../genere/sc/game/telemetry/v1/VehicleFrame';
 import type { ContractDetails } from '../genere/sc/game/telemetry/v1/ContractDetails';
+import type { WeaponsFrame } from '../genere/sc/game/telemetry/v1/WeaponsFrame';
+import type { GameDebugInfo } from '../genere/sc/game/telemetry/v1/GameDebugInfo';
+import type { ForceFeedbackFrame } from '../genere/sc/game/telemetry/v1/ForceFeedbackFrame';
 import type { TriggerableAction } from '../genere/sc/game/telemetry/v1/TriggerableAction';
 import type { TrameEnregistree } from './enregistrement';
 
@@ -54,11 +57,15 @@ const CONTRATS: Record<number, ContractDetails> = {
 function acteur(p: Phase, k: number, premiere: boolean): ActorFrame {
   return {
     vitals: {
-      health: { current: 100, max: 100 },
+      health: { current: p.evenements?.includes('GAME_EVENT_TYPE_ACTOR_DOWNED') ? 18 : 100, max: 100 },
       oxygen: { current: 98, max: 100 },
+      hunger: { current: 64, max: 100 },
+      thirst: { current: 41, max: 100 },
+      body_temperature: { current: 36.8, max: 42 },
       heart_rate: 70 + 10 * Math.sin(k / 20),
       gravity: p.loco === 'ACTOR_LOCOMOTION_STATE_EVA' ? 0 : 1,
       pressure: 1,
+      intoxication_level: 0,
     },
     state: {
       locomotion: p.loco,
@@ -66,14 +73,29 @@ function acteur(p: Phase, k: number, premiere: boolean): ActorFrame {
       seat_name: p.operateur ? 'Siège pilote' : undefined,
       uec_balance: '125000',
       operator_mode: p.operateur,
-      location: { hierarchy: [{ id: 'synthetique', display_name: 'Lieu synthétique' }], armistice_zone: false },
+      location: {
+        hierarchy: [
+          { id: 'systeme', display_name: 'Système synthétique' },
+          { id: 'planete', display_name: 'Planète synthétique' },
+          { id: 'lieu', display_name: 'Lieu synthétique' },
+        ],
+        jurisdiction: { id: 'juridiction', display_name: 'Juridiction synthétique' },
+        armistice_zone: !p.operateur,
+      },
       tracked_contract: p.contrat
         ? { revision: p.contrat, details: premiere ? CONTRATS[p.contrat] : undefined }
         : undefined,
       player_name: 'Pilote',
     },
-    environment: { external_temperature: 21, breathable_atmosphere: p.loco !== 'ACTOR_LOCOMOTION_STATE_EVA' },
+    environment: { external_temperature: 21, ambient_radiation_rate: 0.02, breathable_atmosphere: p.loco !== 'ACTOR_LOCOMOTION_STATE_EVA' },
   };
+}
+
+const actif = (active: boolean) => ({ enabled: true, active });
+
+/** En combat, les boucliers baissent et deux annonciateurs passent en alerte. */
+function combat(p: Phase): boolean {
+  return p.operateur === 'ACTOR_OPERATOR_MODE_COMBAT';
 }
 
 function vehicule(p: Phase, k: number): VehicleFrame {
@@ -89,12 +111,112 @@ function vehicule(p: Phase, k: number): VehicleFrame {
         spooled: true,
       },
       flight: {
-        state: { is_landed: false, gear: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED' },
-        instruments: { speed: 120 + 30 * Math.sin(k / 30), hydrogen_fuel: 0.8, heading: (k * 2) % 360 },
+        state: { is_landed: false, gear: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED', vtol: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED' },
+        settings: {
+          ifcs_coupled: actif(true),
+          ifcs_esp: actif(true),
+          ifcs_gravity_compensation: actif(true),
+          ifcs_g_safe: actif(true),
+          ifcs_cruise_mode: actif(false),
+          ifcs_speed_limiter: actif(true),
+          ifcs_proximity_assist: actif(true),
+          ifcs_proximity_assist_landing: actif(true),
+          ifcs_stability: actif(true),
+          ifcs_core: actif(true),
+          ifcs_wind_compensation: actif(false),
+          ifcs_command_behaviour: { enabled: false, active: false },
+          advanced_hud_enabled_nav: true,
+          course_prediction: true,
+        },
+        instruments: {
+          speed: 120 + 30 * Math.sin(k / 30),
+          hydrogen_fuel: 0.8 - (k % 1500) / 6000,
+          quantum_fuel: 0.62,
+          g_meter: { current: 1 + 0.6 * Math.abs(Math.sin(k / 25)), max: 3.4 },
+          boost: { engaged: k % 200 < 30, output: k % 200 < 30 ? 0.9 : 0, reserves: 0.7, critical: false },
+          altitude: 1840 + 200 * Math.sin(k / 80),
+          radar_altitude: 620 + 150 * Math.sin(k / 60),
+          vertical_speed_indicator: 12 * Math.cos(k / 80),
+          atmospheric_density: 0.91,
+          heading: (k * 2) % 360,
+        },
       },
-      health: 1,
+      power: {
+        powerplants: true,
+        engines: true,
+        weapons: combat(p),
+        coolers: true,
+        life_support: true,
+        gravity_generators: true,
+        sensors: true,
+        shield_generators: true,
+        shield_emitters: true,
+      },
+      shields: combat(p) ? { level: 0.42, faces: [0.2, 0.7, 0.45, 0.33] } : { level: 1, faces: [1, 1, 1, 1] },
+      annunciators: {
+        pwr: 'ANNUNCIATOR_STATE_NOMINAL',
+        wpn: combat(p) ? 'ANNUNCIATOR_STATE_NOMINAL' : 'ANNUNCIATOR_STATE_OFF',
+        thr: 'ANNUNCIATOR_STATE_NOMINAL',
+        shld: combat(p) ? 'ANNUNCIATOR_STATE_MINOR_ON' : 'ANNUNCIATOR_STATE_NOMINAL',
+        cool: 'ANNUNCIATOR_STATE_NOMINAL',
+        qdrv: 'ANNUNCIATOR_STATE_NOMINAL',
+        radr: 'ANNUNCIATOR_STATE_NOMINAL',
+        prox: 'ANNUNCIATOR_STATE_OFF',
+        hit: combat(p) ? 'ANNUNCIATOR_STATE_MAJOR_FLASHING' : 'ANNUNCIATOR_STATE_OFF',
+        misl: 'ANNUNCIATOR_STATE_OFF',
+      },
+      doors: { open_state: 'DOOR_OPEN_STATE_CLOSED', lock_state: 'DOOR_LOCK_STATE_LOCKED' },
+      quantum_travel:
+        p.operateur === 'ACTOR_OPERATOR_MODE_FLIGHT'
+          ? {
+              state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+              spool_ratio: 1,
+              calibration_ratio: 1,
+              destination: { id: 'destination', display_name: 'Destination synthétique' },
+              eta_seconds: 95 - (k % 160) / 20,
+              remaining_distance_m: 2.4e9,
+            }
+          : { state: 'QUANTUM_TRAVEL_STATE_IDLE', spool_ratio: 0, calibration_ratio: 0 },
+      health: combat(p) ? 0.64 : 1,
     },
   };
+}
+
+function armes(p: Phase): WeaponsFrame {
+  return {
+    settings: { gimbals_locked: false, staggered_fire: true, precision_lines: true },
+    preset_index: 1,
+    preset_name: 'Préréglage synthétique',
+    weapons: [
+      { name: 'Arme synthétique A', is_powered: combat(p), ready_to_fire: combat(p), contained_in_preset: true },
+      { name: 'Arme synthétique B', is_powered: combat(p), ready_to_fire: false, contained_in_preset: true },
+    ],
+    countermeasures: [
+      { type: 'COUNTERMEASURE_TYPE_DECOY', amount: 24 },
+      { type: 'COUNTERMEASURE_TYPE_NOISE', amount: 6 },
+    ],
+  };
+}
+
+function debug(k: number): GameDebugInfo {
+  return {
+    fps: 58 + 6 * Math.sin(k / 40),
+    frame_time_ms: 17.2,
+    main_thread_ms: 9.8,
+    render_thread_ms: 8.1,
+    gpu_ms: 12.4,
+    vram: { used_mb: 7340, budget_mb: 11800 },
+    network: { ping_ms: 48 + 10 * Math.sin(k / 35), packet_loss_percent: 0.2, bits_per_second_in: 412000, bits_per_second_out: 58000 },
+    server: { fps: 21, min_frame_time_ms: 38, max_frame_time_ms: 71, hitch_count: 2 },
+    universe_time_unix_ms: String(Date.UTC(2955, 4, 12, 14, 30)),
+    shard_name: 'Shard synthétique',
+    shard_id: 'synthetique-1',
+  };
+}
+
+function retourDeForce(p: Phase, k: number): ForceFeedbackFrame {
+  const a = { resistance: 0.3, damping: 0.2 };
+  return { angular: { x: a, y: a, z: a }, linear: { x: a, y: a, z: a }, gunfire: combat(p) ? 0.4 * Math.abs(Math.sin(k / 3)) : 0, stick_shaker: 0 };
 }
 
 export function scenarioSynthetique(): TrameEnregistree[] {
@@ -109,10 +231,19 @@ export function scenarioSynthetique(): TrameEnregistree[] {
       const premiereRevision = p.contrat !== undefined && p.contrat !== revisionPrecedente;
       const trame: TelemetryStreamResponse = {
         header: { sequence: String(k), game_time_unix_ms: String(t) },
-        game: { state: p.jeu, menu_open: false, game_mode: p.jeu === 'GAME_STATE_IN_GAME' ? 'SC_Default' : '' },
+        game: {
+          state: p.jeu,
+          menu_open: false,
+          game_mode: p.jeu === 'GAME_STATE_IN_GAME' ? 'SC_Default' : '',
+          ...(p.jeu === 'GAME_STATE_IN_GAME' ? { debug: debug(k) } : {}),
+        },
       };
       if (avecActeur) trame.actor = acteur(p, k, premiereRevision);
-      if (p.vehicule) trame.vehicle = vehicule(p, k);
+      if (p.vehicule) {
+        trame.vehicle = vehicule(p, k);
+        trame.weapons = armes(p);
+        trame.force_feedback = retourDeForce(p, k);
+      }
       if (j === 0 && p.evenements) trame.events = { events: p.evenements.map((type) => ({ type: type as never })) };
       if (avecActeur) revisionPrecedente = p.contrat ?? 0;
       trames.push({ t, trame });

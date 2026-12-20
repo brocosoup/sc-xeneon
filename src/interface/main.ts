@@ -3,9 +3,22 @@
 // Le DOM d'une page est construit une fois par changement de mode ou de boutons.json ;
 // chaque message du pont ne fait ensuite que changer des classes et des textes.
 
-import { ACTIONS_A_CONFIRMER, CONFIRMATION_MS, MODES, type Bouton, type ConfigBoutons, type Emplacement, type PageMode } from '../commun/boutons';
+import {
+  ACTIONS_A_CONFIRMER,
+  actionsDeLaPage,
+  CONFIRMATION_MS,
+  MODES,
+  tousLesBoutons,
+  type Bouton,
+  type ConfigBoutons,
+  type Emplacement,
+  type Onglet,
+  type PageMode,
+} from '../commun/boutons';
+import { chaineLieux, CHAMPS_PAR_ID, formater, lireChamp } from '../commun/champs';
 import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
-import type { EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
+import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
+import { cheminTrace, COMPTE_POUR_REMONTEE, FENETRES_TRACE_S, largeurTuile, libelleAction, libelleCategorie, niveauOnglet, ongletARemonter, pageActions, Traces } from './infos';
 import type { EtatVoyant } from '../commun/voyants';
 import { icone } from './icones';
 import {
@@ -36,10 +49,30 @@ const etat = {
   pageRendue: null as string | null,
   /** Emote rejouée par le centre de la roue : la dernière touchée, Salute par défaut. */
   derniereEmote: null as { libelle: string; action: string | null } | null,
+  /** La dernière trame (sans en-tête ni événements) ; null hors jeu. */
+  donnees: null as Donnees | null,
+  /** Onglet du panneau de droite : « journal », « actions », ou le titre d'un onglet d'infos. */
+  onglet: 'journal',
+  /** Catégorie affichée par l'onglet « Actions », par page de mode, et sa page. */
+  categorie: {} as Partial<Record<Mode, string>>,
+  pageCategorie: 0,
+  dernierToucherPanneau: 0,
+  niveauxOnglets: [] as string[],
+  /** Tuile « navigation » : combien de niveaux remonter depuis le lieu le plus précis. */
+  remontee: 0,
+  fenetres: new Map<string, number>(),
+  /** Pour chaque action, le bouton de boutons.json qui porte son voyant. */
+  voyantParAction: new Map<string, string>(),
 };
 
-/** Boutons de la page affichée, par identifiant (le même que celui des voyants côté pont). */
-let affiches = new Map<string, { bouton: Bouton; elements: Element[] }>();
+const traces = new Traces();
+
+/**
+ * Boutons et tuiles affichés, par identifiant (celui des voyants côté pont pour les
+ * boutons de boutons.json). `voyantDe` : l'identifiant dont un bouton de la grille
+ * « Actions » emprunte le voyant.
+ */
+let affiches = new Map<string, { bouton: Bouton; elements: Element[]; voyantDe?: string }>();
 
 const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
 const scene = $<HTMLDivElement>('#scene');
@@ -199,6 +232,7 @@ function construirePage(mode: Mode): void {
     for (const el of elements) el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
   }
   etat.derniereEmote = null;
+  construireOnglets(mode);
 }
 
 // --- appui ---
@@ -240,6 +274,11 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
   const tenue = !aConfirmer && maintenable(action);
   if (!tenue && !aConfirmer) {
     demander(id, libelle, action, undefined);
+    return;
+  }
+  // Maintien fixe (boutons.json, maintien_ms) : part à l'appui, avec cette durée.
+  if (tenue && bouton.maintien_ms !== undefined) {
+    demander(id, libelle, action, bouton.maintien_ms);
     return;
   }
   // Maintenable ou à confirmer : tout se décide au relâcher. La durée de l'appui devient
@@ -353,8 +392,8 @@ function majBoutons(): void {
       if (legende) legende.textContent = r && r.jusqua > Date.now() ? r.texte : LEGENDES[d];
     }
   }
-  for (const [id, { elements }] of affiches) {
-    const v = etat.voyants[id];
+  for (const [id, { elements, voyantDe }] of affiches) {
+    const v = etat.voyants[id] ?? (voyantDe ? etat.voyants[voyantDe] : undefined);
     for (const el of elements) {
       el.classList.toggle('allume', v === true);
       el.classList.toggle('eteint', v === false);
@@ -442,6 +481,239 @@ function rendre(): void {
   majContrat();
   majJournal();
   majAlerte();
+  majInfos();
+}
+
+// --- panneau de droite : journal, onglets d'infos, actions du jeu ---
+//
+// Le journal reste le premier onglet. Les onglets d'infos viennent de boutons.json
+// (`infos` de chaque page) ; « Actions » range toutes les actions que le jeu accepte,
+// par catégorie, dans la grille du centre. Une tuile n'affiche qu'une valeur : seule
+// une tuile qui nomme une action, ou une tuile spéciale, fait quelque chose à l'appui.
+
+let modeAffiche_: Mode = 'a_pied';
+const PAR_PAGE_ACTIONS = 60;
+
+function ongletsDe(mode: Mode): Onglet[] {
+  return etat.boutons?.modes[mode].infos ?? [];
+}
+
+function construireOnglets(mode: Mode): void {
+  modeAffiche_ = mode;
+  const infos = ongletsDe(mode);
+  // Changement de page : on garde l'onglet s'il existe sous le même titre.
+  if (etat.onglet !== 'journal' && etat.onglet !== 'actions' && !infos.some((o) => o.titre === etat.onglet)) etat.onglet = 'journal';
+  etat.niveauxOnglets = infos.map(() => 'normal');
+  const titres = [['journal', 'Log'], ...infos.map((o) => [o.titre, o.titre]), ['actions', 'Actions']];
+  $<HTMLElement>('#onglets').innerHTML = titres
+    .map(([cle, titre]) => `<button class="onglet" data-onglet="${echapper(cle!)}">${echapper(titre!)}<span class="point"></span></button>`)
+    .join('');
+  construireCote();
+}
+
+/** Retire les boutons et tuiles d'un rendu précédent du panneau ou de la grille. */
+function oublier(prefixe: string): void {
+  for (const id of [...affiches.keys()]) if (id.startsWith(prefixe)) affiches.delete(id);
+}
+
+function htmlTuile(mode: Mode, i: number, k: number, t: Onglet['tuiles'][number]): string {
+  const c = CHAMPS_PAR_ID.get(t.champ);
+  const classes = ['tuile', `l${largeurTuile(t)}`, t.trace ? 'avec-trace' : '', t.action || t.trace || !c ? 'cliquable' : ''].filter(Boolean).join(' ');
+  const libelle = c?.libelle ?? (t.champ === 'lien' ? 'Game link' : 'Location');
+  const trace = t.trace ? `<svg class="trace" viewBox="0 0 300 34" preserveAspectRatio="none"><polyline points=""/></svg><span class="fenetre"></span>` : '';
+  return `<div class="${classes}" data-id="tuile/${mode}/${i}/${k}" data-champ="${echapper(t.champ)}"><span class="nom">${echapper(libelle)}</span><span class="valeur"><b></b><i></i></span><span class="barre"><span></span></span>${trace}<span class="legende"></span></div>`;
+}
+
+function construireCote(): void {
+  const mode = modeAffiche_;
+  oublier('tuile/');
+  oublier('toutes/');
+  document.querySelectorAll<HTMLElement>('#onglets .onglet').forEach((el) => el.classList.toggle('actif', el.dataset.onglet === etat.onglet));
+  const journal = $<HTMLElement>('#journal');
+  const infos = $<HTMLElement>('#infos');
+  const toutes = $<HTMLElement>('#toutes');
+  journal.hidden = etat.onglet !== 'journal';
+  infos.hidden = etat.onglet === 'journal';
+  const enActions = etat.onglet === 'actions';
+  toutes.hidden = !enActions;
+  $<HTMLElement>('#centre').classList.toggle('masque', enActions);
+
+  if (enActions) {
+    construireActions(mode);
+  } else if (etat.onglet !== 'journal') {
+    const i = ongletsDe(mode).findIndex((o) => o.titre === etat.onglet);
+    const o = ongletsDe(mode)[i];
+    infos.innerHTML = o ? `<div class="tuiles">${o.tuiles.map((t, k) => htmlTuile(mode, i, k, t)).join('')}</div>` : '';
+    o?.tuiles.forEach((t, k) => {
+      const id = `tuile/${mode}/${i}/${k}`;
+      const el = infos.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (!el) return;
+      if (t.action) {
+        const bouton: Bouton = { libelle: CHAMPS_PAR_ID.get(t.champ)?.libelle ?? t.champ, action: t.action };
+        affiches.set(id, { bouton, elements: [el], voyantDe: etat.voyantParAction.get(t.action) });
+        el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
+      } else {
+        el.addEventListener('pointerdown', () => toucherTuile(t.champ, t.trace === true));
+      }
+    });
+  }
+  majBoutons();
+  majInfos();
+}
+
+/** Une tuile sans action : la tuile « lien » relance la connexion, « navigation » remonte, une trace change de fenêtre. */
+function toucherTuile(champ: string, trace: boolean): void {
+  if (champ === 'lien') envoyer({ type: 'reconnecter' });
+  else if (champ === 'navigation') etat.remontee += 1;
+  else if (trace) {
+    const i = FENETRES_TRACE_S.indexOf((etat.fenetres.get(champ) ?? 60) as (typeof FENETRES_TRACE_S)[number]);
+    etat.fenetres.set(champ, FENETRES_TRACE_S[(i + 1) % FENETRES_TRACE_S.length]!);
+  }
+  majInfos();
+}
+
+function construireActions(mode: Mode): void {
+  const panneau = $<HTMLElement>('#infos');
+  const toutes = $<HTMLElement>('#toutes');
+  const liste = etat.actions.liste;
+  if (!etat.boutons || liste === null) {
+    panneau.innerHTML = `<div class="vide-titre">Action list unknown</div><div class="vide-texte">${echapper(etat.actions.erreur ?? 'Game offline')}</div>`;
+    toutes.innerHTML = '';
+    return;
+  }
+  const categories = actionsDeLaPage(etat.boutons, mode, liste);
+  if (!categories.some((c) => c.categorie === etat.categorie[mode])) etat.categorie[mode] = categories[0]?.categorie;
+  const active = categories.find((c) => c.categorie === etat.categorie[mode]);
+  panneau.innerHTML = categories.length
+    ? `<div class="categories">${categories
+        .map(
+          (c) =>
+            `<button class="categorie${c === active ? ' actif' : ''}" data-categorie="${echapper(c.categorie)}"><span>${echapper(libelleCategorie(c.categorie))}</span><span class="compte">${c.actions.length}</span></button>`,
+        )
+        .join('')}</div>`
+    : `<div class="vide-titre">No game action here</div>`;
+  panneau.querySelectorAll<HTMLButtonElement>('.categorie').forEach((el) =>
+    el.addEventListener('pointerdown', () => {
+      etat.categorie[mode] = el.dataset.categorie;
+      etat.pageCategorie = 0;
+      construireCote();
+    }),
+  );
+  if (!active) {
+    toutes.innerHTML = '';
+    return;
+  }
+  const p = pageActions(active.actions, etat.pageCategorie, PAR_PAGE_ACTIONS);
+  etat.pageCategorie = p.page;
+  const pages = p.pages > 1 ? `<button class="page" data-sens="-1">‹</button><span>${p.page + 1}/${p.pages}</span><button class="page" data-sens="1">›</button>` : '';
+  toutes.innerHTML = `<h2>${echapper(libelleCategorie(active.categorie))}<span class="pages">${pages}</span></h2><div class="grille-actions">${p.actions
+    .map((a) => {
+      const marques = `${a.holdable ? ' maintenable' : ''}${ACTIONS_A_CONFIRMER.has(a.action_name) ? ' a-confirmer' : ''}`;
+      return `<button class="btn${marques}" data-id="toutes/${echapper(a.action_name)}"><span>${echapper(libelleAction(a.action_name))}</span><span class="legende"></span></button>`;
+    })
+    .join('')}</div>`;
+  toutes.querySelectorAll<HTMLButtonElement>('.page').forEach((el) =>
+    el.addEventListener('pointerdown', () => {
+      etat.pageCategorie += Number(el.dataset.sens);
+      construireCote();
+    }),
+  );
+  for (const a of p.actions) {
+    const id = `toutes/${a.action_name}`;
+    const el = toutes.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!el) continue;
+    const bouton: Bouton = { libelle: libelleAction(a.action_name), action: a.action_name };
+    affiches.set(id, { bouton, elements: [el], voyantDe: etat.voyantParAction.get(a.action_name) });
+    el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
+  }
+}
+
+/** Valeurs des tuiles visibles, points des onglets, et l'onglet critique qui remonte. */
+function majInfos(): void {
+  const mode = modeAffiche_;
+  const d = etat.donnees;
+  const maintenant = Date.now();
+  // Les traces se nourrissent même onglet fermé : la courbe est prête quand on l'ouvre.
+  for (const o of ongletsDe(mode)) {
+    for (const t of o.tuiles) {
+      if (!t.trace) continue;
+      const c = CHAMPS_PAR_ID.get(t.champ);
+      if (c) traces.ajouter(c.id, formater(c, lireChamp(d, c)).nombre, maintenant);
+    }
+  }
+  const niveaux = ongletsDe(mode).map((o) => niveauOnglet(o, d));
+  const critiques = ongletsDe(mode).map((o) => niveauOnglet(o, d, COMPTE_POUR_REMONTEE));
+  const remonte = ongletARemonter(etat.niveauxOnglets, critiques, etat.dernierToucherPanneau, maintenant);
+  etat.niveauxOnglets = critiques;
+  if (remonte !== null) {
+    etat.onglet = ongletsDe(mode)[remonte]!.titre;
+    construireCote();
+    return;
+  }
+  document.querySelectorAll<HTMLElement>('#onglets .onglet').forEach((el) => {
+    const i = ongletsDe(mode).findIndex((o) => o.titre === el.dataset.onglet);
+    el.dataset.niveau = i >= 0 ? niveaux[i]! : '';
+  });
+
+  document.querySelectorAll<HTMLElement>('#infos .tuile').forEach((el) => {
+    const champ = el.dataset.champ ?? '';
+    let texte = '—';
+    let unite = '';
+    let niveau = 'absent';
+    let barre: number | undefined;
+    let clignote = false;
+    if (champ === 'lien') {
+      const p = pastille(etat.pontJoint ? (etat.synthese?.etat.code ?? 'demarrage') : null);
+      texte = p.texte;
+      unite = etat.synthese?.tramesParSeconde ? `${etat.synthese.tramesParSeconde} fps` : '';
+      niveau = p.ton === 'bon' ? 'actif' : p.ton === 'mauvais' ? 'danger' : 'normal';
+    } else if (champ === 'navigation') {
+      const chaine = chaineLieux(d);
+      if (chaine.length) {
+        const n = etat.remontee % chaine.length;
+        texte = chaine[chaine.length - 1 - n]!;
+        unite = chaine.length > 1 ? `${chaine.length - n}/${chaine.length}` : '';
+        niveau = 'normal';
+      }
+    } else {
+      const c = CHAMPS_PAR_ID.get(champ);
+      if (c) {
+        const a = formater(c, lireChamp(d, c));
+        ({ texte, unite, niveau, barre } = a);
+        clignote = a.clignote === true;
+      }
+    }
+    el.querySelector('.valeur b')!.textContent = texte;
+    el.querySelector('.valeur i')!.textContent = unite;
+    el.dataset.niveau = niveau;
+    el.classList.toggle('clignote', clignote);
+    const b = el.querySelector<HTMLElement>('.barre');
+    b!.hidden = barre === undefined;
+    if (barre !== undefined) b!.querySelector('span')!.style.width = `${(barre * 100).toFixed(1)}%`;
+    if (el.classList.contains('avec-trace')) {
+      const s = etat.fenetres.get(champ) ?? 60;
+      el.querySelector('polyline')!.setAttribute('points', cheminTrace(traces.fenetre(champ, s, maintenant), s, maintenant, 300, 34));
+      el.querySelector('.fenetre')!.textContent = s >= 60 ? `${s / 60} min` : `${s} s`;
+    }
+  });
+}
+
+$<HTMLElement>('#onglets').addEventListener('pointerdown', (e) => {
+  const el = (e.target as Element).closest<HTMLElement>('.onglet');
+  if (!el?.dataset.onglet) return;
+  etat.onglet = el.dataset.onglet;
+  construireCote();
+});
+// Le joueur a la main sur le panneau : rien ne remonte seul pendant un moment.
+$<HTMLElement>('#cote').addEventListener('pointerdown', () => (etat.dernierToucherPanneau = Date.now()), { capture: true });
+$<HTMLElement>('#toutes').addEventListener('pointerdown', () => (etat.dernierToucherPanneau = Date.now()), { capture: true });
+
+function indexerVoyantsParAction(): void {
+  etat.voyantParAction = new Map();
+  if (!etat.boutons) return;
+  for (const { id, bouton } of tousLesBoutons(etat.boutons)) {
+    if (bouton.action && bouton.voyant && !etat.voyantParAction.has(bouton.action)) etat.voyantParAction.set(bouton.action, id);
+  }
 }
 
 // --- lien avec le pont ---
@@ -469,7 +741,10 @@ function brancher(): void {
     abandonnerAttentes();
     etat.actions = { liste: null, erreur: null };
     etat.voyants = {};
+    etat.donnees = null;
+    traces.vider();
     rendre();
+    if (etat.onglet === 'actions') construireCote();
     setTimeout(brancher, 1000);
   });
   ws.addEventListener('message', (m) => {
@@ -499,7 +774,9 @@ function recevoir(msg: MessagePont): void {
       etat.journal = msg.journal;
       etat.actions = msg.actions;
       etat.voyants = msg.voyants;
+      etat.donnees = msg.donnees;
       etat.pageRendue = null;
+      indexerVoyantsParAction();
       construireRail();
       construireRailFait = true;
       break;
@@ -511,7 +788,14 @@ function recevoir(msg: MessagePont): void {
       break;
     case 'actions':
       etat.actions = msg.actions;
+      if (etat.onglet === 'actions') construireCote();
       break;
+    case 'donnees':
+      etat.donnees = msg.donnees;
+      // Jeu fermé : une courbe d'avant ne doit pas se raccorder à celle d'après.
+      if (!msg.donnees) traces.vider();
+      majInfos();
+      return;
     case 'voyants':
       etat.voyants = msg.voyants;
       break;
@@ -522,6 +806,7 @@ function recevoir(msg: MessagePont): void {
       etat.boutons = msg.boutons;
       etat.erreursBoutons = msg.erreursBoutons;
       etat.pageRendue = null;
+      indexerVoyantsParAction();
       construireRail();
       break;
   }

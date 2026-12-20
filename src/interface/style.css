@@ -1,5 +1,7 @@
 /* Scène fixe de 2560×720 (Xeneon Edge), mise à l'échelle de la fenêtre par main.ts.
-   Tactile : aucun état de survol, zones d'appui d'au moins 110 px, pas de sélection de texte. */
+   Tactile : aucun état de survol, zones d'appui d'au moins 110 px, pas de sélection de texte.
+   Exception nommée : le panneau d'infos (onglets 46 px, tuiles 58 px) et la grille
+   « Actions » (100 px), qui doivent tenir vingt champs ou soixante actions à l'écran. */
 
 :root {
   --fond: #07090b;
@@ -325,7 +327,9 @@ html, body {
 
 /* --- journal --- */
 
-#journal { position: absolute; left: 2022px; top: 25px; width: 465px; height: 630px; padding: 50px 40px 30px; overflow: hidden; }
+#cote { position: absolute; left: 2014px; top: 25px; width: 530px; height: 630px; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+#journal { flex: 1; padding: 14px 24px 0; overflow: hidden; }
+#journal[hidden], #infos[hidden] { display: none; }
 #journal .vide-titre { font-size: 17px; font-weight: 600; }
 #journal .vide-texte { margin-top: 8px; font-size: 16px; text-transform: none; letter-spacing: 0.06em; }
 #journal ul { list-style: none; margin: 0; padding: 0; }
@@ -400,3 +404,103 @@ html, body {
   animation: confirmer 1.5s linear forwards;
 }
 @keyframes confirmer { to { width: 100%; } }
+
+/* --- panneau : onglets --- */
+
+#onglets { display: flex; flex-wrap: wrap; gap: 6px; }
+.onglet {
+  position: relative;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: #121519;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.onglet.actif { color: #fff; border-color: var(--allume); background: #16222b; }
+.onglet .point { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; display: none; }
+.onglet[data-niveau='alerte'] .point { display: block; background: var(--alerte); }
+.onglet[data-niveau='danger'] .point { display: block; background: var(--danger); }
+
+/* --- panneau : tuiles d'infos --- */
+
+#infos { flex: 1; overflow: hidden; }
+#infos .vide-titre { font-size: 17px; font-weight: 600; padding: 10px; }
+#infos .vide-texte { font-size: 15px; color: var(--texte-doux); padding: 0 10px; text-transform: none; }
+.tuiles { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 58px; gap: 6px; }
+.tuile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 10px 6px;
+  border: 1px solid #2b3036;
+  border-radius: 10px;
+  background: #101316;
+  color: var(--texte);
+}
+.tuile.l2 { grid-column: span 2; }
+.tuile.l3 { grid-column: span 3; }
+.tuile .nom { font-size: 12px; color: var(--texte-doux); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tuile .valeur { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.tuile .valeur b { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.tuile .valeur i { font-style: normal; font-size: 13px; color: var(--texte-doux); }
+.tuile .barre { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 4px; border-radius: 2px; background: #262b31; }
+.tuile .barre[hidden] { display: none; }
+.tuile .barre span { display: block; height: 100%; border-radius: 2px; background: currentColor; }
+.tuile[data-niveau='actif'] { color: var(--allume); border-color: #2c5568; }
+.tuile[data-niveau='inactif'] .valeur b { color: var(--texte-doux); }
+.tuile[data-niveau='absent'] .valeur b { color: #5d636b; }
+.tuile[data-niveau='alerte'] { color: var(--alerte); border-color: #6b5222; }
+.tuile[data-niveau='danger'] { color: var(--danger); border-color: #7a2f2a; }
+.tuile.clignote { animation: clignote 0.8s steps(2, start) infinite; }
+/* Le fond clignote, pas la tuile : le nom et la valeur restent lisibles. */
+@keyframes clignote { to { background: #3a1714; } }
+/* Une tuile qui fait quelque chose à l'appui porte un coin. */
+.tuile.cliquable::after { content: ''; position: absolute; right: 6px; top: 6px; border: 5px solid transparent; border-top-color: var(--bord-fort); border-right-color: var(--bord-fort); }
+.tuile.appuye { transform: scale(0.97); border-color: #fff; }
+.tuile.reussi { border-color: var(--vert); }
+.tuile.refuse { border-color: var(--alerte); }
+.tuile .legende { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: var(--alerte); text-transform: uppercase; }
+.tuile .legende:empty { display: none; }
+.tuile .trace { position: absolute; right: 22px; top: 10px; width: 52%; height: 30px; }
+.tuile .trace polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0.8; }
+.tuile .fenetre { position: absolute; right: 22px; bottom: 6px; font-size: 11px; color: var(--texte-doux); }
+
+/* --- onglet « Actions » : catégories à droite, grille au centre --- */
+
+.categories { display: flex; flex-direction: column; gap: 8px; }
+.categorie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 58px;
+  padding: 0 18px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: #121519;
+  color: var(--texte);
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.categorie .compte { color: var(--texte-doux); font-size: 14px; }
+.categorie.actif { border-color: var(--allume); color: #fff; background: #16222b; }
+#centre.masque { visibility: hidden; }
+#toutes { position: absolute; left: 495px; top: 25px; width: 1500px; height: 650px; }
+#toutes[hidden] { display: none; }
+#toutes h2 { display: flex; align-items: center; margin: 0 0 12px 4px; height: 28px; font-size: 15px; font-weight: 400; color: var(--texte-doux); letter-spacing: 0.14em; text-transform: uppercase; }
+#toutes .pages { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+#toutes .page { width: 64px; height: 40px; border: 1px solid var(--bord); border-radius: 8px; background: #121519; color: var(--texte); font-size: 22px; }
+.grille-actions { display: grid; grid-template-columns: repeat(10, 140px); grid-auto-rows: 92px; gap: 10px 9px; }
+.grille-actions .btn { position: relative; width: 140px; height: 92px; padding: 6px 8px; font-size: 13px; letter-spacing: 0.06em; text-align: center; }
+.grille-actions .btn.maintenable::before { content: 'HOLD'; position: absolute; left: 8px; top: 6px; font-size: 9px; color: var(--texte-doux); }
+.grille-actions .btn.a-confirmer { border-color: #6b5222; }
+.grille-actions .btn .legende:not(:empty) { bottom: 6px; }

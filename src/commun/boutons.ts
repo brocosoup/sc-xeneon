@@ -2,6 +2,7 @@
 // Partagé par le pont et l'interface : aucun import Node ici.
 
 import type { Mode } from './messages';
+import { CHAMPS_PAR_ID, TUILES_SPECIALES } from './champs';
 
 export const MODES: readonly Mode[] = ['a_pied', 'vol', 'combat', 'minage', 'recuperation'];
 
@@ -30,6 +31,25 @@ export interface Bouton {
   /** Le rapprochement entre le libellé et l'action est une supposition à confirmer. */
   a_verifier?: boolean;
   note?: string;
+  /**
+   * Action maintenable seulement : maintien fixe demandé au jeu, en ms (10 s au plus),
+   * quelle que soit la durée de l'appui. Sans lui, le maintien suit la durée de l'appui.
+   */
+  maintien_ms?: number;
+}
+
+/** Une case d'un onglet d'infos : un champ de champs.ts, ou une tuile spéciale. */
+export interface Tuile {
+  champ: string;
+  /** Un appui sur la tuile envoie cette action, par le même chemin qu'un bouton. */
+  action?: string;
+  /** Une courbe des dernières valeurs ; un appui change la fenêtre (10 s, 60 s, 5 min). */
+  trace?: boolean;
+}
+
+export interface Onglet {
+  titre: string;
+  tuiles: Tuile[];
 }
 
 /** Emplacements de la page « maquette », dans l'ordre où la maquette les dispose. */
@@ -80,10 +100,16 @@ export interface PageMode {
   emplacements?: Partial<Record<Emplacement, Bouton>>;
   /** Pour `grille` : des groupes, de gauche à droite. */
   groupes?: Groupe[];
+  /** Les onglets d'infos du panneau de droite, après le journal. */
+  infos: Onglet[];
+  /** Catégories de ListTriggerableActions rangées dans cette page (onglet « Actions »). */
+  categories: string[];
 }
 
 export interface ConfigBoutons {
   modes: Record<Mode, PageMode>;
+  /** La page qui reçoit une catégorie qu'aucune page ne nomme (version future du jeu). */
+  categorieInconnue: Mode;
 }
 
 /**
@@ -128,6 +154,11 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
       };
     }
   }
+  let maintien: number | undefined;
+  if (o.maintien_ms !== undefined) {
+    if (typeof o.maintien_ms !== 'number' || !Number.isFinite(o.maintien_ms) || o.maintien_ms < 1) erreurs.push(`${ou}.maintien_ms : nombre de ms attendu`);
+    else maintien = Math.min(10_000, Math.round(o.maintien_ms));
+  }
   return {
     libelle: texte(o.libelle) ? o.libelle : '?',
     icone: texte(o.icone) ? o.icone : undefined,
@@ -135,7 +166,47 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     voyant,
     a_verifier: o.a_verifier === true,
     note: texte(o.note) ? o.note : undefined,
+    ...(maintien === undefined ? {} : { maintien_ms: maintien }),
   };
+}
+
+/** Un champ inconnu est ignoré avec un avertissement : un fichier ancien ne casse rien. */
+function validerOnglets(
+  brut: unknown,
+  ou: string,
+  erreurs: string[],
+  avert: string[],
+  partages: Record<string, unknown>,
+): Onglet[] {
+  if (brut === undefined) return [];
+  if (!Array.isArray(brut)) {
+    erreurs.push(`${ou} : une liste d'onglets est attendue`);
+    return [];
+  }
+  return brut.flatMap((o, i) => {
+    // Un nom : l'onglet partagé de la racine (`onglets`), écrit une fois pour plusieurs pages.
+    if (texte(o) && !(o in partages)) {
+      erreurs.push(`${ou}[${i}] : onglet partagé « ${o} » absent de « onglets »`);
+      return [];
+    }
+    const onglet = ((texte(o) ? partages[o] : o) ?? {}) as Record<string, unknown>;
+    const tuiles: Tuile[] = [];
+    (Array.isArray(onglet.tuiles) ? onglet.tuiles : []).forEach((t, j) => {
+      const x = (typeof t === 'string' ? { champ: t } : (t ?? {})) as Record<string, unknown>;
+      const lieu = `${ou}[${i}].tuiles[${j}]`;
+      if (!texte(x.champ)) {
+        erreurs.push(`${lieu} : « champ » attendu`);
+        return;
+      }
+      if (!CHAMPS_PAR_ID.has(x.champ) && !(TUILES_SPECIALES as readonly string[]).includes(x.champ)) {
+        avert.push(`${lieu} : champ « ${x.champ} » inconnu, ignoré`);
+        return;
+      }
+      if (x.action !== undefined && !texte(x.action)) erreurs.push(`${lieu}.action : texte attendu`);
+      tuiles.push({ champ: x.champ, ...(texte(x.action) ? { action: x.action } : {}), ...(x.trace === true ? { trace: true } : {}) });
+    });
+    return [{ titre: texte(onglet.titre) ? onglet.titre : `Info ${i + 1}`, tuiles }];
+  });
 }
 
 /** Valide un objet lu depuis boutons.json ; ne lève jamais. */
@@ -147,6 +218,9 @@ export function validerBoutons(brut: unknown): ResultatValidation {
     return { ok: false, erreurs: ['« modes » manquant à la racine'] };
   }
   const modes = {} as Record<Mode, PageMode>;
+  const dejaRangees = new Map<string, Mode>();
+  const brutPartages = (racine as { onglets?: unknown }).onglets;
+  const partages = (typeof brutPartages === 'object' && brutPartages !== null && !Array.isArray(brutPartages) ? brutPartages : {}) as Record<string, unknown>;
   for (const m of MODES) {
     const p = racine.modes[m] as Record<string, unknown> | undefined;
     if (!p || typeof p !== 'object') {
@@ -162,7 +236,20 @@ export function validerBoutons(brut: unknown): ResultatValidation {
         .map((b, i) => validerBouton(b, `modes.${m}.colonne[${i}]`, erreurs, avert))
         .filter((b): b is Bouton => !!b),
       disposition: p.disposition === 'maquette' ? 'maquette' : 'grille',
+      infos: validerOnglets(p.infos, `modes.${m}.infos`, erreurs, avert, partages),
+      categories: [],
     };
+    if (p.categories !== undefined && (!Array.isArray(p.categories) || !p.categories.every(texte))) {
+      erreurs.push(`modes.${m}.categories : liste de noms de catégorie attendue`);
+    } else {
+      for (const c of (p.categories as string[] | undefined) ?? []) {
+        if (dejaRangees.has(c)) avert.push(`modes.${m}.categories : « ${c} » est déjà dans ${dejaRangees.get(c)}, ignorée ici`);
+        else {
+          dejaRangees.set(c, m);
+          page.categories.push(c);
+        }
+      }
+    }
     if (page.disposition === 'maquette') {
       const e = (p.emplacements ?? {}) as Record<string, unknown>;
       page.emplacements = {};
@@ -188,8 +275,40 @@ export function validerBoutons(brut: unknown): ResultatValidation {
     }
     modes[m] = page;
   }
+  const inconnue = (racine as { categorie_inconnue?: unknown }).categorie_inconnue;
+  let categorieInconnue: Mode = 'vol';
+  if (inconnue !== undefined) {
+    if ((MODES as readonly unknown[]).includes(inconnue)) categorieInconnue = inconnue as Mode;
+    else erreurs.push(`categorie_inconnue : un mode attendu (${MODES.join(', ')})`);
+  }
   if (erreurs.length) return { ok: false, erreurs };
-  return { ok: true, config: { modes }, avertissements: avert };
+  return { ok: true, config: { modes, categorieInconnue }, avertissements: avert };
+}
+
+/**
+ * Les actions de la liste du jeu rangées dans une page, par catégorie, dans l'ordre
+ * de la page puis du jeu. Une catégorie qu'aucune page ne nomme va dans
+ * `categorieInconnue` : rien de ce que le jeu accepte ne reste sans bouton.
+ */
+export function actionsDeLaPage<A extends { action_name: string; category: string }>(
+  c: ConfigBoutons,
+  mode: Mode,
+  liste: readonly A[],
+): Array<{ categorie: string; actions: A[] }> {
+  const rangees = new Set(MODES.flatMap((m) => c.modes[m].categories));
+  const parCategorie = new Map<string, A[]>();
+  for (const a of liste) {
+    const page = rangees.has(a.category) ? undefined : c.categorieInconnue;
+    if (page !== undefined && page !== mode) continue;
+    if (page === undefined && !c.modes[mode].categories.includes(a.category)) continue;
+    const l = parCategorie.get(a.category) ?? [];
+    l.push(a);
+    parCategorie.set(a.category, l);
+  }
+  const ordre = c.modes[mode].categories;
+  return [...parCategorie]
+    .sort(([a], [b]) => (ordre.includes(a) ? ordre.indexOf(a) : 999) - (ordre.includes(b) ? ordre.indexOf(b) : 999) || a.localeCompare(b))
+    .map(([categorie, actions]) => ({ categorie, actions }));
 }
 
 /** Tous les boutons d'une configuration, avec un identifiant stable pour les voyants. */

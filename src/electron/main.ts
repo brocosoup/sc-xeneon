@@ -130,7 +130,14 @@ async function demarrer(): Promise<void> {
     focusable: false,
     title: ecran ? 'sc-xeneon' : `sc-xeneon — ${pourquoi}`,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // Recouverte, Chromium cesse de peindre la page (0 image en 2 s au banc) et la capture
+      // de fenêtre d'OBS fige la dernière image (#22) : la page peint même cachée.
+      backgroundThrottling: false,
+    },
   });
   principale = fenetre;
   // La page ne navigue nulle part et n'ouvre aucune fenêtre.

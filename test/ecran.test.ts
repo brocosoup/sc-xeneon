@@ -339,7 +339,7 @@ describe('Pont : lecture de la liste des actions', () => {
 
 describe('actions de la simulation', () => {
   it('reprennent celles de la doc et toutes celles de boutons.json', () => {
-    const noms = new Set(actionsSimulation().map((a) => a.action_name));
+    const noms = new Set(actionsSimulation(null).map((a) => a.action_name));
     for (const a of ACTIONS_SIMULATION) expect(noms.has(a.action_name)).toBe(true);
     for (const { bouton } of tousLesBoutons(chargerBoutons().config!)) if (bouton.action) expect(noms.has(bouton.action)).toBe(true);
   });

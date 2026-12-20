@@ -11,12 +11,12 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
+import { lireArguments } from '../pont/arguments';
 import { app, BrowserWindow, screen, session, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
 import { racineProjet } from '../pont/racine';
 
-const { values } = parseArgs({
+const { values } = lireArguments({
   args: process.argv.slice(2),
   options: {
     simu: { type: 'boolean', default: false },

@@ -86,21 +86,23 @@ const PEINE_RAFALE_MS = 1000;
 /** Sépare les détails de contrat des trames : ils seront réinjectés par client. */
 function preparer(trames: TrameEnregistree[]) {
   const detailsParRevision = new Map<number, ContractDetails>();
+  let revisionMax = 0;
   const nettoyees = trames.map(({ t, trame }) => {
     const copie = structuredClone(trame) as TelemetryStreamResponse;
     const suivi = copie.actor?.state?.tracked_contract;
+    if (suivi?.revision) revisionMax = Math.max(revisionMax, Number(suivi.revision));
     if (suivi?.details && suivi.revision) {
       detailsParRevision.set(Number(suivi.revision), suivi.details);
       delete suivi.details;
     }
     return { t, trame: copie };
   });
-  return { nettoyees, detailsParRevision };
+  return { nettoyees, detailsParRevision, revisionMax };
 }
 
 export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu> {
   let passphrase = options.passphrase;
-  const { nettoyees, detailsParRevision } = preparer(options.trames);
+  const { nettoyees, detailsParRevision, revisionMax } = preparer(options.trames);
   const actions = options.actions ?? [];
   const apresFin = options.apresFin ?? 'boucle';
   let sequence = 1000n;
@@ -165,6 +167,10 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
       ouverts.add(appel);
       appel.sendMetadata(new grpc.Metadata());
       const revisionsEnvoyees = new Set<number>();
+      // Le jeu ne fait jamais revenir une révision en arrière, et n'envoie les détails
+      // qu'une fois par révision et par client. En boucle, chaque tour décale donc ses
+      // révisions du maximum du tour précédent : 1, 2, 3, puis 4, 5, 6… (#9).
+      let decalage = 0;
       let i = 0;
       let minuterie: NodeJS.Timeout | undefined;
       let derniere: TelemetryStreamResponse | undefined;
@@ -199,6 +205,7 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
             return;
           }
           i = 0;
+          decalage += revisionMax;
         }
         const courante = nettoyees[i]!;
         const trame = structuredClone(courante.trame);
@@ -206,9 +213,13 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
         trame.header = { sequence: sequence.toString(), game_time_unix_ms: String(Date.now()) };
         const suivi = trame.actor?.state?.tracked_contract;
         const rev = suivi?.revision ? Number(suivi.revision) : 0;
-        if (suivi && rev && !revisionsEnvoyees.has(rev) && detailsParRevision.has(rev)) {
-          suivi.details = detailsParRevision.get(rev);
-          revisionsEnvoyees.add(rev);
+        if (suivi && rev) {
+          const decalee = rev + decalage;
+          suivi.revision = decalee;
+          if (!revisionsEnvoyees.has(decalee) && detailsParRevision.has(rev)) {
+            suivi.details = detailsParRevision.get(rev);
+            revisionsEnvoyees.add(decalee);
+          }
         }
         derniere = trame;
         appel.write(trame);

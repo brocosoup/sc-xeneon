@@ -49,7 +49,11 @@ export type MessagePont =
  *   inconnue), INCONNUE (absente de la liste du jeu), EXCLUE (par la configuration),
  *   A_CONFIRMER (appui trop court pour une action à confirmer), FREINEE (trop tôt),
  *   EN_COURS (la même action attend encore sa réponse), MAINTIEN_INTERDIT (maintien
- *   demandé sur une action qui ne se maintient pas), ERREUR (appel gRPC en échec).
+ *   demandé sur une action qui ne se maintient pas), ERREUR (appel gRPC en échec) ;
+ * - ceux d'un raccourci clavier : OK, PAS_DE_FOCUS (Star Citizen n'est pas la fenêtre
+ *   active : rien n'est tapé), CLAVIER_INDISPONIBLE (pas de Windows, ou auxiliaire
+ *   impossible à lancer), NON_CONFIGURE (ce bouton n'a pas de raccourci dans boutons.json),
+ *   FREINEE, EN_COURS, ERREUR.
  * Une valeur inconnue d'une version future du jeu arrive telle quelle.
  */
 export type StatutAction = string;
@@ -70,7 +74,13 @@ export type MessageInterface =
    * l'instant ; l'« action » de même `demande` ne partira que 1,5 s plus tard au moins,
    * mesurées sur l'horloge du pont. N'envoie rien au jeu.
    */
-  | { type: 'appui'; action: string; demande: number };
+  | { type: 'appui'; action: string; demande: number }
+  /**
+   * Le raccourci clavier du bouton `bouton` (identifiant de tousLesBoutons), sur un appui
+   * du joueur. L'interface ne nomme pas les touches : le pont les lit dans boutons.json,
+   * si bien qu'une page ne peut taper que ce que le fichier prévoit.
+   */
+  | { type: 'raccourci'; bouton: string; demande: number };
 
 /**
  * Les parties d'une trame (TelemetryStreamResponse) que l'écran lit par les chemins de

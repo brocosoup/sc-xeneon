@@ -9,12 +9,15 @@ export type Disponibilite =
   | 'ok'
   /** Aucune action associée dans boutons.json. */
   | 'sans-action'
+  /** Un raccourci clavier à la place d'une action : ne dépend pas de la liste du jeu. */
+  | 'raccourci'
   /** L'action n'est pas dans la liste que le jeu a rendue. */
   | 'absente'
   /** Liste inconnue : jeu fermé ou pas encore lue. Le bouton n'est pas grisé pour autant. */
   | 'hors-ligne';
 
 export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disponibilite {
+  if (b.raccourci) return 'raccourci';
   if (!b.action) return 'sans-action';
   if (liste === null) return 'hors-ligne';
   return liste.some((a) => a.action_name === b.action) ? 'ok' : 'absente';
@@ -23,6 +26,7 @@ export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disp
 export const LEGENDES: Record<Disponibilite, string> = {
   ok: '',
   'sans-action': 'no action',
+  raccourci: '',
   absente: 'unavailable',
   'hors-ligne': '',
 };
@@ -137,7 +141,18 @@ const STATUTS: Record<string, string> = {
   MAINTIEN_INTERDIT: 'No hold',
   ERREUR: 'Error',
   SANS_REPONSE: 'No answer',
+  PAS_DE_FOCUS: 'Game not focused',
+  CLAVIER_INDISPONIBLE: 'No keyboard',
+  NON_CONFIGURE: 'No shortcut',
 };
+
+/** La légende d'un bouton à raccourci : la combinaison, comme sur un clavier. */
+export function legendeRaccourci(texte: string): string {
+  return texte
+    .split('+')
+    .map((n) => n.replace(/^np_/, 'num ').toUpperCase())
+    .join('+');
+}
 
 export function libelleStatut(statut: string): string {
   return STATUTS[statut] ?? statut;

@@ -9,6 +9,11 @@
 import { ACTIONS_A_CONFIRMER, CONFIRMATION_MS } from '../commun/boutons';
 import type { ActionDisponible, StatutAction } from '../commun/protocole';
 
+/** La clé d'un raccourci dans les freins : aucun nom d'action du jeu ne commence par « ⌨ ». */
+export function cleRaccourci(texte: string): string {
+  return `⌨${texte}`;
+}
+
 /** Le jeu plafonne le maintien à 10 s (api.proto, TriggerGameActionRequest.hold_ms). */
 export const MAINTIEN_MAX_MS = 10_000;
 
@@ -69,17 +74,30 @@ export class Declencheur {
       maintien = Math.min(MAINTIEN_MAX_MS, Math.round(holdMs));
     }
 
-    if (this.enCours.has(action)) return { part: false, statut: 'EN_COURS' };
+    return this.freiner(action, maintien);
+  }
+
+  /**
+   * Un raccourci clavier part-il ? Mêmes freins que les actions, et comptés avec elles :
+   * quatre envois par seconde au plus, toutes sortes confondues. À rendre à `terminer`
+   * sous la clé `cleRaccourci(texte)`.
+   */
+  deciderRaccourci(texte: string): Decision {
+    return this.freiner(cleRaccourci(texte), undefined);
+  }
+
+  private freiner(cle: string, maintien: number | undefined): Decision {
+    if (this.enCours.has(cle)) return { part: false, statut: 'EN_COURS' };
     const t = this.maintenant();
-    const precedent = this.dernierEnvoi.get(action);
+    const precedent = this.dernierEnvoi.get(cle);
     if (precedent !== undefined && t - precedent < this.ecart) return { part: false, statut: 'FREINEE' };
     this.envois = this.envois.filter((x) => t - x < 1000);
     if (this.envois.length >= this.max) return { part: false, statut: 'FREINEE' };
 
     this.envois.push(t);
-    this.dernierEnvoi.set(action, t);
+    this.dernierEnvoi.set(cle, t);
     const jeton = this.prochainJeton++;
-    this.enCours.set(action, jeton);
+    this.enCours.set(cle, jeton);
     return { part: true, holdMs: maintien, jeton };
   }
 

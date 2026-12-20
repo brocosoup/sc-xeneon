@@ -9,7 +9,9 @@ import * as grpc from '@grpc/grpc-js';
 import type { WebSocket } from 'ws';
 import { ConnexionTelemetrie, type OptionsConnexion, type Trame } from './connexion';
 import { ServeurInterface } from './serveur-interface';
-import { Declencheur } from './declencheur';
+import { cleRaccourci, Declencheur } from './declencheur';
+import { clavierParDefaut, type Clavier } from './clavier';
+import { analyserRaccourci } from '../commun/raccourcis';
 import { chargerBoutons, surveillerBoutons, type BoutonsCharges } from './charger-boutons';
 import { tousLesBoutons, type Voyant } from '../commun/boutons';
 import { etatVoyant, type EtatVoyant } from '../commun/voyants';
@@ -34,6 +36,8 @@ export interface OptionsPont {
   fichierBoutons?: string;
   /** Actions jamais envoyées, même listées par le jeu (config `actionsExclues`). */
   actionsExclues?: string[];
+  /** Pour les tests : un autre clavier. Par défaut, l'auxiliaire Windows ; simulé en simulation. */
+  clavier?: Clavier;
 }
 
 /** Un nom d'action raisonnable : le jeu n'en a pas de plus longs. */
@@ -44,6 +48,7 @@ export class Pont {
   readonly connexion: ConnexionTelemetrie;
   readonly serveur: ServeurInterface;
   private readonly declencheur: Declencheur;
+  private readonly clavier: Clavier;
   /** Débuts d'appui des actions à confirmer, par interface puis par demande, sur l'horloge du pont. */
   private readonly debutsAppui = new WeakMap<WebSocket, Map<number, { action: string; t: number }>>();
   private boutons: BoutonsCharges;
@@ -68,6 +73,7 @@ export class Pont {
     this.connexion = new ConnexionTelemetrie(options.connexion);
     this.serveur = new ServeurInterface(options.jeton);
     this.declencheur = new Declencheur({ exclues: options.actionsExclues });
+    this.clavier = options.clavier ?? clavierParDefaut(options.simulation);
     this.boutons = chargerBoutons(options.fichierBoutons);
     this.indexerVoyants();
   }
@@ -93,9 +99,11 @@ export class Pont {
       this.arreterSurveillance = surveillerBoutons((b) => {
         this.boutons = b;
         this.indexerVoyants();
+        this.preparerClavier();
         this.serveur.diffuser({ type: 'boutons', boutons: b.config, erreursBoutons: b.erreurs });
       });
     }
+    this.preparerClavier();
     this.connexion.demarrer();
     return port;
   }
@@ -104,6 +112,7 @@ export class Pont {
     clearTimeout(this.minuterieSynthese);
     clearTimeout(this.minuterieRelance);
     this.arreterSurveillance();
+    this.clavier.fermer();
     this.connexion.arreter();
     await this.serveur.arreter();
   }
@@ -142,6 +151,7 @@ export class Pont {
   private recevoir(m: MessageInterface, ws: WebSocket): void {
     if (m.type === 'action') return this.declencher(m, ws);
     if (m.type === 'appui') return this.noterAppui(m, ws);
+    if (m.type === 'raccourci') return this.taper(m, ws);
     if (m.type === 'reconnecter') {
       // Comme la touche « status » de StarDeck : relancer la connexion tout de suite.
       if (Date.now() - this.derniereReconnexion < INTERVALLE_DEMANDE_MS) return;
@@ -279,6 +289,38 @@ export class Pont {
       this.declencheur.terminer(m.action, jeton);
       repondre('ERREUR', (e as Error).name);
     }
+  }
+
+  /**
+   * Le raccourci clavier d'un bouton, sur un appui du joueur. Les touches viennent de
+   * boutons.json, jamais du message. Une seule tentative, comme une action.
+   */
+  private taper(m: Extract<MessageInterface, { type: 'raccourci' }>, ws: WebSocket): void {
+    if (typeof m.bouton !== 'string' || m.bouton.length > 128 || !Number.isFinite(m.demande)) return;
+    const repondre = (texte: string, statut: StatutAction, message = '') => {
+      console.log(`raccourci ${m.bouton}${texte ? ` (${texte})` : ''} : ${statut}`);
+      this.serveur.envoyer(ws, { type: 'resultat_action', demande: m.demande, action: texte, statut, message });
+    };
+    const bouton = this.boutons.config ? tousLesBoutons(this.boutons.config).find((b) => b.id === m.bouton)?.bouton : undefined;
+    const r = bouton?.raccourci ? analyserRaccourci(bouton.raccourci) : undefined;
+    if (!r || 'erreur' in r) return repondre('', 'NON_CONFIGURE');
+    const decision = this.declencheur.deciderRaccourci(r.texte);
+    if (!decision.part) return repondre(r.texte, decision.statut);
+    this.clavier.envoyer(r.touches).then(
+      ({ statut, message }) => {
+        this.declencheur.terminer(cleRaccourci(r.texte), decision.jeton);
+        repondre(r.texte, statut, message);
+      },
+      (e: unknown) => {
+        this.declencheur.terminer(cleRaccourci(r.texte), decision.jeton);
+        repondre(r.texte, 'ERREUR', (e as Error)?.name ?? '');
+      },
+    );
+  }
+
+  /** L'auxiliaire clavier ne démarre que si un bouton a un raccourci. */
+  private preparerClavier(): void {
+    if (this.boutons.config && tousLesBoutons(this.boutons.config).some((b) => b.bouton.raccourci)) this.clavier.preparer();
   }
 
   private indexerVoyants(): void {

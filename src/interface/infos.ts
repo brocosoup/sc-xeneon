@@ -11,7 +11,8 @@ import { PREFIXE_GROUPE, type Section } from '../commun/boutons';
 
 /** `v_ifcs_speed_limiter_up` → `IFCS speed limiter up` ; affiché en capitales par le CSS. */
 export function libelleAction(nom: string): string {
-  const sans = nom.replace(/^v_/, '').replace(/^pc_/, '');
+  // Un nom en camelCase (« toggleEquipHelmet ») se coupe aussi : sans espace, il déborde du bouton (#32).
+  const sans = nom.replace(/^v_/, '').replace(/^pc_/, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   return sans
     .split('_')
     .filter(Boolean)

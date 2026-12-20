@@ -379,6 +379,8 @@ describe('actions du jeu rangées par page', () => {
   it('libellés et pages', () => {
     expect(libelleAction('v_ifcs_speed_limiter_up')).toBe('IFCS speed limiter up');
     expect(libelleAction('pc_pit_inventory')).toBe('pit inventory');
+    expect(libelleAction('toggleEquipHelmet')).toBe('toggle equip helmet');
+    expect(libelleAction('reloadSecondary')).toBe('reload secondary');
     expect(libelleCategorie('spaceship_movement')).toBe('Movement');
     expect(libelleCategorie('seat_general')).toBe('Seat');
     const l = Array.from({ length: 130 }, (_, i) => i);

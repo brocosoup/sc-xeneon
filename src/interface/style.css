@@ -64,7 +64,8 @@ html, body {
   height: 720px;
   padding-top: 80px;
   background:
-    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 0 / 26px 100% no-repeat;
+    /* Les graduations s'arrêtent au-dessus de la pastille d'état (top 618 px) : elle ne les recouvre pas. */
+    repeating-linear-gradient(180deg, transparent 0 22px, #3a3f46 22px 24px) right 18px top 0 / 26px 600px no-repeat;
   border-right: 2px solid #23272d;
   border-radius: 0 60px 60px 0;
 }
@@ -324,6 +325,9 @@ html, body {
 .colonne-b .btn { left: 365px; width: 258px; padding-left: 140px; }
 /* La roue couvre la moitié gauche de ces boutons : la légende suit le texte. */
 .colonne-b .btn .legende:not(:empty) { left: 140px; }
+/* Pit menu, en haut : la roue n'atteint pas cette hauteur, son contenu se centre dans le bouton. */
+.colonne-b .btn.haut { padding-left: 60px; }
+.colonne-b .btn.haut .legende:not(:empty) { left: 60px; }
 .etroit { position: absolute; }
 
 .curseur {

@@ -214,7 +214,7 @@ function construireMaquette(page: PageMode, mode: Mode): string {
   return [
     construireRoue(page, mode),
     `<div class="colonne-b">`,
-    b('pit_menu', '', 'top:25px;height:140px'),
+    b('pit_menu', 'haut', 'top:25px;height:140px'),
     b('chat', '', 'top:185px;height:145px'),
     b('accept', '', 'top:347px;height:145px'),
     b('decline', '', 'top:510px;height:145px'),
@@ -225,7 +225,7 @@ function construireMaquette(page: PageMode, mode: Mode): string {
     curseur(907, 'tractor_plus', 'tractor_moins', 'Tractor', 'faisceau'),
     curseur(1043, 'zero_plus', 'zero_moins', 'Zero', 'viseur'),
     b('lower', '', 'left:907px;top:348px;width:116px;height:142px;font-size:16px'),
-    b('lampe', '', 'left:1043px;top:348px;width:116px;height:142px;font-size:16px'),
+    b('lampe', '', 'left:1043px;top:348px;width:116px;height:142px;font-size:14px'),
     b('customise', '', 'left:907px;top:510px;width:116px;height:145px;font-size:14px'),
     b('camera', '', 'left:1043px;top:510px;width:116px;height:145px;font-size:16px'),
     b('signal_oui', '', 'left:1195px;top:25px;width:148px;height:118px;border-radius:16px 0 0 16px'),

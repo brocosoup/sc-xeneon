@@ -1,0 +1,10 @@
+SPDX-FileCopyrightText: Cloud Imperium Games
+SPDX-License-Identifier: LicenseRef-StarCitizen-Developer-Terms
+
+sc/game/telemetry/v1/api.proto et types.proto sont des copies sans modification
+du Star Citizen SDK (https://github.com/cig-oss/starcitizen-sdk), release
+indiquée dans src/commun/version-sdk.ts. Ils sont couverts par la licence du
+fichier LICENSE de ce dossier, pas par celle du reste du dépôt.
+
+Ce projet est indépendant : il n'est ni approuvé ni soutenu par Roberts Space
+Industries ou Cloud Imperium Games.

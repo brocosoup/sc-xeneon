@@ -1,0 +1,18 @@
+node_modules/
+dist/
+out/
+
+# Types générés depuis proto/ par `npm run proto:types` (lancé à l'installation)
+src/genere/
+
+# Configuration locale : peut porter la passphrase de télémétrie. Le glob compte plus que le nom.
+config/*.local.json
+*.env
+.env*
+
+# Captures de trames du vrai jeu : elles portent le pseudo, le solde et la position du joueur.
+enregistrements/*
+!enregistrements/.gitkeep
+
+# Export de la liste des actions : se régénère, propre à chaque version du jeu.
+actions-disponibles*.json

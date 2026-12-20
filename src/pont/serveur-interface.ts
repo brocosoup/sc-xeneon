@@ -74,7 +74,12 @@ export class ServeurInterface extends EventEmitter<Evenements> {
             return; // un message illisible est ignoré
           }
           if (typeof msg === 'object' && msg !== null && typeof (msg as { type?: unknown }).type === 'string') {
-            this.emit('message', msg as MessageInterface, ws);
+            // Une exception d'un écouteur ne doit pas faire tomber le pont.
+            try {
+              this.emit('message', msg as MessageInterface, ws);
+            } catch (e) {
+              console.error(`message de l'interface : ${(e as Error).name}`);
+            }
           }
         });
         this.emit('connexion', ws);

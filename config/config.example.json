@@ -14,5 +14,6 @@
   },
   "ecran": {
     "forcer": null
-  }
+  },
+  "actionsExclues": []
 }

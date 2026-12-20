@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as protoLoader from '@grpc/proto-loader';
 import { WebSocket } from 'ws';
 import { etatVoyant } from '../src/commun/voyants';
-import { ACTIONS_EXCLUES, MODES, tousLesBoutons, validerBoutons, type Bouton, type Voyant } from '../src/commun/boutons';
+import { ACTIONS_A_CONFIRMER, MODES, tousLesBoutons, validerBoutons, type Bouton, type Voyant } from '../src/commun/boutons';
 import { chargerBoutons } from '../src/pont/charger-boutons';
 import { OPTIONS_CHARGEMENT } from '../src/pont/proto';
 import { ServeurInterface, nouveauJeton } from '../src/pont/serveur-interface';
@@ -70,13 +70,10 @@ describe('validerBoutons', () => {
     }
   });
 
-  it('une action exclue est retirée, avec un avertissement', () => {
-    const page = { titre: 't', colonne: [{ libelle: 'Boum', action: 'v_self_destruct' }], disposition: 'grille', groupes: [] };
+  it('une action à confirmer reste associée : c’est le pont qui exige l’appui maintenu', () => {
+    const page = { titre: 't', colonne: [{ libelle: 'Eject', action: 'v_eject' }], disposition: 'grille', groupes: [] };
     const r = validerBoutons({ modes: Object.fromEntries(MODES.map((m) => [m, page])) });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.config.modes.vol.colonne[0]!.action).toBeNull();
-    expect(r.avertissements.some((a) => a.includes('v_self_destruct'))).toBe(true);
+    expect(r.ok && r.config.modes.vol.colonne[0]!.action).toBe('v_eject');
   });
 
   it('un voyant « egal » sans valeur est une erreur, pas un voyant faux', () => {
@@ -112,8 +109,10 @@ describe('config/boutons.json réel', () => {
     for (const m of MODES) expect(charge.config!.modes[m]).toBeDefined();
   });
 
-  it('ne nomme aucune action exclue', () => {
-    for (const { bouton } of tousLesBoutons(charge.config!)) expect(ACTIONS_EXCLUES.has(bouton.action ?? '')).toBe(false);
+  it('le largage du fret, gardé par décision de Stéphane, est une action à confirmer', () => {
+    const noms = tousLesBoutons(charge.config!).map(({ bouton }) => bouton.action);
+    expect(noms).toContain('v_jettison_volatile_cargo');
+    expect(ACTIONS_A_CONFIRMER.has('v_jettison_volatile_cargo')).toBe(true);
   });
 
   it('chaque voyant suit un chemin qui existe dans les .proto, et chaque valeur « egal » dans son énumération', () => {

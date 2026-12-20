@@ -2,16 +2,18 @@
 //
 // Il republie ce que la connexion sait (synthèse, événements), calcule les voyants
 // des boutons depuis chaque trame, et lit la liste des actions disponibles à chaque
-// nouvelle session. Dans cette phase, rien n'est déclenché dans le jeu.
+// nouvelle session. Il déclenche une action dans le jeu sur une demande de
+// l'interface, c'est-à-dire sur un appui du joueur, et jamais autrement.
 
 import * as grpc from '@grpc/grpc-js';
 import type { WebSocket } from 'ws';
 import { ConnexionTelemetrie, type OptionsConnexion, type Trame } from './connexion';
 import { ServeurInterface } from './serveur-interface';
+import { Declencheur } from './declencheur';
 import { chargerBoutons, surveillerBoutons, type BoutonsCharges } from './charger-boutons';
 import { tousLesBoutons, type Voyant } from '../commun/boutons';
 import { etatVoyant, type EtatVoyant } from '../commun/voyants';
-import { TAILLE_JOURNAL, type EtatActions, type MessageInterface } from '../commun/protocole';
+import { TAILLE_JOURNAL, type EtatActions, type MessageInterface, type StatutAction } from '../commun/protocole';
 import type { CodeEtat, EvenementJeu } from '../commun/messages';
 
 const VIVANTS: ReadonlySet<CodeEtat> = new Set(['connecte', 'menu', 'en_jeu', 'fige']);
@@ -30,11 +32,20 @@ export interface OptionsPont {
   simulation: boolean;
   /** Pour les tests : un autre fichier de boutons, sans surveillance. */
   fichierBoutons?: string;
+  /** Actions jamais envoyées, même listées par le jeu (config `actionsExclues`). */
+  actionsExclues?: string[];
 }
+
+/** Un nom d'action raisonnable : le jeu n'en a pas de plus longs. */
+const NOM_ACTION = /^[A-Za-z0-9_.-]{1,128}$/;
+const PREFIXE_STATUT = 'TRIGGER_GAME_ACTION_STATUS_';
 
 export class Pont {
   readonly connexion: ConnexionTelemetrie;
   readonly serveur: ServeurInterface;
+  private readonly declencheur: Declencheur;
+  /** Débuts d'appui des actions à confirmer, par interface puis par demande, sur l'horloge du pont. */
+  private readonly debutsAppui = new WeakMap<WebSocket, Map<number, { action: string; t: number }>>();
   private boutons: BoutonsCharges;
   private journal: EvenementJeu[] = [];
   private actions: EtatActions = { liste: null, erreur: null };
@@ -53,6 +64,7 @@ export class Pont {
   constructor(private readonly options: OptionsPont) {
     this.connexion = new ConnexionTelemetrie(options.connexion);
     this.serveur = new ServeurInterface(options.jeton);
+    this.declencheur = new Declencheur({ exclues: options.actionsExclues });
     this.boutons = chargerBoutons(options.fichierBoutons);
     this.indexerVoyants();
   }
@@ -60,7 +72,7 @@ export class Pont {
   async demarrer(portInterface: number): Promise<number> {
     const port = await this.serveur.demarrer(portInterface);
     this.serveur.on('connexion', (ws) => this.accueillir(ws));
-    this.serveur.on('message', (m) => this.recevoir(m));
+    this.serveur.on('message', (m, ws) => this.recevoir(m, ws));
 
     this.connexion.on('synthese', () => this.planifierSynthese());
     this.connexion.on('etat', (e) => this.surEtat(e.code));
@@ -109,7 +121,9 @@ export class Pont {
     });
   }
 
-  private recevoir(m: MessageInterface): void {
+  private recevoir(m: MessageInterface, ws: WebSocket): void {
+    if (m.type === 'action') return this.declencher(m, ws);
+    if (m.type === 'appui') return this.noterAppui(m, ws);
     if (m.type !== 'rafraichir_actions' || !this.vivant) return;
     if (Date.now() - this.derniereDemande < INTERVALLE_DEMANDE_MS) return;
     this.derniereDemande = Date.now();
@@ -137,6 +151,7 @@ export class Pont {
       this.session += 1;
       clearTimeout(this.minuterieRelance);
       this.listeEnCours = false;
+      this.declencheur.vider();
       // Jeu parti : la liste et les voyants ne valent plus rien.
       this.actions = { liste: null, erreur: null };
       this.serveur.diffuser({ type: 'actions', actions: this.actions });
@@ -177,6 +192,61 @@ export class Pont {
         }
         this.serveur.diffuser({ type: 'actions', actions: this.actions });
       });
+  }
+
+  /**
+   * Une demande d'action de l'interface. Une seule tentative : un refus, du pont ou
+   * du jeu, est rendu à l'interface et rien n'est relancé.
+   */
+  private noterAppui(m: Extract<MessageInterface, { type: 'appui' }>, ws: WebSocket): void {
+    if (typeof m.action !== 'string' || !NOM_ACTION.test(m.action) || !Number.isFinite(m.demande)) return;
+    let debuts = this.debutsAppui.get(ws);
+    if (!debuts) this.debutsAppui.set(ws, (debuts = new Map()));
+    debuts.set(m.demande, { action: m.action, t: Date.now() });
+    // Un appui jamais relâché ne s'accumule pas : on ne garde que les derniers.
+    while (debuts.size > 16) debuts.delete(debuts.keys().next().value!);
+  }
+
+  private declencher(m: Extract<MessageInterface, { type: 'action' }>, ws: WebSocket): void {
+    // Message mal formé : ignoré, sans réponse (seule une interface défaillante l'enverrait).
+    if (typeof m.action !== 'string' || !NOM_ACTION.test(m.action) || !Number.isFinite(m.demande)) return;
+    if (m.hold_ms !== undefined && !Number.isFinite(m.hold_ms)) return;
+    const debut = this.debutsAppui.get(ws)?.get(m.demande);
+    this.debutsAppui.get(ws)?.delete(m.demande);
+    const appuiMs = debut && debut.action === m.action ? Date.now() - debut.t : undefined;
+    const repondre = (statut: StatutAction, message = '') => {
+      // Une ligne par demande, pour le diagnostic : le nom et le statut, rien d'autre.
+      console.log(`action ${m.action}${m.hold_ms ? ` (maintien ${Math.round(m.hold_ms)} ms)` : ''} : ${statut}`);
+      this.serveur.envoyer(ws, { type: 'resultat_action', demande: m.demande, action: m.action, statut, message });
+    };
+
+    const decision = this.declencheur.decider(m.action, m.hold_ms, this.actions.liste, this.vivant, appuiMs);
+    if (!decision.part) return repondre(decision.statut);
+    const { jeton } = decision;
+    const auth = this.connexion.metadonnees();
+    if ('raison' in auth) {
+      this.declencheur.terminer(m.action, jeton);
+      return repondre('HORS_LIGNE');
+    }
+    const requete = decision.holdMs === undefined ? { action_name: m.action } : { action_name: m.action, hold_ms: decision.holdMs };
+    const rappel = (err: grpc.ServiceError | null, rep?: { status?: unknown; message?: unknown }) => {
+      this.declencheur.terminer(m.action, jeton);
+      if (err) {
+        if (err.code === grpc.status.UNAUTHENTICATED || err.code === grpc.status.RESOURCE_EXHAUSTED) this.connexion.signalerRefus();
+        return repondre('ERREUR', grpc.status[err.code] ?? String(err.code));
+      }
+      // defaults: false : UNSPECIFIED (0) arrive absent ; une valeur future arrive en nombre.
+      const brut = rep?.status;
+      const statut = brut === undefined ? 'UNSPECIFIED' : String(brut).replace(PREFIXE_STATUT, '').slice(0, 64);
+      repondre(statut, typeof rep?.message === 'string' ? rep.message.slice(0, 200) : '');
+    };
+    try {
+      this.connexion.clientGrpc().TriggerGameAction(requete, auth.md, { deadline: Date.now() + DELAI_UNAIRE_MS }, rappel);
+    } catch (e) {
+      // Appel impossible à lancer : l'action est libérée, l'interface le sait, rien ne tombe.
+      this.declencheur.terminer(m.action, jeton);
+      repondre('ERREUR', (e as Error).name);
+    }
   }
 
   private indexerVoyants(): void {

@@ -43,7 +43,7 @@ export async function lancerPont(o: { simulation: boolean; portInterface?: numbe
   }
 
   const jeton = nouveauJeton();
-  const pont = new Pont({ connexion: { ...config, adresse, passphrase }, jeton, simulation });
+  const pont = new Pont({ connexion: { ...config, adresse, passphrase }, jeton, simulation, actionsExclues: config.actionsExclues });
   const port = await pont.demarrer(o.portInterface ?? config.interface.port);
   journal.push(...pont.avertissementsBoutons.map((a) => `boutons.json : ${a}`));
 

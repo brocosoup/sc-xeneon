@@ -47,6 +47,8 @@ export interface OptionsFauxJeu {
   echecsListe?: number;
   /** Délai avant la réponse de ListTriggerableActions (pour les tests). */
   delaiListeMs?: number;
+  /** Toute action reçue rend ce statut (par exemple « TRIGGER_GAME_ACTION_STATUS_FILTERED »), pour les tests. */
+  statutForce?: string;
 }
 
 export interface ActionRecue {
@@ -242,7 +244,8 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
       const maintenant = Date.now();
       const connue = actions.find((a) => a.action_name === nom);
       let statut: string;
-      if (!connue) statut = 'TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION';
+      if (options.statutForce) statut = options.statutForce;
+      else if (!connue) statut = 'TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION';
       else if (hold && !connue.holdable) statut = 'TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED';
       else if (maintenant - (derniereParAction.get(nom) ?? -Infinity) < ECART_MEME_ACTION_MS) {
         statut = 'TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED';

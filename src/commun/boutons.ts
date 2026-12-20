@@ -86,8 +86,14 @@ export interface ConfigBoutons {
   modes: Record<Mode, PageMode>;
 }
 
-/** Actions jamais proposées, même si une configuration les nomme. */
-export const ACTIONS_EXCLUES = new Set(['v_self_destruct', 'v_eject', 'v_emergency_exit']);
+/**
+ * Actions qui ne partent qu'après un appui maintenu CONFIRMATION_MS, au relâcher :
+ * celles que le plugin StarDeck de CIG marque « hold_to_confirm ». Un appui plus
+ * court n'envoie rien. Le pont mesure lui-même la durée, entre le message « appui »
+ * et le message « action » (pont.ts) : il ne croit pas une durée déclarée.
+ */
+export const ACTIONS_A_CONFIRMER: ReadonlySet<string> = new Set(['v_eject', 'v_emergency_exit', 'v_self_destruct', 'v_jettison_volatile_cargo']);
+export const CONFIRMATION_MS = 1500;
 
 export type ResultatValidation = { ok: true; config: ConfigBoutons; avertissements: string[] } | { ok: false; erreurs: string[] };
 
@@ -104,11 +110,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
   if (!texte(o.libelle)) erreurs.push(`${ou}.libelle : texte attendu`);
   if (o.action !== null && !texte(o.action)) erreurs.push(`${ou}.action : texte ou null attendu`);
   if (o.icone !== undefined && !texte(o.icone)) erreurs.push(`${ou}.icone : texte attendu`);
-  let action = (o.action as string | null) ?? null;
-  if (action && ACTIONS_EXCLUES.has(action)) {
-    avert.push(`${ou} : « ${action} » est exclue et ne sera jamais envoyée`);
-    action = null;
-  }
+  const action = (o.action as string | null) ?? null;
   let voyant: Voyant | undefined;
   if (o.voyant !== undefined) {
     const v = o.voyant as Record<string, unknown>;

@@ -43,6 +43,8 @@ export interface ConfigPont {
    * Un nombre : l'index dans la liste que l'appli affiche au démarrage.
    */
   ecran: { forcer: number | null };
+  /** Actions que le pont n'enverra jamais, même listées par le jeu. Vide par défaut. */
+  actionsExclues: string[];
 }
 
 type Partiel = Partial<Omit<ConfigPont, 'simulation' | 'provenancePassphrase' | 'interface' | 'ecran'>> & {
@@ -123,5 +125,6 @@ export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DO
     },
     interface: { port: fusion.interface?.port ?? 2953 },
     ecran: { forcer: typeof fusion.ecran?.forcer === 'number' ? fusion.ecran.forcer : null },
+    actionsExclues: Array.isArray(fusion.actionsExclues) ? fusion.actionsExclues.filter((a): a is string => typeof a === 'string') : [],
   };
 }

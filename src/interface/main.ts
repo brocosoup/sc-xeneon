@@ -236,7 +236,8 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
   if (verrouilles.has(id)) return;
 
   const aConfirmer = ACTIONS_A_CONFIRMER.has(action);
-  const tenue = maintenable(action);
+  // Une action à confirmer ne se maintient pas : la durée de l'appui la confirme.
+  const tenue = !aConfirmer && maintenable(action);
   if (!tenue && !aConfirmer) {
     demander(id, libelle, action, undefined);
     return;
@@ -245,28 +246,46 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
   // hold_ms (maintenable) et confirme l'action (à confirmer, 1,5 s comme StarDeck).
   // Aucune minuterie n'envoie rien ; un appui annulé par le système n'envoie rien.
   const debut = performance.now();
+  const demande = prochaineDemande++;
+  // Le pont mesure lui-même la confirmation, depuis ce message.
+  if (aConfirmer) envoyer({ type: 'appui', action, demande });
   const elements = affiches.get(id)?.elements ?? [el];
   const classe = aConfirmer ? 'confirmation' : 'maintien';
   for (const x of elements) x.classList.add(classe);
-  const finir = (ev: PointerEvent) => {
-    if (ev.pointerId !== e.pointerId) return;
+  const detacher = () => {
     window.removeEventListener('pointerup', finir);
     window.removeEventListener('pointercancel', finir);
+    appuisEnCours.delete(e.pointerId);
     for (const x of elements) x.classList.remove(classe);
-    if (ev.type !== 'pointerup') return;
+  };
+  const finir = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    detacher();
+    if (ev.type !== 'pointerup' || verrouilles.has(id)) return;
     const duree = performance.now() - debut;
     if (aConfirmer && duree < CONFIRMATION_MS) {
       signaler(id, 'Hold 1.5 s to confirm');
       return;
     }
-    demander(id, libelle, action, tenue ? maintienPour(duree) : undefined, aConfirmer ? Math.round(duree) : undefined);
+    demander(id, libelle, action, tenue ? maintienPour(duree) : undefined, demande);
   };
+  appuisEnCours.set(e.pointerId, detacher);
   window.addEventListener('pointerup', finir);
   window.addEventListener('pointercancel', finir);
 }
 
-function demander(id: string, libelle: string, action: string, holdMs: number | undefined, appuiMs?: number): void {
-  const demande = prochaineDemande++;
+/** Appuis maintenus en cours, par pointeur : de quoi les abandonner sans rien envoyer. */
+const appuisEnCours = new Map<number, () => void>();
+// Un nouvel appui du même pointeur, où que ce soit, alors qu'un appui maintenu attend
+// son relâcher : ce relâcher a été perdu. L'ancien appui est abandonné sans rien
+// envoyer, avant que le nouvel appui ne soit traité (phase de capture).
+window.addEventListener('pointerdown', (ev) => appuisEnCours.get(ev.pointerId)?.(), { capture: true });
+// Fenêtre qui perd le focus doigt posé : le relâcher ne viendra peut-être jamais.
+window.addEventListener('blur', () => {
+  for (const annuler of [...appuisEnCours.values()]) annuler();
+});
+
+function demander(id: string, libelle: string, action: string, holdMs: number | undefined, demande = prochaineDemande++): void {
   verrouilles.add(id);
   const minuterie = setTimeout(() => conclure(demande, 'SANS_REPONSE'), ATTENTE_MAX_MS);
   attentes.set(demande, { id, libelle, minuterie });
@@ -276,7 +295,6 @@ function demander(id: string, libelle: string, action: string, holdMs: number | 
     action,
     demande,
     ...(holdMs === undefined ? {} : { hold_ms: holdMs }),
-    ...(appuiMs === undefined ? {} : { appui_ms: appuiMs }),
   });
 }
 

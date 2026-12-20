@@ -57,10 +57,15 @@ export type MessageInterface =
   /**
    * Une action, sur un appui du joueur. `demande` est choisi par l'interface pour
    * reconnaître la réponse ; `hold_ms` (actions maintenables seulement) est la durée
-   * de maintien demandée au jeu ; `appui_ms`, la durée de l'appui, qui confirme une
-   * action de ACTIONS_A_CONFIRMER.
+   * de maintien demandée au jeu.
    */
-  | { type: 'action'; action: string; demande: number; hold_ms?: number; appui_ms?: number };
+  | { type: 'action'; action: string; demande: number; hold_ms?: number }
+  /**
+   * Le doigt se pose sur une action à confirmer (ACTIONS_A_CONFIRMER). Le pont note
+   * l'instant ; l'« action » de même `demande` ne partira que 1,5 s plus tard au moins,
+   * mesurées sur l'horloge du pont. N'envoie rien au jeu.
+   */
+  | { type: 'appui'; action: string; demande: number };
 
 /** Taille du journal gardé par le pont et rejoué à une interface qui se branche. */
 export const TAILLE_JOURNAL = 50;

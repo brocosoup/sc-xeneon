@@ -86,11 +86,11 @@ export interface ConfigBoutons {
   modes: Record<Mode, PageMode>;
 }
 
-/** Actions jamais proposées, même si une configuration les nomme. */
 /**
  * Actions qui ne partent qu'après un appui maintenu CONFIRMATION_MS, au relâcher :
  * celles que le plugin StarDeck de CIG marque « hold_to_confirm ». Un appui plus
- * court n'envoie rien. Le pont le vérifie aussi.
+ * court n'envoie rien. Le pont mesure lui-même la durée, entre le message « appui »
+ * et le message « action » (pont.ts) : il ne croit pas une durée déclarée.
  */
 export const ACTIONS_A_CONFIRMER: ReadonlySet<string> = new Set(['v_eject', 'v_emergency_exit', 'v_self_destruct', 'v_jettison_volatile_cargo']);
 export const CONFIRMATION_MS = 1500;

@@ -48,33 +48,47 @@ describe('Declencheur', () => {
     const d = new Declencheur();
     expect(d.decider('v_self_destruct', undefined, LISTE, true)).toEqual({ part: false, statut: 'A_CONFIRMER' });
     expect(d.decider('v_self_destruct', undefined, LISTE, true, 1499)).toEqual({ part: false, statut: 'A_CONFIRMER' });
-    expect(d.decider('v_self_destruct', undefined, LISTE, true, 1500)).toEqual({ part: true, holdMs: undefined });
+    expect(d.decider('v_self_destruct', undefined, LISTE, true, 1500)).toMatchObject({ part: true, holdMs: undefined });
   });
 
   it('maintien : interdit sur une action simple, plafonné à 10 s, ignoré s’il est nul', () => {
     const d = new Declencheur();
     expect(d.decider('v_lights', 800, LISTE, true)).toEqual({ part: false, statut: 'MAINTIEN_INTERDIT' });
-    expect(d.decider('v_invoke_ping', 60_000, LISTE, true)).toEqual({ part: true, holdMs: MAINTIEN_MAX_MS });
-    d.terminer('v_invoke_ping');
+    expect(d.decider('v_invoke_ping', 60_000, LISTE, true)).toMatchObject({ part: true, holdMs: MAINTIEN_MAX_MS });
     const d2 = new Declencheur();
-    expect(d2.decider('v_invoke_ping', 0, LISTE, true)).toEqual({ part: true, holdMs: undefined });
+    expect(d2.decider('v_invoke_ping', 0, LISTE, true)).toMatchObject({ part: true, holdMs: undefined });
   });
 
   it('verrou : la même action attend sa réponse', () => {
     const h = horloge();
     const d = new Declencheur({ maintenant: h.maintenant });
-    expect(d.decider('v_lights', undefined, LISTE, true).part).toBe(true);
+    const premier = d.decider('v_lights', undefined, LISTE, true);
+    if (!premier.part) throw new Error('refusé');
     h.avancer(1000);
     expect(d.decider('v_lights', undefined, LISTE, true)).toEqual({ part: false, statut: 'EN_COURS' });
-    d.terminer('v_lights');
+    d.terminer('v_lights', premier.jeton);
     expect(d.decider('v_lights', undefined, LISTE, true).part).toBe(true);
+  });
+
+  it('une réponse tardive d’un ancien appel ne libère pas l’appel en cours', () => {
+    const h = horloge();
+    const d = new Declencheur({ maintenant: h.maintenant });
+    const ancien = d.decider('v_lights', undefined, LISTE, true);
+    if (!ancien.part) throw new Error('refusé');
+    d.vider(); // jeu parti, puis revenu
+    h.avancer(1000);
+    const recent = d.decider('v_lights', undefined, LISTE, true);
+    if (!recent.part) throw new Error('refusé');
+    d.terminer('v_lights', ancien.jeton);
+    h.avancer(1000);
+    expect(d.decider('v_lights', undefined, LISTE, true)).toEqual({ part: false, statut: 'EN_COURS' });
   });
 
   it('double appui : la même action refusée à moins de 400 ms, acceptée après', () => {
     const h = horloge();
     const d = new Declencheur({ maintenant: h.maintenant });
-    expect(d.decider('v_lights', undefined, LISTE, true).part).toBe(true);
-    d.terminer('v_lights');
+    const r = d.decider('v_lights', undefined, LISTE, true);
+    if (r.part) d.terminer('v_lights', r.jeton);
     h.avancer(399);
     expect(d.decider('v_lights', undefined, LISTE, true)).toEqual({ part: false, statut: 'FREINEE' });
     h.avancer(1);
@@ -132,10 +146,10 @@ async function monter(o: Partial<OptionsFauxJeu> = {}, actionsExclues?: string[]
   nettoyage.push(() => ws.terminate());
   // La liste des actions doit être lue avant le premier appui.
   for (let i = 0; i < 50 && !messages.some((m) => m.type === 'actions' && m.actions.liste); i += 1) await attendre(50);
-  const resultat = (demande: number) =>
+  const resultat = (demande: unknown) =>
     messages.find((m): m is Extract<MessagePont, { type: 'resultat_action' }> => m.type === 'resultat_action' && m.demande === demande);
-  const appuyer = async (demande: number, action: unknown, hold_ms?: unknown) => {
-    ws.send(JSON.stringify({ type: 'action', action, demande, ...(hold_ms === undefined ? {} : { hold_ms }) }));
+  const appuyer = async (demande: unknown, action: unknown, hold_ms?: unknown, plus: object = {}) => {
+    ws.send(JSON.stringify({ type: 'action', action, demande, ...(hold_ms === undefined ? {} : { hold_ms }), ...plus }));
     for (let i = 0; i < 40 && !resultat(demande); i += 1) await attendre(25);
     return resultat(demande);
   };
@@ -160,12 +174,25 @@ describe('Pont : actions vers le faux jeu', () => {
     expect(faux.actionsRecues).toEqual([]);
   });
 
-  it('à confirmer, appui maintenu 1,5 s : part', async () => {
-    const { faux, ws, messages } = await monter();
-    ws.send(JSON.stringify({ type: 'action', action: 'v_self_destruct', demande: 9, appui_ms: 1600 }));
-    for (let i = 0; i < 40 && !messages.some((m) => m.type === 'resultat_action'); i += 1) await attendre(25);
+  it('à confirmer : le pont mesure l’appui lui-même, sur son horloge', async () => {
+    const { faux, ws, appuyer } = await monter();
+    // Appui de 300 ms : refusé.
+    ws.send(JSON.stringify({ type: 'appui', action: 'v_self_destruct', demande: 7 }));
+    await attendre(300);
+    expect((await appuyer(7, 'v_self_destruct'))?.statut).toBe('A_CONFIRMER');
+    // Une durée déclarée par le client ne compte pas.
+    expect((await appuyer(8, 'v_self_destruct', undefined, { appui_ms: 99_999 }))?.statut).toBe('A_CONFIRMER');
+    // Le début d'appui d'une autre action ne confirme rien.
+    ws.send(JSON.stringify({ type: 'appui', action: 'v_eject', demande: 9 }));
+    await attendre(1600);
+    expect((await appuyer(9, 'v_self_destruct'))?.statut).toBe('A_CONFIRMER');
+    expect(faux.actionsRecues).toEqual([]);
+    // Appui de 1,6 s : part.
+    ws.send(JSON.stringify({ type: 'appui', action: 'v_self_destruct', demande: 10 }));
+    await attendre(1600);
+    expect((await appuyer(10, 'v_self_destruct'))?.statut).toBe('OK');
     expect(faux.actionsRecues.map((a) => a.action_name)).toEqual(['v_self_destruct']);
-  });
+  }, 10_000);
 
   it('double appui : le second ne part pas', async () => {
     const { faux, appuyer } = await monter();
@@ -201,8 +228,10 @@ describe('Pont : actions vers le faux jeu', () => {
     expect(await appuyer(1, 42)).toBeUndefined();
     expect(await appuyer(2, 'v_lights; drop')).toBeUndefined();
     expect(await appuyer(3, 'v_invoke_ping', 'longtemps')).toBeUndefined();
+    expect(await appuyer('4', 'v_lights')).toBeUndefined();
+    expect(await appuyer(5, 'v_invoke_ping', null)).toBeUndefined();
     expect(faux.actionsRecues).toEqual([]);
-  });
+  }, 10_000);
 
   it('aucune action ne part sans demande, pendant tout un passage du scénario', async () => {
     const { faux } = await monter();

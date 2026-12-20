@@ -22,7 +22,8 @@ export interface OptionsDeclencheur {
   maintenant?: () => number;
 }
 
-export type Decision = { part: true; holdMs: number | undefined } | { part: false; statut: StatutAction };
+/** `jeton` : à rendre à `terminer`, pour qu'une réponse tardive ne libère pas un appel plus récent. */
+export type Decision = { part: true; holdMs: number | undefined; jeton: number } | { part: false; statut: StatutAction };
 
 export class Declencheur {
   private readonly ecart: number;
@@ -30,7 +31,9 @@ export class Declencheur {
   private readonly maintenant: () => number;
   private readonly exclues: ReadonlySet<string>;
   private readonly dernierEnvoi = new Map<string, number>();
-  private readonly enCours = new Set<string>();
+  /** Action → jeton de l'appel en attente. */
+  private readonly enCours = new Map<string, number>();
+  private prochainJeton = 1;
   private envois: number[] = [];
 
   constructor(o: OptionsDeclencheur = {}) {
@@ -49,6 +52,7 @@ export class Declencheur {
     holdMs: number | undefined,
     liste: ActionDisponible[] | null,
     enLigne: boolean,
+    /** Durée de l'appui mesurée par le pont ; undefined : pas de début d'appui reçu. */
     appuiMs?: number,
   ): Decision {
     if (!enLigne || liste === null) return { part: false, statut: 'HORS_LIGNE' };
@@ -74,13 +78,14 @@ export class Declencheur {
 
     this.envois.push(t);
     this.dernierEnvoi.set(action, t);
-    this.enCours.add(action);
-    return { part: true, holdMs: maintien };
+    const jeton = this.prochainJeton++;
+    this.enCours.set(action, jeton);
+    return { part: true, holdMs: maintien, jeton };
   }
 
   /** La réponse du jeu est arrivée (ou l'appel a échoué) : l'action est déverrouillée. */
-  terminer(action: string): void {
-    this.enCours.delete(action);
+  terminer(action: string, jeton: number): void {
+    if (this.enCours.get(action) === jeton) this.enCours.delete(action);
   }
 
   /** Jeu parti : plus rien n'est en attente. */

@@ -157,12 +157,12 @@ Les freins :
 
 Rien n'est jamais répété ni relancé, même après un refus.
 
-- **Action maintenable** (`v_invoke_ping`, limiteur de vitesse…) : un appui court l'envoie simplement. Un appui long l'envoie au relâcher, maintenue aussi longtemps que le doigt, 10 s au plus.
-- **Action à confirmer** : `v_eject`, `v_emergency_exit`, `v_self_destruct`, `v_jettison_volatile_cargo`, comme dans StarDeck. Il faut maintenir 1,5 s ; une jauge se remplit, et l'action part au relâcher. Un appui plus court n'envoie rien. Le pont le vérifie aussi.
+- **Action maintenable** (`v_invoke_ping`, limiteur de vitesse…) : un appui court l'envoie simplement. Un appui long l'envoie au relâcher, avec un maintien égal à la durée de l'appui, 10 s au plus. Le jeu commence le maintien à la réception : il dure donc après le relâcher, pas pendant. Le protocole demande la durée dès l'envoi.
+- **Action à confirmer** : `v_eject`, `v_emergency_exit`, `v_self_destruct`, `v_jettison_volatile_cargo`, comme dans StarDeck. Il faut maintenir 1,5 s ; une jauge se remplit, et l'action part au relâcher. Un appui plus court n'envoie rien. Le pont ne se fie pas à l'écran : il mesure lui-même la durée de l'appui, sur sa propre horloge, entre le moment où le doigt se pose et celui où il se lève.
 - **Réponse** : le bouton s'allume si le jeu accepte. Sinon, le refus s'affiche sur le bouton et au journal (« Too fast », « Blocked by game », « Game offline »…).
 - **Centre de la roue d'emotes** : il rejoue la dernière emote touchée.
 
-Chaque demande écrit une ligne en console : le nom de l'action et son statut.
+Chaque demande bien formée écrit une ligne en console : le nom de l'action et son statut. Un message mal formé est ignoré sans ligne.
 
 ### Développer l'interface
 

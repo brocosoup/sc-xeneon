@@ -38,7 +38,7 @@ export interface ConfigPont {
     fichier: string;
     port: number;
   };
-  /** WebSocket vers l'interface, sur 127.0.0.1 seulement. 0 = un port libre (Electron). */
+  /** WebSocket vers l'interface, sur 127.0.0.1 ; en mode réseau (#33), voir `reseau`. 0 = un port libre (Electron). */
   interface: { port: number };
   /**
    * Écran du tableau de bord. `null` : celui qui mesure 2560×720.
@@ -107,11 +107,16 @@ export function adressesLocales(): string[] {
  * `reseau` et `distant` ne se lisent que dans config.local.json : le fichier suivi par git
  * ne peut pas ouvrir le pont au LAN. Les messages ne citent jamais le jeton.
  */
+/** Une valeur mal placée peut être le jeton collé dans le mauvais champ : seule une forme d'adresse se cite. */
+function citerAdresse(v: unknown): string {
+  return typeof v === 'string' && /^[0-9.:]{1,21}$/.test(v) ? `« ${v} »` : '(valeur non citée)';
+}
+
 function lireReseau(local: Partiel): ConfigPont['reseau'] {
   if (local.reseau === undefined) return null;
   const { ecoute, jeton } = local.reseau ?? {};
   if (typeof ecoute !== 'string' || !estIPv4Privee(ecoute)) {
-    throw new Error(`reseau.ecoute « ${String(ecoute)} » refusée : une IPv4 privée de cette machine (10.x, 172.16–31.x, 192.168.x), jamais 0.0.0.0`);
+    throw new Error(`reseau.ecoute ${citerAdresse(ecoute)} refusée : une IPv4 privée de cette machine (10.x, 172.16–31.x, 192.168.x), jamais 0.0.0.0`);
   }
   const refus = verifierJeton(jeton);
   if (refus) throw new Error(`reseau.jeton : ${refus}`);
@@ -122,7 +127,7 @@ function lireDistant(local: Partiel): ConfigPont['distant'] {
   if (local.distant === undefined) return null;
   const { hote, jeton } = local.distant ?? {};
   if (typeof hote !== 'string' || !estIPv4Privee(hote)) {
-    throw new Error(`distant.hote « ${String(hote)} » refusé : l'IPv4 privée du PC du jeu (10.x, 172.16–31.x, 192.168.x)`);
+    throw new Error(`distant.hote ${citerAdresse(hote)} refusé : l'IPv4 privée du PC du jeu (10.x, 172.16–31.x, 192.168.x)`);
   }
   const refus = verifierJeton(jeton);
   if (refus) throw new Error(`distant.jeton : ${refus}`);

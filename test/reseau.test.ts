@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { estIPv4Privee, normaliserSource, sourceAcceptee, verifierJeton } from '../src/commun/reseau';
+import { estIPv4Privee, lienAccepte, normaliserSource, sourceAcceptee, verifierJeton } from '../src/commun/reseau';
 import { adressesLocales, chargerConfig } from '../src/pont/config';
 import { nouveauJeton, ServeurInterface } from '../src/pont/serveur-interface';
 
@@ -25,6 +25,15 @@ describe('adresses', () => {
     expect(sourceAcceptee('192.168.1.61', '8.8.8.8')).toBe(false);
     expect(sourceAcceptee('192.168.1.61', '100.102.97.64')).toBe(false);
     expect(normaliserSource('::ffff:192.168.1.88')).toBe('192.168.1.88');
+  });
+
+  it('la page n’ouvre son WebSocket que vers la boucle, ou une IPv4 privée sur 2953 : la CSP ne sait pas le dire', () => {
+    expect(lienAccepte('127.0.0.1', '51234')).toBe(true);
+    expect(lienAccepte('192.168.1.61', '2953')).toBe(true);
+    expect(lienAccepte('192.168.1.61', '2954')).toBe(false);
+    expect(lienAccepte('8.8.8.8', '2953')).toBe(false);
+    expect(lienAccepte('evil.example', '2953')).toBe(false);
+    expect(lienAccepte('127.0.0.1', '80/x')).toBe(false);
   });
 
   it('un jeton court ou exotique est refusé, et le refus ne le cite pas', () => {
@@ -83,7 +92,22 @@ describe('configuration', () => {
       }
     }
     ecrire('config.local.json', { distant: { hote: '93.184.216.34', jeton: JETON } });
-    expect(() => chargerConfig({}, dossier)).toThrow(/distant\.hote/);
+    expect(() => chargerConfig({}, dossier)).toThrow(/distant\.hote « 93\.184\.216\.34 »/);
+  });
+
+  it('un jeton collé dans le champ de l’adresse n’est pas cité par l’erreur', () => {
+    const jeton = nouveauJeton();
+    for (const contenu of [{ reseau: { ecoute: jeton, jeton } }, { distant: { hote: jeton, jeton } }]) {
+      ecrire('config.local.json', contenu);
+      let message = '';
+      try {
+        chargerConfig({}, dossier);
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toMatch(/non citée/);
+      expect(message).not.toContain(jeton);
+    }
   });
 });
 

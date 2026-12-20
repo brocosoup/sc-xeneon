@@ -10,7 +10,7 @@
 // branche à celui du PC du jeu (`npm run pont:reseau`). `--simu` reste local.
 //
 // La page n'a aucun accès à Node (contextIsolation, sandbox) : elle ne parle qu'au
-// WebSocket local du pont, avec le jeton qu'elle reçoit dans son URL.
+// WebSocket du pont, local ou celui du PC du jeu (#33), avec le jeton qu'elle reçoit dans son URL.
 //
 // La fenêtre ne prend jamais le focus : un toucher sur le Xeneon laisse Star Citizen au
 // premier plan. Sans cela, chaque appui sortirait le jeu du premier plan, et un raccourci

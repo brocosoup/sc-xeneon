@@ -47,6 +47,15 @@ export function sourceAcceptee(hoteEcoute: string, source: string): boolean {
   return !estBoucle(hoteEcoute) && estIPv4Privee(source);
 }
 
+/**
+ * Où la page accepte d'ouvrir son WebSocket : la boucle sur tout port, ou une IPv4 privée sur le
+ * port du pont réseau. La CSP, qui ne sait pas distinguer privé de public, laisse le reste ici.
+ */
+export function lienAccepte(hote: string, port: string): boolean {
+  if (!/^\d{1,5}$/.test(port)) return false;
+  return estBoucle(hote) || (estIPv4Privee(hote) && port === String(PORT_RESEAU));
+}
+
 /** Rend un message d'erreur, ou `undefined`. Le message ne cite jamais le jeton. */
 export function verifierJeton(jeton: unknown): string | undefined {
   if (typeof jeton !== 'string' || jeton.length === 0) return 'jeton absent';

@@ -128,7 +128,7 @@ Si le pont ne peut pas démarrer (configuration illisible, adresse refusée), l'
 
 Un bouton sans action associée est grisé avec la mention « no action ». Un bouton dont l'action n'est pas dans la liste que le jeu a rendue est grisé avec « unavailable ». Un bouton qui ouvre une vue de l'appli (`vue`) porte « in app » et n'envoie rien au jeu. Un point orange signale une association à vérifier dans le jeu. Jeu fermé, la liste est inconnue : rien n'est grisé pour cette raison. Si le jeu répond mais que la liste ne se lit pas, un cadre orange le dit en haut du journal. Le pont réessaie seul toutes les 5 s, et un appui sur le cadre relance la lecture, au plus une fois par seconde.
 
-L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. La page n'a aucun accès au système.
+L'interface ne parle qu'au pont, par un WebSocket sur `127.0.0.1` (port `interface.port`, 2953 par défaut). Chaque lancement tire un jeton aléatoire, sans lequel la connexion est refusée. En mode réseau, le pont est celui du PC du jeu, avec un jeton fixe : voir « Le jeu sur un autre PC ». La page n'a aucun accès au système.
 
 ### Les boutons : `config/boutons.json`
 
@@ -291,7 +291,7 @@ Le jeu tourne sur un PC, le Xeneon est branché sur un autre, sur le même LAN (
    Puis `npm run app`. L'appli ne lance aucun pont : elle se branche à celui du PC du jeu. `--simu` reste local.
 
 Ce que garde le mode réseau :
-- **une seule adresse d'écoute**, une IPv4 privée (10.x, 172.16–31.x, 192.168.x) que porte une interface du PC. Jamais `0.0.0.0` : ni Tailscale, ni IPv6, ni un VPN ne sont ouverts. Le port est fixe, 2953 : la page n'a le droit (CSP) de joindre un hôte du LAN que sur lui ;
+- **une seule adresse d'écoute**, une IPv4 privée (10.x, 172.16–31.x, 192.168.x) que porte une interface du PC. Jamais `0.0.0.0` : ni Tailscale, ni IPv6, ni un VPN ne sont ouverts. Le port est fixe, 2953. La CSP de la page ne permet un autre hôte que la boucle que sur ce port, mais elle ne sait pas distinguer une adresse privée d'une adresse publique : c'est la page qui refuse tout hôte hors des plages privées, avant d'ouvrir le WebSocket ;
 - **le jeton**, 32 caractères au moins. Une connexion sans lui reçoit `401`. Une connexion depuis une adresse non privée est refusée même avec lui (`403`) ;
 - **`reseau` et `distant` ne se lisent que dans `config.local.json`**, ignoré par git : le fichier suivi ne peut pas ouvrir le pont au LAN.
 

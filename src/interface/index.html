@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- Rien ne sort de la machine : scripts locaux seulement, WebSocket vers 127.0.0.1 seulement. -->
+    <!-- Scripts locaux seulement. WebSocket vers 127.0.0.1, ou vers le pont d'un autre PC sur le port 2953 (#33) :
+         la CSP ne sait pas borner aux adresses privées, c'est la page qui refuse tout autre hôte (lienAccepte). -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ws://127.0.0.1:* ws://*:2953"

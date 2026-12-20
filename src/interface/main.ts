@@ -21,7 +21,7 @@ import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import type { EtatVoyant } from '../commun/voyants';
-import { estBoucle, estIPv4Privee, PORT_RESEAU } from '../commun/reseau';
+import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import {
   basculerForcage,
@@ -835,7 +835,7 @@ function brancher(): void {
     return;
   }
   // Un hôte du LAN : une IPv4 privée, sur le port du pont réseau, le seul que la CSP lui permet.
-  if (!estBoucle(hote) && !(estIPv4Privee(hote) && port === String(PORT_RESEAU))) {
+  if (!lienAccepte(hote, port)) {
     erreurLien = `${hote}:${port} refused, a private IPv4 on port ${PORT_RESEAU} only.`;
     majAlerte();
     return;

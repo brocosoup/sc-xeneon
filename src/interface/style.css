@@ -636,6 +636,7 @@ html, body {
 #toutes h2 { display: flex; align-items: center; margin: 0 0 12px 4px; height: 28px; font-size: 15px; font-weight: 400; color: var(--texte-doux); letter-spacing: 0.14em; text-transform: uppercase; }
 #toutes .pages { margin-left: auto; display: flex; gap: 12px; align-items: center; }
 #toutes .page { width: 64px; height: 40px; border: 1px solid var(--bord); border-radius: 8px; background: #121519; color: var(--texte); font-size: 22px; }
+#toutes .retour { width: 120px; height: 40px; border: 1px solid var(--bord-fort); border-radius: 8px; background: #121519; color: var(--texte); font: inherit; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; }
 .grille-actions { display: grid; grid-template-columns: repeat(10, 140px); grid-auto-rows: 92px; gap: 10px 9px; }
 .grille-actions .btn { position: relative; width: 140px; height: 92px; padding: 6px 8px; font-size: 13px; letter-spacing: 0.06em; text-align: center; }
 .grille-actions .btn.maintenable::before { content: 'HOLD'; position: absolute; left: 8px; top: 6px; font-size: 9px; color: var(--texte-doux); }

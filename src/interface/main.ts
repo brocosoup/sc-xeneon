@@ -624,7 +624,9 @@ function construireCote(): void {
   journal.hidden = vue !== 'journal';
   infos.hidden = vue === 'journal';
   toutes.hidden = vue !== 'actions';
-  $<HTMLElement>('#centre').classList.toggle('masque', vue === 'actions');
+  // Les actions prennent la place des boutons de la page seulement quand il y en a à montrer :
+  // jeu fermé, la liste est inconnue, et masquer la page laissait l'écran vide (#32).
+  $<HTMLElement>('#centre').classList.toggle('masque', vue === 'actions' && etat.actions.liste !== null);
 
   const sections = sectionsDe(mode);
   const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;
@@ -711,12 +713,14 @@ function construireActions(mode: Mode): void {
   const p = pageActions(active.actions, etat.pageCategorie, PAR_PAGE_ACTIONS);
   etat.pageCategorie = p.page;
   const pages = p.pages > 1 ? `<button class="page" data-sens="-1">‹</button><span>${p.page + 1}/${p.pages}</span><button class="page" data-sens="1">›</button>` : '';
-  toutes.innerHTML = `<h2>${echapper(libelleCategorie(active.categorie))}<span class="pages">${pages}</span></h2><div class="grille-actions">${p.actions
+  // « Back » rend la page : Pit menu, caché avec elle, ne peut plus refermer la vue (#32).
+  toutes.innerHTML = `<h2>${echapper(libelleCategorie(active.categorie))}<span class="pages">${pages}<button class="retour">Back</button></span></h2><div class="grille-actions">${p.actions
     .map((a) => {
       const marques = `${a.holdable ? ' maintenable' : ''}${ACTIONS_A_CONFIRMER.has(a.action_name) ? ' a-confirmer' : ''}`;
       return `<button class="btn${marques}" data-id="toutes/${echapper(a.action_name)}"><span>${echapper(libelleAction(a.action_name))}</span><span class="legende"></span></button>`;
     })
     .join('')}</div>`;
+  toutes.querySelector<HTMLButtonElement>('.retour')?.addEventListener('pointerdown', () => ouvrirVue('actions'));
   toutes.querySelectorAll<HTMLButtonElement>('.page').forEach((el) =>
     el.addEventListener('pointerdown', () => {
       etat.pageCategorie += Number(el.dataset.sens);

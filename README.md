@@ -254,7 +254,7 @@ Chaque bouton fait quelque chose (#30) :
   | Camera | `f4` | `thirdperson` |
   | Fire mode | `b` | `weapon_change_firemode` |
 
-- **dans l'appli** : Pit menu ouvre la liste Actions de la page, à droite. Rien ne part au jeu.
+- **dans l'appli** : Pit menu ouvre la liste Actions de la page à la place de ses boutons, et **Back** les rend. Rien ne part au jeu. Jeu fermé, la liste est inconnue : les boutons restent, et le panneau le dit.
 
 Pas vérifié dans le jeu : que la molette envoyée par `SendInput` agisse sur le rayon tracteur. Windows peut remettre un cran de molette à la fenêtre sous le pointeur plutôt qu'à la fenêtre active, et la garde ne vérifie que la fenêtre active : si le pointeur est sur le Xeneon, le cran peut s'y perdre.
 

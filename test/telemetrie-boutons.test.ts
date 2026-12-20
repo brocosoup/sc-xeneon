@@ -140,12 +140,13 @@ describe('tableau : sections toutes à l’écran, trois styles', () => {
     expect(r.ok && r.config.modes.vol.infos[0]).toEqual({ titre: 'A', style: 'tuiles', tuiles: [{ champ: 'cap' }] });
   });
 
-  it('refuse un style inconnu, une ligne qui n’est pas la première, une valeur dans des voyants, une courbe hors tuiles', () => {
+  it('refuse un style inconnu, une ligne qui n’est pas la première, une valeur dans des voyants, une courbe hors tuiles, une action dans la ligne', () => {
     const cas: Array<[unknown, string]> = [
       [[{ titre: 'A', style: 'jauges', tuiles: ['cap'] }], 'infos[0].style'],
       [[{ titre: 'A', tuiles: ['cap'] }, { titre: 'B', style: 'ligne', tuiles: ['vaisseau'] }], 'infos[1]'],
       [[{ titre: 'A', style: 'voyants', tuiles: ['cap'] }], 'infos[0].tuiles[0]'],
       [[{ titre: 'A', style: 'ligne', tuiles: [{ champ: 'fps', trace: true }] }], 'infos[0].tuiles[0].trace'],
+      [[{ titre: 'A', style: 'ligne', tuiles: [{ champ: 'vaisseau', action: 'v_lights' }] }], 'infos[0].tuiles[0].action'],
     ];
     for (const [infos, ou] of cas) {
       const r = avecInfos(infos);

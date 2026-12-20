@@ -55,7 +55,7 @@ const etat = {
   donnees: null as Donnees | null,
   /** Ce que montre le panneau de droite : le tableau, ou à sa place le journal ou les actions (#26). */
   vue: 'tableau' as 'tableau' | 'journal' | 'actions',
-  /** Catégorie affichée par l'onglet « Actions », par page de mode, et sa page. */
+  /** Catégorie affichée par la liste « Actions », par page de mode, et sa page. */
   categorie: {} as Partial<Record<Mode, string>>,
   pageCategorie: 0,
   /** Tuile « navigation » : combien de niveaux remonter depuis le lieu le plus précis. */
@@ -569,6 +569,11 @@ scene.style.setProperty('--ecart-rangees', `${GEOMETRIE.ecart}px`);
 scene.style.setProperty('--ecart-sections', `${GEOMETRIE.ecartSections}px`);
 scene.style.setProperty('--colonnes', String(GEOMETRIE.colonnes));
 scene.style.setProperty('--voyants-rangee', String(GEOMETRIE.voyantsParRangee));
+scene.style.setProperty('--tete-section', `${GEOMETRIE.teteSection}px`);
+scene.style.setProperty('--panneau-h', `${GEOMETRIE.panneau}px`);
+scene.style.setProperty('--panneau-marge', `${GEOMETRIE.margePanneau}px`);
+scene.style.setProperty('--tete-h', `${GEOMETRIE.tete}px`);
+scene.style.setProperty('--tete-ecart', `${GEOMETRIE.ecartTete}px`);
 
 function construireTableau(mode: Mode): void {
   modeAffiche_ = mode;
@@ -624,7 +629,8 @@ function construireCote(): void {
   } else if (vue === 'tableau') {
     infos.innerHTML = `<div class="tableau">${sections
       .map((s, i) => {
-        if (s.style === 'ligne') return '';
+        // Une section vide (ses champs inconnus ignorés) ne compte pas dans la hauteur : elle ne se dessine pas.
+        if (s.style === 'ligne' || s.tuiles.length === 0) return '';
         const id = (k: number) => `tuile/${mode}/${i}/${k}`;
         const corps =
           s.style === 'voyants'

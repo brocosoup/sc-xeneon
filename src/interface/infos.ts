@@ -1,4 +1,4 @@
-// Le tableau d'infos et l'onglet « Actions » : la logique sans DOM, testable seule.
+// Le tableau d'infos et la liste « Actions » : la logique sans DOM, testable seule.
 //
 // - les libellés des actions et catégories du jeu, qui n'ont pas de bouton écrit ;
 // - le découpage en pages d'une catégorie trop longue pour la grille ;
@@ -52,9 +52,17 @@ export const GEOMETRIE = {
   ecart: 4,
   /** Entre deux sections. */
   ecartSections: 6,
-  /** Le panneau (630 px, 14 px de marge) moins sa tête (40 px) et l'écart qui la suit (10 px). */
-  hauteur: 552,
-} as const;
+  /** Le panneau : sa hauteur et sa marge intérieure (#cote). */
+  panneau: 630,
+  margePanneau: 14,
+  /** La tête du panneau (ligne, Log, Actions) et l'écart qui la suit. */
+  tete: 40,
+  ecartTete: 10,
+  /** Ce qui reste aux sections : 630 − 2 × 14 − 40 − 10 = 552 px. */
+  get hauteur(): number {
+    return this.panneau - 2 * this.margePanneau - this.tete - this.ecartTete;
+  },
+};
 
 /**
  * Cases occupées par une tuile : une rangée pour une trace et les tuiles spéciales,

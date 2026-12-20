@@ -127,10 +127,10 @@ export interface PageMode {
   groupes?: Groupe[];
   /** Les sections du tableau de droite, toutes à l'écran à la fois. */
   infos: Section[];
-  /** Catégories de ListTriggerableActions rangées dans cette page (onglet « Actions »). */
+  /** Catégories de ListTriggerableActions rangées dans cette page (liste « Actions »). */
   categories: string[];
   /**
-   * Listes nommées d'actions, montrées en tête de l'onglet « Actions » de la page, en plus
+   * Listes nommées d'actions, montrées en tête de la liste « Actions » de la page, en plus
    * des catégories du jeu : une action d'un groupe reste aussi dans sa catégorie (#15).
    */
   groupesActions: GroupeActions[];
@@ -300,6 +300,8 @@ function validerSections(
         return;
       }
       if (x.trace === true && style !== 'tuiles') erreurs.push(`${lieu}.trace : une courbe ne va que dans une section « tuiles »`);
+      // La ligne de tête n'a pas de coin d'appui : elle n'envoie rien.
+      if (x.action !== undefined && style === 'ligne') erreurs.push(`${lieu}.action : la ligne de tête n'envoie pas d'action`);
       tuiles.push({ champ: x.champ, ...(texte(x.action) ? { action: x.action } : {}), ...(x.trace === true ? { trace: true } : {}) });
     });
     return [{ titre: texte(section.titre) ? section.titre : `Info ${i + 1}`, style, tuiles }];

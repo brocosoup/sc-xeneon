@@ -161,7 +161,7 @@ Une tuile inconnue est ignorée avec un avertissement en console. Le reste du fi
 
 Le pont relit le fichier quand il change et pousse la nouvelle version à l'écran. Un fichier invalide ne fait rien tomber : l'écran l'indique, avec la liste des erreurs.
 
-Les noms d'action viennent du plugin StarDeck de CIG. Les 89 qu'emploie `boutons.json` figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés.
+Les noms d'action viennent du plugin StarDeck de CIG. Les 102 que nomme `boutons.json` (boutons, tuiles, voyants et groupes) figurent tous dans la liste rendue par le jeu le 2026-12-20 (191 actions). Plusieurs boutons de la maquette n'ont aucune action correspondante dans cette liste : Repool, Chat, Accept, Decline, Underbarrel, Reload UB, Lower, Drop, Customise, Camera, Tractor ±, Zero ±, Rescue, Left, Right. Ils restent grisés.
 
 ### Le panneau de droite : le tableau, le journal, les actions
 
@@ -172,7 +172,7 @@ Le tableau montre toute la télémétrie de la page à la fois, sans onglet. Sa 
 - **Ce qui n'est pas au tableau** : un champ qu'un bouton de la page affiche déjà n'y est pas répété (vitesse, altitude, carburants, coque, boucliers en vol). Les réglages de retour de force, les statistiques fines de performance et de réseau, et le détail de la session n'y sont plus : le catalogue en compte plus de 130 champs, tout ce que les `.proto` publient sauf ce qui s'affiche ailleurs (journal, contrat) et la liste des armes, et tout champ peut être ajouté à une section de `boutons.json`, dans la limite de la hauteur que le test vérifie. Une valeur que le jeu n'envoie pas s'affiche « — », jamais 0. Le jeu ne publie les statistiques réseau et FPS que si `server.game.telemetry.debug.displayinfo` est activé.
 - **Couleurs** : orange ou rouge sous un seuil (coque, boucliers, carburant, santé…), ou selon la gravité d'un annonciateur. Le titre d'une section prend la couleur de son pire champ.
 - **Tuiles et voyants actifs**, marqués d'un coin :
-  - un élément qui nomme une `action` l'envoie à l'appui, comme un bouton, freins compris. Le master mode passe au suivant, le saut quantique s'engage, une alimentation bascule ;
+  - un élément qui nomme une `action` l'envoie à l'appui, comme un bouton, freins compris. Le saut quantique s'engage, une alimentation ou un système de vol bascule, le pic de G se remet à zéro. La ligne de tête n'envoie rien ;
   - une trace change de fenêtre (10 s, 1 min, 5 min) ;
   - « Game link » relance la connexion au jeu tout de suite, au plus une fois par seconde ;
   - « Location » remonte la chaîne des lieux d'un niveau.

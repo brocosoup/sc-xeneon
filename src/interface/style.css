@@ -385,7 +385,7 @@ html, body {
 
 /* --- journal --- */
 
-#cote { position: absolute; left: 2014px; top: 25px; width: 530px; height: 630px; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+#cote { position: absolute; left: 2014px; top: 25px; width: 530px; height: var(--panneau-h); padding: var(--panneau-marge); display: flex; flex-direction: column; gap: var(--tete-ecart); overflow: hidden; }
 #journal { flex: 1; padding: 14px 24px 0; overflow: hidden; }
 #journal[hidden], #infos[hidden] { display: none; }
 #journal .vide-titre { font-size: 17px; font-weight: 600; }
@@ -465,7 +465,7 @@ html, body {
 
 /* --- panneau : la tête (ligne du vaisseau ou du joueur, journal, actions) --- */
 
-#tete { display: flex; align-items: center; gap: 8px; height: 40px; flex: none; }
+#tete { display: flex; align-items: center; gap: 8px; height: var(--tete-h); flex: none; }
 #ligne { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding-left: 4px; white-space: nowrap; overflow: hidden; }
 #ligne .element { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #ligne .element:first-child { flex-shrink: 0; max-width: 60%; }
@@ -480,7 +480,7 @@ html, body {
 #vues { display: flex; gap: 6px; flex: none; }
 .onglet {
   position: relative;
-  height: 40px;
+  height: var(--tete-h);
   padding: 0 14px;
   border: 1px solid var(--bord);
   border-radius: 10px;
@@ -505,7 +505,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 18px;
+  height: var(--tete-section);
   margin: 0;
   padding-left: 2px;
   font-size: 10px;
@@ -574,7 +574,7 @@ html, body {
 .tuile .nom span { overflow: hidden; text-overflow: ellipsis; }
 .tuile .mesure { gap: 2px; }
 .tuile .mesure .valeur { justify-content: flex-start; }
-.tuile .mesure .valeur b { font-size: 17px; line-height: 19px; }
+.tuile .mesure .valeur b { font-size: 17px; line-height: 17px; }
 .tuile .jauge { height: 3px; }
 .tuile .jauge .repere { top: -3px; height: 9px; width: 3px; }
 .tuile .bornes { display: none; }

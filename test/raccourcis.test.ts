@@ -1,0 +1,250 @@
+// Phase « raccourcis » (#8) : un bouton envoie une combinaison de touches au jeu.
+//
+// Aucun test ne tape une touche : le pont reçoit un faux clavier, et l'auxiliaire réel
+// n'est lancé qu'avec un processus attendu qui n'existe pas, si bien que sa garde refuse
+// toujours avant SendInput.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { validerBoutons, type Bouton } from '../src/commun/boutons';
+import { analyserRaccourci, NOMS_DE_TOUCHES, touche, type Touche } from '../src/commun/raccourcis';
+import type { MessagePont } from '../src/commun/protocole';
+import { disponibilite, legendeRaccourci, libelleStatut } from '../src/interface/logique';
+import { cleRaccourci, Declencheur } from '../src/pont/declencheur';
+import { ClavierSimule, ClavierWindows, clavierParDefaut, SCRIPT_AUXILIAIRE, type Clavier, type StatutClavier } from '../src/pont/clavier';
+import { Pont } from '../src/pont/pont';
+import { nouveauJeton } from '../src/pont/serveur-interface';
+
+const BOUTONS = path.resolve(__dirname, '../config/boutons.json');
+
+describe('écriture d’un raccourci', () => {
+  it('lit des modificateurs puis une touche, normalisés, dans l’ordre d’appui', () => {
+    const r = analyserRaccourci(' LAlt + N ');
+    expect(r).toEqual({ texte: 'lalt+n', touches: [{ nom: 'lalt', code: 0x38, etendue: false }, { nom: 'n', code: 0x31, etendue: false }] });
+    const r2 = analyserRaccourci('rctrl+lshift+right');
+    expect('touches' in r2 && r2.touches.map((t) => [t.code, t.etendue])).toEqual([[0x1d, true], [0x2a, false], [0x4d, true]]);
+    expect(analyserRaccourci('f12')).toMatchObject({ texte: 'f12' });
+    expect(analyserRaccourci('lalt')).toMatchObject({ texte: 'lalt' }); // un modificateur seul
+  });
+
+  it('distingue le pavé numérique et les touches étendues de leurs homonymes', () => {
+    expect(touche('enter')).toEqual({ nom: 'enter', code: 0x1c, etendue: false });
+    expect(touche('np_enter')).toEqual({ nom: 'np_enter', code: 0x1c, etendue: true });
+    expect(touche('np_8')).toEqual({ nom: 'np_8', code: 0x48, etendue: false });
+    expect(touche('up')).toEqual({ nom: 'up', code: 0x48, etendue: true });
+    expect(touche('lalt')?.etendue).toBe(false);
+    expect(touche('ralt')?.etendue).toBe(true);
+  });
+
+  it('aucun nom n’a deux codes, aucun code n’a deux noms (hors étendue)', () => {
+    const vus = new Map<string, string>();
+    for (const n of NOMS_DE_TOUCHES) {
+      const t = touche(n)!;
+      const cle = `${t.code}:${t.etendue}`;
+      expect(vus.get(cle), `${n} et ${vus.get(cle)}`).toBeUndefined();
+      vus.set(cle, n);
+    }
+  });
+
+  it('refuse une séquence, une touche inconnue, un doublon, trop de touches, un texte vide', () => {
+    for (const mauvais of ['n+m', 'lalt+n+m', 'k+lalt', 'lalt+kp5', 'lalt+lalt', 'lalt+lctrl+lshift+rshift+n', '', '  ', 'lalt+', '+n', 42, null]) {
+      expect('erreur' in analyserRaccourci(mauvais), String(mauvais)).toBe(true);
+    }
+    // Pas de nom hérité d'Object.prototype pris pour une touche.
+    expect('erreur' in analyserRaccourci('constructor')).toBe(true);
+    expect('erreur' in analyserRaccourci('lalt+tostring')).toBe(true);
+  });
+});
+
+describe('boutons.json : `raccourci`', () => {
+  const avec = (b: Record<string, unknown>) => {
+    const brut = JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, { colonne: unknown[] }> };
+    brut.modes.vol!.colonne[0] = { libelle: 'Raccourci', ...b };
+    return validerBoutons(brut);
+  };
+
+  it('un raccourci valide est gardé sous sa forme normalisée', () => {
+    const r = avec({ action: null, raccourci: 'LAlt+N' });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.config.modes.vol.colonne[0]!.raccourci).toBe('lalt+n');
+  });
+
+  it('refuse une action et un raccourci ensemble, un raccourci maintenu, un raccourci mal écrit', () => {
+    expect(avec({ action: 'v_lights', raccourci: 'lalt+n' })).toMatchObject({ ok: false });
+    expect(avec({ action: null, raccourci: 'lalt+n', maintien_ms: 500 })).toMatchObject({ ok: false });
+    const r = avec({ action: null, raccourci: 'lalt+n+m' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erreurs.join(' ')).toContain('modes.vol.colonne[0].raccourci');
+  });
+
+  it('un bouton à raccourci n’est pas grisé, même jeu fermé ; sa légende est la combinaison', () => {
+    const b: Bouton = { libelle: 'x', action: null, raccourci: 'lalt+np_5' };
+    expect(disponibilite(b, null)).toBe('raccourci');
+    expect(disponibilite(b, [])).toBe('raccourci');
+    expect(disponibilite({ libelle: 'x', action: null }, [])).toBe('sans-action');
+    expect(legendeRaccourci('lalt+np_5')).toBe('LALT+NUM 5');
+    expect(libelleStatut('PAS_DE_FOCUS')).toBe('Game not focused');
+  });
+});
+
+describe('freins d’un raccourci', () => {
+  it('même combinaison : verrouillée jusqu’à la réponse, puis freinée 400 ms', () => {
+    let t = 1000;
+    const d = new Declencheur({ maintenant: () => t });
+    const a = d.deciderRaccourci('lalt+n');
+    expect(a.part).toBe(true);
+    expect(d.deciderRaccourci('lalt+n')).toEqual({ part: false, statut: 'EN_COURS' });
+    d.terminer(cleRaccourci('lalt+n'), a.part ? a.jeton : -1);
+    t += 100;
+    expect(d.deciderRaccourci('lalt+n')).toEqual({ part: false, statut: 'FREINEE' });
+    t += 400;
+    expect(d.deciderRaccourci('lalt+n').part).toBe(true);
+  });
+
+  it('comptés avec les actions : quatre envois par seconde au plus, toutes sortes confondues', () => {
+    let t = 0;
+    const d = new Declencheur({ maintenant: () => t });
+    const liste = [{ action_name: 'a', category: 'c', holdable: false }, { action_name: 'b', category: 'c', holdable: false }];
+    expect(d.decider('a', undefined, liste, true).part).toBe(true);
+    expect(d.decider('b', undefined, liste, true).part).toBe(true);
+    expect(d.deciderRaccourci('f1').part).toBe(true);
+    expect(d.deciderRaccourci('f2').part).toBe(true);
+    expect(d.deciderRaccourci('f3')).toEqual({ part: false, statut: 'FREINEE' });
+    t += 1000;
+    expect(d.deciderRaccourci('f3').part).toBe(true);
+  });
+});
+
+/** Un clavier qui note ce qu'on lui demande, sans rien taper. */
+class FauxClavier implements Clavier {
+  readonly envois: string[] = [];
+  prepare = 0;
+  constructor(private readonly reponse: StatutClavier = 'OK') {}
+  async envoyer(touches: readonly Touche[]) {
+    this.envois.push(touches.map((t) => t.nom).join('+'));
+    return { statut: this.reponse, message: '' };
+  }
+  preparer() {
+    this.prepare++;
+  }
+  fermer() {}
+}
+
+describe('Pont : un raccourci sur appui', () => {
+  let pont: Pont | undefined;
+  let fichier: string | undefined;
+  afterEach(async () => {
+    await pont?.arreter();
+    if (fichier) fs.rmSync(path.dirname(fichier), { recursive: true, force: true });
+    pont = fichier = undefined;
+  });
+
+  async function monter(clavier: Clavier, raccourci: string | null = 'lctrl+k') {
+    const brut = JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, { colonne: unknown[] }> };
+    if (raccourci) brut.modes.vol!.colonne[0] = { libelle: 'Raccourci', action: null, raccourci };
+    fichier = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sc-xeneon-raccourci-')), 'boutons.json');
+    fs.writeFileSync(fichier, JSON.stringify(brut));
+    const jeton = nouveauJeton();
+    // Aucun jeu : un raccourci ne passe pas par la télémétrie.
+    pont = new Pont({
+      connexion: { adresse: '127.0.0.1:1', passphrase: 'secret-du-test', figeApresMs: 5000, relanceApresFigeMs: 0, attenteMinMs: 50, attenteMaxMs: 200 },
+      simulation: false,
+      jeton,
+      fichierBoutons: fichier,
+      clavier,
+    });
+    const port = await pont.demarrer(0);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/?jeton=${jeton}`);
+    const resultats: Array<Extract<MessagePont, { type: 'resultat_action' }>> = [];
+    ws.on('message', (m) => {
+      const msg = JSON.parse(String(m)) as MessagePont;
+      if (msg.type === 'resultat_action') resultats.push(msg);
+    });
+    await new Promise((r) => ws.once('open', r));
+    return { ws, resultats };
+  }
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('tape la combinaison de boutons.json, une fois, et rend le statut du clavier', async () => {
+    const clavier = new FauxClavier();
+    const { ws, resultats } = await monter(clavier);
+    expect(clavier.prepare).toBe(1); // l'auxiliaire démarre avant le premier appui
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 7 }));
+    await pause(150);
+    expect(clavier.envois).toEqual(['lctrl+k']);
+    expect(resultats).toEqual([{ type: 'resultat_action', demande: 7, action: 'lctrl+k', statut: 'OK', message: '' }]);
+    ws.close();
+  });
+
+  it('les touches viennent du fichier, jamais du message', async () => {
+    const clavier = new FauxClavier();
+    const { ws, resultats } = await monter(clavier);
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 1, raccourci: 'lalt+f4', touches: [{ code: 0x3e }] }));
+    // Un bouton sans raccourci, un bouton inconnu : rien n'est tapé.
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/1', demande: 2 }));
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'lalt+f4', demande: 3 }));
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 42, demande: 4 }));
+    await pause(200);
+    expect(clavier.envois).toEqual(['lctrl+k']);
+    // Les refus partent tout de suite, l'envoi après le clavier : l'ordre des réponses varie.
+    expect(resultats.map((r) => [r.demande, r.statut]).sort()).toEqual([[1, 'OK'], [2, 'NON_CONFIGURE'], [3, 'NON_CONFIGURE']]);
+    ws.close();
+  });
+
+  it('un double appui ne tape qu’une fois', async () => {
+    const clavier = new FauxClavier();
+    const { ws, resultats } = await monter(clavier);
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 1 }));
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 2 }));
+    await pause(200);
+    expect(clavier.envois).toEqual(['lctrl+k']);
+    expect(resultats.map((r) => r.statut).sort()).toEqual(['EN_COURS', 'OK']);
+    ws.close();
+  });
+
+  it('jeu pas au premier plan : le refus du clavier arrive à l’écran', async () => {
+    const { ws, resultats } = await monter(new FauxClavier('PAS_DE_FOCUS'));
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'vol/colonne/0', demande: 5 }));
+    await pause(150);
+    expect(resultats.map((r) => r.statut)).toEqual(['PAS_DE_FOCUS']);
+    ws.close();
+  });
+
+  it('sans aucun raccourci dans boutons.json, l’auxiliaire ne démarre pas', async () => {
+    const clavier = new FauxClavier();
+    const { ws } = await monter(clavier, null);
+    expect(clavier.prepare).toBe(0);
+    ws.close();
+  });
+
+  it('en simulation, rien n’est jamais tapé', () => {
+    expect(clavierParDefaut(true)).toBeInstanceOf(ClavierSimule);
+  });
+});
+
+describe('l’auxiliaire Windows', () => {
+  it('ne contient aucune boucle d’envoi : une ligne lue, une combinaison au plus', () => {
+    expect(SCRIPT_AUXILIAIRE.match(/SendInput\(/g)?.length).toBe(3); // déclaration, appui, relâcher
+    expect(SCRIPT_AUXILIAIRE).toContain('Premier()');
+  });
+
+  // Le vrai auxiliaire, sur ce poste. Le processus attendu n'existe pas : la garde refuse
+  // avant SendInput, quel que soit le premier plan. Rien n'est tapé.
+  it.skipIf(process.platform !== 'win32')(
+    'démarre, lit le premier plan, et refuse sans le jeu au premier plan',
+    async () => {
+      const clavier = new ClavierWindows('sc-xeneon-processus-inexistant');
+      try {
+        expect(typeof (await clavier.premier())).toBe('string');
+        const r = await clavier.envoyer([touche('scrolllock')!]);
+        expect(r.statut).toBe('PAS_DE_FOCUS');
+      } finally {
+        clavier.fermer();
+      }
+    },
+    40_000,
+  );
+});

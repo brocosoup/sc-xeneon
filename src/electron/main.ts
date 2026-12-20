@@ -8,11 +8,16 @@
 //
 // La page n'a aucun accès à Node (contextIsolation, sandbox) : elle ne parle qu'au
 // WebSocket local du pont, avec le jeton qu'elle reçoit dans son URL.
+//
+// La fenêtre ne prend jamais le focus : un toucher sur le Xeneon laisse Star Citizen au
+// premier plan. Sans cela, chaque appui sortirait le jeu du premier plan, et un raccourci
+// clavier (#8) n'aurait plus où aller. Une telle fenêtre sort de la barre des tâches et
+// ne reçoit pas Alt+F4 : on la quitte par son icône dans la zone de notification.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { lireArguments } from '../pont/arguments';
-import { app, BrowserWindow, screen, session, type Display } from 'electron';
+import { app, BrowserWindow, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
 import { racineProjet } from '../pont/racine';
 
@@ -55,12 +60,25 @@ function choisirEcran(forcer: number | null): { ecran: Display | null; pourquoi:
 }
 
 let lance: PontLance | undefined;
+/** Gardée ici : une icône que plus rien ne référence disparaît de la zone de notification. */
+let icone: Tray | undefined;
+
+/** Un carré orange de 16 px, dessiné ici : le dépôt n'embarque aucune image d'icône. */
+function poserIcone(): void {
+  const cote = 16;
+  const pixels = Buffer.alloc(cote * cote * 4);
+  for (let i = 0; i < cote * cote; i++) pixels.set([0x20, 0x8c, 0xf0, 0xff], i * 4); // BGRA
+  icone = new Tray(nativeImage.createFromBitmap(pixels, { width: cote, height: cote }));
+  icone.setToolTip('sc-xeneon');
+  icone.setContextMenu(Menu.buildFromTemplate([{ label: 'Quitter sc-xeneon', click: () => app.quit() }]));
+}
 
 async function demarrer(): Promise<void> {
   // Aucune permission pour la page : ni micro, ni caméra, ni notifications, ni rien d'autre.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, rappel) => rappel(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
 
+  poserIcone();
   let erreur: string | null = null;
   try {
     lance = await lancerPont({ simulation: values.simu === true, portInterface: 0 });
@@ -87,6 +105,7 @@ async function demarrer(): Promise<void> {
     frame: !pleinEcran,
     backgroundColor: '#000000',
     show: false,
+    focusable: false,
     title: ecran ? 'sc-xeneon' : `sc-xeneon — ${pourquoi}`,
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -97,7 +116,7 @@ async function demarrer(): Promise<void> {
   fenetre.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   fenetre.once('ready-to-show', () => {
-    fenetre.show();
+    fenetre.showInactive();
     if (pleinEcran) fenetre.setFullScreen(true);
   });
 

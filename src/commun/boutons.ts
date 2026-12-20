@@ -3,6 +3,7 @@
 
 import type { Mode } from './messages';
 import { CHAMPS_PAR_ID, TUILES_SPECIALES } from './champs';
+import { analyserRaccourci } from './raccourcis';
 
 export const MODES: readonly Mode[] = ['a_pied', 'vol', 'combat', 'minage', 'recuperation'];
 
@@ -36,6 +37,11 @@ export interface Bouton {
    * quelle que soit la durée de l'appui. Sans lui, le maintien suit la durée de l'appui.
    */
   maintien_ms?: number;
+  /**
+   * À la place d'une action (`action` à null) : une combinaison de touches envoyée au jeu,
+   * comme le ferait un clavier (src/commun/raccourcis.ts), forme normalisée.
+   */
+  raccourci?: string;
 }
 
 /** Une case d'un onglet d'infos : un champ de champs.ts, ou une tuile spéciale. */
@@ -159,6 +165,14 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     if (typeof o.maintien_ms !== 'number' || !Number.isFinite(o.maintien_ms) || o.maintien_ms < 1) erreurs.push(`${ou}.maintien_ms : nombre de ms attendu`);
     else maintien = Math.min(10_000, Math.round(o.maintien_ms));
   }
+  let raccourci: string | undefined;
+  if (o.raccourci !== undefined) {
+    const r = analyserRaccourci(o.raccourci);
+    if ('erreur' in r) erreurs.push(`${ou}.raccourci : ${r.erreur}`);
+    else if (action !== null) erreurs.push(`${ou} : une action ou un raccourci, pas les deux`);
+    else if (maintien !== undefined) erreurs.push(`${ou}.maintien_ms : un raccourci ne se maintient pas`);
+    else raccourci = r.texte;
+  }
   return {
     libelle: texte(o.libelle) ? o.libelle : '?',
     icone: texte(o.icone) ? o.icone : undefined,
@@ -167,6 +181,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     a_verifier: o.a_verifier === true,
     note: texte(o.note) ? o.note : undefined,
     ...(maintien === undefined ? {} : { maintien_ms: maintien }),
+    ...(raccourci === undefined ? {} : { raccourci }),
   };
 }
 

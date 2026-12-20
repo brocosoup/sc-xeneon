@@ -8,10 +8,11 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 
 - Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse hors de la boucle locale. Seule `npm run proto:maj`, lancée à la main, sort sur Internet : elle télécharge le SDK depuis GitHub.
 - Il ne déclenche une action de jeu que sur un appui du joueur, jamais en boucle, sur minuterie ou en réaction à la télémétrie. Le changement automatique de mode ne modifie que l'affichage.
+- Un bouton peut aussi taper un raccourci clavier, comme une touche StarDeck : une seule combinaison par appui, jamais une séquence, et seulement si Star Citizen est la fenêtre active. Ce chemin passe hors de l'API : voir « Les raccourcis clavier ».
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
 
-État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions et le panneau d'infos (toute la télémétrie publiée et toutes les actions du jeu, rangées dans les pages de mode) sont faits. Reste à venir (#1) : les raccourcis clavier.
+État : le pont (connexion, reconnexion, flux figé, simulation), l'écran, la coquille Electron et les actions, l'export de la liste des actions, le panneau d'infos (toute la télémétrie publiée et toutes les actions du jeu, rangées dans les pages de mode) et les raccourcis clavier sont faits.
 
 ## Installation
 
@@ -114,6 +115,8 @@ Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui do
 
 `--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre.
 
+La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quitter sc-xeneon ».
+
 L'écran affiche :
 - à gauche, les modes (à pied, vol, combat, minage, récupération). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
 - la pastille d'état : pont injoignable, jeu fermé, menu, en jeu, flux figé, passphrase refusée… ;
@@ -139,7 +142,8 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `voyant` (facultatif) : le champ de télémétrie qui allume le bouton. Les types possibles sont `booleen`, `disponibilite` (`enabled`/`active`), `deploiement` (valeur en `_DEPLOYED`) et `egal` (avec `valeur`). `inverse: true` inverse le résultat. Un voyant ne fait qu'afficher : il ne déclenche jamais rien ;
 - `a_verifier: true` : association supposée, à confirmer dans le jeu ;
 - `note` : texte libre ;
-- `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui.
+- `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;
+- `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier ».
 
 Chaque page porte aussi :
 - `infos` : les onglets du panneau de droite, après le journal. Un onglet a un `titre` et des `tuiles`. Une tuile est un identifiant de champ, comme `"vitesse"`, ou un objet `{ "champ": "qt_etat", "action": "v_toggle_qdrive_engagement", "trace": true }`. Les identifiants sont ceux de [src/commun/champs.ts](src/commun/champs.ts). Un onglet peut aussi être le nom d'un onglet partagé, écrit une fois sous `onglets` à la racine du fichier ;
@@ -186,6 +190,24 @@ Rien n'est jamais répété ni relancé, même après un refus.
 - **Centre de la roue d'emotes** : il rejoue la dernière emote touchée.
 
 Chaque demande bien formée écrit une ligne en console : le nom de l'action et son statut. Un message mal formé est ignoré sans ligne.
+
+### Les raccourcis clavier
+
+Pour ce que l'API n'offre pas, un bouton peut taper une combinaison de touches, comme le ferait le clavier :
+
+```json
+{ "libelle": "Scan", "action": null, "raccourci": "lalt+n" }
+```
+
+- **Écriture** : les noms de touches de Star Citizen (ceux d'`actionmaps.xml`, sans `kb1_`), joints par `+`. Des modificateurs (`lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`) puis une seule touche : `f1`, `n`, `np_5`, `np_enter`, `pgup`, `up`, `insert`, `space`… La liste complète est dans [src/commun/raccourcis.ts](src/commun/raccourcis.ts). Une erreur d'écriture est signalée au chargement du fichier.
+- **Position, pas lettre** : une touche se nomme par sa place sur un clavier QWERTY américain, puisque c'est son code de balayage qui part. Sur un clavier AZERTY, la touche marquée A s'écrit `q`, et Z s'écrit `w`. Pas vérifié dans le jeu : que Star Citizen nomme ses touches de la même façon.
+- **Les touches viennent du fichier** : l'écran envoie au pont l'identifiant du bouton, et le pont lit la combinaison dans `boutons.json`. Une page ne peut donc taper que ce que le fichier prévoit.
+- **Seulement dans le jeu** : juste avant d'envoyer, le pont vérifie que la fenêtre active appartient à `StarCitizen`. Sinon, rien n'est tapé et le bouton affiche « Game not focused ». C'est ce qui empêche une combinaison d'atterrir dans OBS ou dans une discussion.
+- **Freins** : ceux des actions, comptés avec elles. La combinaison est tenue 50 ms, puis relâchée. Pas de maintien ni de confirmation, et rien n'est répété.
+- **Envoi** : `SendInput` de Windows, en codes de balayage, par un processus PowerShell auxiliaire. Il démarre avec l'appli, seulement si un bouton a un raccourci, et compile un petit appel à `user32` (Add-Type). Aucun module natif n'est ajouté. Si Star Citizen tournait en administrateur, Windows bloquerait ces touches sans le dire.
+- **Simulation** : rien n'est tapé, l'appui réussit, et le pont l'écrit en console.
+
+Les touches par défaut du jeu sont dans ses archives, pas dans `actionmaps.xml`, qui ne garde que les changements du joueur : `boutons.json` n'en invente aucune, et le fichier livré n'a aucun raccourci.
 
 ### La liste réelle : `npm run actions:exporter`
 
@@ -246,6 +268,12 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
 - les actions : chaque frein, une action inconnue, exclue ou non confirmée jamais reçue par le jeu, aucun envoi hors ligne, le maintien plafonné, le statut rendu, aucune relance après un refus, aucune action sans appui ;
 - une erreur de configuration, qui ne cite pas le fichier ;
 - l'export de la liste : la liste servie est écrite telle quelle, un refus laisse l'ancien fichier intact, et la simulation reprend une liste exportée ;
+- les raccourcis :
+  - l'écriture d'un raccourci (une combinaison, jamais une séquence) et ses codes de balayage ;
+  - les touches viennent de `boutons.json`, jamais du message de l'écran ;
+  - un double appui ne tape qu'une fois, et les raccourcis sont freinés avec les actions ;
+  - rien n'est tapé en simulation ;
+  - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;
   - un champ ajouté aux `.proto` et absent du catalogue fait échouer un test ;
@@ -266,6 +294,7 @@ Pour regarder l'écran sans écran Xeneon : `npx electron . --simu --capture ecr
 - `src/pont/pont.ts`, `serveur-interface.ts` : le pont complet et son WebSocket local.
 - `src/interface/` : la page (HTML, CSS, TypeScript, construite par Vite), sans dépendance à Node. Les icônes sont dessinées pour ce projet : aucune image du jeu.
 - `src/electron/` : la coquille, regroupée par esbuild.
+- `src/pont/clavier.ts` : l'auxiliaire des raccourcis clavier.
 - `src/simu/` : faux jeu, format des captures, scénario synthétique.
 - `proto/` : copies non modifiées du SDK, avec leur licence.
 

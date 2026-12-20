@@ -25,6 +25,7 @@ import {
   basculerForcage,
   disponibilite,
   LEGENDES,
+  legendeRaccourci,
   libelleInterface,
   libelleStatut,
   maintienPour,
@@ -263,6 +264,13 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
     const t = document.getElementById('emote-centre');
     if (t) t.textContent = bouton.libelle;
   }
+  // Un raccourci clavier : une combinaison par appui, sans maintien ni confirmation. Le
+  // pont lit les touches dans boutons.json d'après l'identifiant du bouton.
+  if (bouton.raccourci && !centre) {
+    if (verrouilles.has(id)) return;
+    demander(id, bouton.libelle, null, undefined);
+    return;
+  }
   const action = centre ? (etat.derniereEmote?.action ?? bouton.action) : bouton.action;
   const libelle = centre ? (etat.derniereEmote?.libelle ?? bouton.libelle) : bouton.libelle;
   if (!action) return; // bouton sans action : grisé, rien à envoyer
@@ -324,11 +332,16 @@ window.addEventListener('blur', () => {
   for (const annuler of [...appuisEnCours.values()]) annuler();
 });
 
-function demander(id: string, libelle: string, action: string, holdMs: number | undefined, demande = prochaineDemande++): void {
+/** `action` null : le raccourci clavier du bouton `id`. */
+function demander(id: string, libelle: string, action: string | null, holdMs: number | undefined, demande = prochaineDemande++): void {
   verrouilles.add(id);
   const minuterie = setTimeout(() => conclure(demande, 'SANS_REPONSE'), ATTENTE_MAX_MS);
   attentes.set(demande, { id, libelle, minuterie });
   majBoutons();
+  if (action === null) {
+    envoyer({ type: 'raccourci', bouton: id, demande });
+    return;
+  }
   envoyer({
     type: 'action',
     action,
@@ -389,7 +402,7 @@ function majBoutons(): void {
       el.classList.toggle('envoi', verrouilles.has(id));
       const legende = el.querySelector('.legende');
       const r = refus.get(id);
-      if (legende) legende.textContent = r && r.jusqua > Date.now() ? r.texte : LEGENDES[d];
+      if (legende) legende.textContent = r && r.jusqua > Date.now() ? r.texte : d === 'raccourci' ? legendeRaccourci(bouton.raccourci!) : LEGENDES[d];
     }
   }
   for (const [id, { elements, voyantDe }] of affiches) {

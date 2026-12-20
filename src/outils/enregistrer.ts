@@ -17,7 +17,13 @@ import { VERSION_SDK } from '../commun/version-sdk';
 
 const { values } = parseArgs({ options: { duree: { type: 'string' }, sortie: { type: 'string' } } });
 
-const config = chargerConfig();
+let config;
+try {
+  config = chargerConfig();
+} catch (e) {
+  console.error(`Configuration illisible : ${(e as Error).message}`);
+  process.exit(1);
+}
 const refus = config.passphrase ? verifierPassphrase(config.passphrase) : 'aucune passphrase configurée';
 if (refus) {
   console.error(`Impossible d'enregistrer : ${refus}.`);

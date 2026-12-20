@@ -101,9 +101,32 @@ describe('connexion au service de télémétrie', () => {
     await attendreEtat(c, 'passphrase_refusee');
     await pause(800); // au-delà de plusieurs attentes : un client qui réessaierait l'aurait fait
     expect(c.etat.code).toBe('passphrase_refusee');
-    expect(f.appelsFlux).toBe(0);
+    expect(f.refusPassphrase).toBe(1); // un seul appel refusé, aucun second essai
+    c.changerPassphrase('fausse'); // la même : toujours rien
+    await pause(1200);
+    expect(f.refusPassphrase).toBe(1);
     c.changerPassphrase(BONNE);
-    await attendreEtat(c, 'en_jeu', 5000);
+    await attendreEtat(c, 'menu', 5000);
+  });
+
+  it('après RESOURCE_EXHAUSTED, une relance attend au moins une seconde', async () => {
+    const f = await fauxJeu();
+    // La rafale qui déclenche le frein du faux jeu : cinq passphrases fausses.
+    for (let k = 0; k < 5; k += 1) {
+      const m = connexion(f.adresse, `fausse-${k}`);
+      m.demarrer();
+      await attendreEtat(m, 'passphrase_refusee');
+      m.arreter();
+    }
+    const c = connexion(f.adresse);
+    c.demarrer();
+    await attendreEtat(c, 'trop_d_essais');
+    const appelsAuFrein = f.appelsTotal;
+    c.reconnecterMaintenant(); // demande immédiate : doit attendre quand même
+    // Le faux jeu freine lui-même : compter les appels, pas mesurer le délai d'arrivée.
+    await pause(800);
+    expect(f.appelsTotal).toBe(appelsAuFrein);
+    await attendreEtat(c, 'menu', 5000);
   });
 
   it('passphrase régénérée dans le jeu : le flux ouvert se ferme en refus', async () => {
@@ -121,7 +144,22 @@ describe('connexion au service de télémétrie', () => {
     c.demarrer();
     await attendreEtat(c, 'sans_passphrase');
     await pause(300);
-    expect(f.appelsFlux).toBe(0);
+    expect(f.appelsTotal).toBe(0); // aucun appel, même refusé
+    expect(c.etat.code).toBe('sans_passphrase');
+  });
+
+  it('passphrase non ASCII : refusée avant tout appel, sans citer sa valeur', async () => {
+    const f = await fauxJeu();
+    const c = connexion(f.adresse, 'pass\u00e9-secrète');
+    c.demarrer();
+    await attendreEtat(c, 'sans_passphrase');
+    expect(c.etat.detail).toMatch(/ASCII/);
+    expect(c.etat.detail).not.toContain('secrète');
+    expect(f.appelsTotal).toBe(0);
+  });
+
+  it('adresse hors boucle locale : la connexion elle-même la refuse', () => {
+    expect(() => connexion('192.168.1.10:2942')).toThrow(/refusée/);
   });
 
   it('jeu sans passphrase encore : indisponible, et réessai', async () => {
@@ -157,12 +195,52 @@ describe('connexion au service de télémétrie', () => {
   });
 
   it('séquence qui n\'avance plus : figé, puis retour quand elle reprend', async () => {
-    const f = await fauxJeu({ trames: [trameEnJeu(1)], apresFin: 'figer' });
+    const f = await fauxJeu({ trames: [trameEnJeu(1)] });
     const c = connexion(f.adresse, BONNE, 300);
     c.demarrer();
     await attendreEtat(c, 'en_jeu');
+    f.fige = true; // les trames continuent d'arriver, la séquence non
     await attendreEtat(c, 'fige', 2000);
     expect(c.etat.detail).toMatch(/séquence/);
+    expect(c.synthese().tramesParSeconde).toBeGreaterThan(0);
+    f.fige = false;
+    await attendreEtat(c, 'en_jeu', 2000);
+  });
+
+  it('trames sans séquence : figé aussi', async () => {
+    // Le faux jeu pose toujours une séquence ; une trame vide sur le fil n'a aucun champ.
+    const f = await fauxJeu({ alterer: () => Buffer.alloc(0) });
+    const c = connexion(f.adresse, BONNE, 300);
+    c.demarrer();
+    await attendreEtat(c, 'menu');
+    await attendreEtat(c, 'fige', 2000);
+  });
+
+  it('valeur d\'énumération inconnue sur le fil : reçue en nombre, affichée telle quelle', async () => {
+    const trames: TrameEnregistree[] = [
+      { t: 0, trame: { actor: { state: {} }, events: { events: [{ type: 99 as never }] } } },
+      { t: 20, trame: { actor: { state: {} } } },
+    ];
+    const f = await fauxJeu({ trames, apresFin: 'figer' });
+    const c = connexion(f.adresse);
+    const recus: EvenementJeu[] = [];
+    c.on('evenements', (e) => recus.push(...e));
+    c.demarrer();
+    await attendreEtat(c, 'fige', 2000);
+    expect(recus.map((e) => e.libelle)).toEqual(['Événement 99']);
+  });
+
+  it('contrat gardé quand le joueur passe par le menu sans changer de révision', async () => {
+    const menu: TrameEnregistree = { t: 0, trame: { game: { state: 'GAME_STATE_FRONT_END' } } };
+    // Révision 5 avec détails, puis le menu, puis révision 5 sans détails (le jeu ne les renvoie pas).
+    const f = await fauxJeu({ trames: [trameEnJeu(5), menu, menu, trameEnJeu(5, false)], apresFin: 'figer' });
+    const c = connexion(f.adresse, BONNE, 2000);
+    const vus: Array<string | null> = [];
+    c.on('synthese', (s) => vus.push(s.contrat?.details?.titre ?? null));
+    c.demarrer();
+    await pause(400);
+    expect(vus).toContain(null); // masqué pendant le menu
+    expect(c.synthese().contrat?.details?.titre).toBe('Contrat 5'); // de retour, sans nouveau détail
   });
 
   it('un appel accepté sans aucune trame (menu principal) n\'est pas figé', async () => {

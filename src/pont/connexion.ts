@@ -18,6 +18,7 @@ import type { GameTelemetryServiceClient } from '../genere/sc/game/telemetry/v1/
 import type { TelemetryStreamResponse__Output } from '../genere/sc/game/telemetry/v1/TelemetryStreamResponse';
 import { serviceTelemetrie } from './proto';
 import { Attente } from './attente';
+import { verifierAdresseLocale, verifierPassphrase } from './config';
 import { VerrouContrat } from './contrat';
 import { modeDepuisTrame } from '../commun/mode';
 import { libelleEvenement } from '../commun/evenements';
@@ -35,7 +36,7 @@ export interface OptionsConnexion {
   alea?: () => number;
 }
 
-/** Après un refus de passphrase, délai minimal avant l'appel suivant (référence : 1 s). */
+/** Après un refus de passphrase ou un RESOURCE_EXHAUSTED, délai minimal avant l'appel suivant (référence : 1 s). */
 const ECART_APRES_REFUS_MS = 1000;
 /** Fréquence de la surveillance du flux figé. */
 const PAS_SURVEILLANCE_MS = 250;
@@ -72,6 +73,9 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
 
   constructor(private options: OptionsConnexion) {
     super();
+    // La règle tient ici, pas seulement chez les appelants.
+    const refus = verifierAdresseLocale(options.adresse);
+    if (refus) throw new Error(refus);
     this.attente = new Attente(options.attenteMinMs, options.attenteMaxMs, options.alea);
   }
 
@@ -131,16 +135,21 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
     return this.client;
   }
 
-  /** Métadonnée d'authentification ; `undefined` sans passphrase. */
-  metadonnees(): grpc.Metadata | undefined {
+  /**
+   * Métadonnée d'authentification, ou la raison de son absence.
+   * La passphrase est vérifiée avant `Metadata.set`, dont l'erreur citerait la valeur.
+   */
+  metadonnees(): { md: grpc.Metadata } | { raison: string } {
     const p = this.options.passphrase;
-    if (!p) return undefined;
+    if (!p) return { raison: 'aucune passphrase : SC_TELEMETRY_PASSPHRASE ou config/config.local.json' };
+    const refus = verifierPassphrase(p);
+    if (refus) return { raison: `passphrase inutilisable : ${refus}` };
     const md = new grpc.Metadata();
     md.set('authorization', `Bearer ${p}`);
-    return md;
+    return { md };
   }
 
-  /** À appeler par les appels unaires qui reçoivent UNAUTHENTICATED. */
+  /** À appeler par les appels unaires qui reçoivent UNAUTHENTICATED ou RESOURCE_EXHAUSTED. */
   signalerRefus(): void {
     this.dernierRefusMs = Date.now();
   }
@@ -154,7 +163,8 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
     return {
       etat: this.etatCourant,
       mode: vivant ? this.modeCourant : null,
-      contrat: vivant ? this.contrat.courant() : null,
+      // Sans joueur, rien à afficher ; le verrou, lui, est gardé pour son retour.
+      contrat: vivant && t?.actor ? this.contrat.courant() : null,
       vehicule: vivant && vs ? { nom: vs.name || vs.class_name || '', fabricant: vs.manufacturer ?? '' } : null,
       sequence: this.derniereSequence !== undefined ? this.derniereSequence.toString() : null,
       tramesParSeconde: this.horodatagesTrames.length,
@@ -165,11 +175,22 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
 
   private ouvrir(): void {
     if (!this.enMarche) return;
-    const md = this.metadonnees();
-    if (!md) {
-      this.changerEtat('sans_passphrase', 'aucune passphrase : SC_TELEMETRY_PASSPHRASE ou config/config.local.json', null);
+    // Appelée depuis une minuterie : rien de ce qui lève ici ne doit faire tomber le processus.
+    try {
+      this.ouvrirAppel();
+    } catch (e) {
+      this.abandonnerAppel();
+      this.planifier(this.attente.suivante(), 'erreur', `ouverture impossible (${(e as Error).name})`);
+    }
+  }
+
+  private ouvrirAppel(): void {
+    const auth = this.metadonnees();
+    if ('raison' in auth) {
+      this.changerEtat('sans_passphrase', auth.raison, null);
       return;
     }
+    const md = auth.md;
     const session = ++this.session;
     this.derniereSequence = undefined;
     this.tramesRecues = 0;
@@ -205,48 +226,60 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
     if (this.tramesRecues === 0) this.attente.reinitialiser();
     this.tramesRecues += 1;
 
-    let sequence: bigint | undefined;
+    // Champ absent = 0 en proto3 (la valeur par défaut ne passe pas sur le fil) :
+    // une séquence absente se compare donc comme 0, et deux absences ne sont pas un progrès.
+    let sequence: bigint;
     try {
-      sequence = trame.header?.sequence !== undefined ? BigInt(trame.header.sequence) : undefined;
+      sequence = BigInt(trame.header?.sequence ?? 0);
     } catch {
-      sequence = undefined;
+      sequence = 0n;
     }
-    // Une séquence plus petite : le jeu a redémarré, c'est un progrès.
-    // Une séquence identique : la même trame renvoyée, ce n'en est pas un.
-    const progres = sequence === undefined || this.derniereSequence === undefined || sequence !== this.derniereSequence;
+    // Une séquence identique : la même trame renvoyée, ce n'est pas un progrès.
+    // Une séquence plus petite en est un : elle « never resets while the game runs »,
+    // donc le jeu a redémarré sous le même appel.
+    const progres = this.derniereSequence === undefined || sequence !== this.derniereSequence;
     if (progres) this.dernierProgresMs = maintenant;
-    if (sequence !== undefined) this.derniereSequence = sequence;
+    this.derniereSequence = sequence;
     this.derniereTrame = trame;
 
     if (trame.actor) {
       this.contrat.appliquer(trame.actor.state?.tracked_contract);
       const mode = modeDepuisTrame(trame);
       if (mode) this.modeCourant = mode;
-    } else {
-      // Pas de joueur : pas de contrat suivi, et le mode affiché reste celui d'avant.
-      this.contrat.vider();
     }
+    // Sans joueur, le verrou du contrat est gardé, pas vidé : les détails ne sont
+    // envoyés qu'une fois par révision, et la révision peut être la même au retour
+    // du joueur. Il n'est vidé qu'à un nouvel appel, quand le jeu les renvoie.
 
     if (progres) {
       if (trame.actor) this.changerEtat('en_jeu', 'joueur présent', null);
       else this.changerEtat('menu', 'aucun joueur (menu principal ou chargement)', null);
     }
 
-    this.emit('trame', trame);
+    this.publier('trame', trame);
     const evts = trame.events?.events ?? [];
     if (progres && evts.length > 0) {
       const heure = trame.header?.game_time_unix_ms !== undefined ? Number(trame.header.game_time_unix_ms) : null;
-      this.emit(
+      this.publier(
         'evenements',
         evts.map((e) => ({
           type: String(e.type ?? 'GAME_EVENT_TYPE_UNSPECIFIED'),
           libelle: libelleEvenement(e.type),
           heureJeuMs: heure,
-          sequence: sequence?.toString() ?? '',
+          sequence: sequence.toString(),
         })),
       );
     }
-    this.emit('synthese', this.synthese());
+    this.publier('synthese', this.synthese());
+  }
+
+  /** Un écouteur qui lève ne doit pas faire tomber la réception des trames. */
+  private publier<K extends keyof Evenements>(nom: K, ...args: Evenements[K]): void {
+    try {
+      (this.emit as (n: K, ...a: Evenements[K]) => boolean)(nom, ...args);
+    } catch (e) {
+      console.error(`écouteur « ${String(nom)} » en erreur : ${(e as Error).name}`);
+    }
   }
 
   private surveiller(): void {
@@ -274,6 +307,8 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
         );
         return; // plus aucun essai tant que la passphrase ne change pas
       case grpc.status.RESOURCE_EXHAUSTED:
+        // Posé ici aussi : changerPassphrase et reconnecterMaintenant attendront la seconde.
+        this.dernierRefusMs = Date.now();
         this.planifier(Math.max(ECART_APRES_REFUS_MS, this.attente.suivante()), 'trop_d_essais', 'trop d\'essais ratés, le jeu refuse tout un instant');
         return;
       case grpc.status.UNAVAILABLE:
@@ -320,7 +355,7 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
     const a = this.etatCourant;
     if (a.code === code && a.detail === detail && a.prochainEssaiMs === prochainEssaiMs) return;
     this.etatCourant = { code, detail, prochainEssaiMs };
-    this.emit('etat', this.etatCourant);
-    this.emit('synthese', this.synthese());
+    this.publier('etat', this.etatCourant);
+    this.publier('synthese', this.synthese());
   }
 }

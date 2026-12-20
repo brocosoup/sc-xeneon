@@ -119,12 +119,24 @@ describe('configuration', () => {
   });
   it('une erreur de JSON ne cite pas le contenu du fichier', () => {
     const d = dossier();
-    fs.writeFileSync(path.join(d, 'config.local.json'), '{"passphrase": "secret-a-ne-pas-montrer",');
-    expect(() => chargerConfig({}, d)).toThrow(/config\.local\.json/);
+    // Sans guillemets : Node 22 cite alors l'extrait fautif dans son message.
+    fs.writeFileSync(path.join(d, 'config.local.json'), '{"passphrase": hunter2}');
+    let message = '';
     try {
       chargerConfig({}, d);
     } catch (e) {
-      expect(String((e as Error).message)).not.toContain('secret-a-ne-pas-montrer');
+      message = (e as Error).message;
     }
+    expect(message).toMatch(/config\.local\.json/);
+    expect(message).not.toContain('hunter2');
+  });
+  it('témoin : JSON.parse, lui, cite bien le contenu (sinon le test précédent ne prouve rien)', () => {
+    let brut = '';
+    try {
+      JSON.parse('{"passphrase": hunter2}');
+    } catch (e) {
+      brut = (e as Error).message;
+    }
+    expect(brut).toContain('hunter2');
   });
 });

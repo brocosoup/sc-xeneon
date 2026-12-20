@@ -19,7 +19,13 @@ const { values } = parseArgs({
   },
 });
 
-const config = chargerConfig();
+let config;
+try {
+  config = chargerConfig();
+} catch (e) {
+  console.error(`Configuration illisible : ${(e as Error).message}`);
+  process.exit(1);
+}
 const port = values.port ? Number(values.port) : config.simulation.port;
 
 try {

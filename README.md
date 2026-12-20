@@ -6,7 +6,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 
 ## Ce que fait l'outil, et ce qu'il ne fait pas
 
-- Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse hors de la boucle locale.
+- Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse hors de la boucle locale. Seule `npm run proto:maj`, lancée à la main, sort sur Internet : elle télécharge le SDK depuis GitHub.
 - Il ne déclenche une action de jeu que sur un appui du joueur, jamais en boucle, sur minuterie ou en réaction à la télémétrie. Le changement automatique de mode ne modifie que l'affichage.
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
 - L'API de télémétrie peut changer à chaque version du jeu, sans garantie de compatibilité : voir « Mise à jour du jeu ».
@@ -118,7 +118,7 @@ npm run typecheck
 npm test
 ```
 
-Le script télécharge l'archive de la release, remplace `api.proto`, `types.proto` et la licence, puis régénère les types. Un champ nouveau est ignoré sans casser le pont. Une valeur d'énumération inconnue s'affiche sous son nom brut. Une trame impossible à décoder fait passer le pont en `erreur` (« les .proto ne correspondent peut-être plus ») au lieu de le faire planter. Un nouveau paquet (`sc.game.telemetry.v2`) annoncerait une rupture : le script le signale par l'absence des fichiers attendus.
+Le script télécharge l'archive de la release, remplace `api.proto`, `types.proto` et la licence, puis régénère les types. Un champ nouveau est ignoré sans casser le pont. Une valeur d'énumération inconnue arrive sous forme de nombre et s'affiche telle quelle (« Événement 99 »). Une trame impossible à décoder fait passer le pont en `erreur` (« les .proto ne correspondent peut-être plus ») au lieu de le faire planter. Un nouveau paquet (`sc.game.telemetry.v2`) annoncerait une rupture : le script le signale par l'absence des fichiers attendus.
 
 ## Vérifier
 
@@ -127,7 +127,15 @@ npm run typecheck
 npm test
 ```
 
-Les tests branchent le pont sur le faux jeu : passphrase fausse puis corrigée, passphrase régénérée, jeu fermé au démarrage puis lancé, jeu fermé en cours de flux, flux figé, appel muet, contrat renvoyé à un nouveau client, événements.
+Les tests branchent le pont sur le faux jeu. Ils couvrent :
+- la passphrase : fausse puis corrigée (un seul essai refusé), régénérée, absente ou non ASCII (aucun appel) ;
+- le frein après une rafale de refus ;
+- la fermeture du jeu : au démarrage puis au lancement, et en cours de flux ;
+- le flux figé puis repris, une trame sans séquence, et un appel muet qui n'est pas figé ;
+- la compatibilité : un champ inconnu, une énumération inconnue, une trame illisible ;
+- le contrat : renvoyé à un nouveau client, et gardé pendant un passage par le menu ;
+- les événements ;
+- une erreur de configuration, qui ne cite pas le fichier.
 
 ## Sous le capot
 

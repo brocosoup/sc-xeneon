@@ -47,9 +47,10 @@ function lireJson(fichier: string): Partiel {
   if (!fs.existsSync(fichier)) return {};
   try {
     return JSON.parse(fs.readFileSync(fichier, 'utf8')) as Partiel;
-  } catch (e) {
-    // Le message de JSON.parse ne cite qu'une position, jamais le contenu.
-    throw new Error(`${path.basename(fichier)} n'est pas un JSON valide : ${(e as Error).message}`);
+  } catch {
+    // Le message de JSON.parse n'est pas repris : sous Node 22, il cite un extrait
+    // du fichier (« ..."sphrase": hunter2}" is not valid JSON »), donc la passphrase.
+    throw new Error(`${path.basename(fichier)} n'est pas un JSON valide (contenu non cité : il peut porter la passphrase)`);
   }
 }
 

@@ -57,7 +57,14 @@ export interface FauxJeu {
   adresse: string;
   /** Actions reçues, dans l'ordre, avec le statut rendu. */
   actionsRecues: ActionRecue[];
+  /** Appels de flux acceptés. */
   appelsFlux: number;
+  /** Tous les appels reçus, acceptés ou non, unaires compris. */
+  appelsTotal: number;
+  /** Appels refusés pour passphrase absente ou fausse. */
+  refusPassphrase: number;
+  /** Tant qu'il est vrai, chaque appel renvoie sa dernière trame, même séquence. */
+  fige: boolean;
   /** Ferme tous les appels ouverts avec UNAUTHENTICATED, comme une passphrase régénérée. */
   regenererPassphrase(nouvelle: string): void;
   arreter(): Promise<void>;
@@ -99,6 +106,9 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
     adresse: '',
     actionsRecues: [],
     appelsFlux: 0,
+    appelsTotal: 0,
+    refusPassphrase: 0,
+    fige: false,
     regenererPassphrase(nouvelle) {
       passphrase = nouvelle;
       for (const appel of ouverts) {
@@ -117,10 +127,12 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
   /** null si l'appel peut continuer, sinon l'erreur à rendre. */
   function controler(md: grpc.Metadata): Partial<grpc.StatusObject> | null {
     const maintenant = Date.now();
+    etat.appelsTotal += 1;
     if (options.indisponible) return { code: grpc.status.UNAVAILABLE, details: 'game telemetry has no passphrase yet' };
     if (maintenant < peineJusqua) return { code: grpc.status.RESOURCE_EXHAUSTED, details: 'too many failed attempts' };
     const valeur = md.get('authorization')[0];
     if (valeur === `Bearer ${passphrase}`) return null;
+    etat.refusPassphrase += 1;
     refus.push(maintenant);
     while (refus.length && maintenant - refus[0]! > FENETRE_RAFALE_MS) refus.shift();
     if (refus.length >= RAFALE_REFUS) {
@@ -160,6 +172,12 @@ export async function demarrerFauxJeu(options: OptionsFauxJeu): Promise<FauxJeu>
       const envoyer = () => {
         // Aucune trame : l'appel reste ouvert et muet, comme un jeu au menu principal.
         if (fini || nettoyees.length === 0) return;
+        if (etat.fige && derniere) {
+          appel.write(derniere);
+          echeance = Date.now() + (options.intervalleMs ?? 50);
+          minuterie = setTimeout(envoyer, options.intervalleMs ?? 50);
+          return;
+        }
         if (i >= nettoyees.length) {
           if (apresFin === 'terminer') {
             arret();

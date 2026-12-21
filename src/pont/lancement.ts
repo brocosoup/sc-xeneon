@@ -1,6 +1,6 @@
 // Lancement du pont complet, partagé par `npm run dev` et par Electron.
 
-import { adressesLocales, chargerConfig, verifierPassphrase, type ConfigPont } from './config';
+import { adressesLocales, chargerConfig, fichierLocal, verifierPassphrase, type ConfigPont } from './config';
 import { PORT_RESEAU } from '../commun/reseau';
 import { Pont } from './pont';
 import { HOTE_INTERFACE, nouveauJeton } from './serveur-interface';
@@ -28,7 +28,7 @@ export interface PontLance {
 export async function lancerPont(o: { simulation: boolean; portInterface?: number; reseau?: boolean }): Promise<PontLance> {
   const config = chargerConfig();
   if (o.reseau) {
-    if (!config.reseau) throw new Error('mode réseau : « reseau » absent de config/config.local.json (voir README, « Le jeu sur un autre PC »)');
+    if (!config.reseau) throw new Error(`mode réseau : « reseau » absent de ${fichierLocal()} (voir README, « Le jeu sur un autre PC »)`);
     if (!adressesLocales().includes(config.reseau.ecoute)) {
       throw new Error(`reseau.ecoute « ${config.reseau.ecoute} » n'est portée par aucune interface de cette machine (${adressesLocales().join(', ')})`);
     }

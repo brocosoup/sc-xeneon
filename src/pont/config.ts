@@ -1,10 +1,12 @@
 // Configuration du pont.
 //
 // Ordre de lecture : config/config.example.json (valeurs par défaut, suivi par git),
-// puis config/config.local.json (ignoré par git), puis l'environnement.
-// La passphrase ne vient que de config.local.json ou de SC_TELEMETRY_PASSPHRASE :
-// elle n'est jamais renvoyée à l'interface ni écrite dans un journal — seule sa
-// provenance l'est.
+// puis config.local.json (ignoré par git), puis l'environnement. config.local.json vit
+// dans config/, ou, dans l'exe (#36), dans le dossier que nomme SC_XENEON_DOSSIER_LOCAL :
+// %APPDATA%\sc-xeneon, l'exe étant en lecture seule.
+// La passphrase vient de SC_TELEMETRY_PASSPHRASE, sinon de config.local.json, sinon du
+// jeu lui-même (attributes.xml, #36). Elle n'est jamais renvoyée à l'interface ni écrite
+// dans un journal — seule sa provenance l'est.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,19 +15,33 @@ import { racineProjet } from './racine';
 import { estIPv4Privee, verifierJeton } from '../commun/reseau';
 
 export const DOSSIER_CONFIG = path.join(racineProjet(), 'config');
-export const FICHIER_LOCAL = path.join(DOSSIER_CONFIG, 'config.local.json');
+const NOM_LOCAL = 'config.local.json';
 const FICHIER_EXEMPLE = path.join(DOSSIER_CONFIG, 'config.example.json');
+
+/** Où vit config.local.json : config/ du dépôt, ou le dossier de l'exe (#36). */
+export function dossierLocal(env: NodeJS.ProcessEnv = process.env, dossier = DOSSIER_CONFIG): string {
+  return env.SC_XENEON_DOSSIER_LOCAL?.trim() || dossier;
+}
+
+export function fichierLocal(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(dossierLocal(env), NOM_LOCAL);
+}
+
+/** Là où Star Citizen LIVE garde ses réglages, passphrase de télémétrie comprise (#36). */
+export const ATTRIBUTS_LIVE = 'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\user\\client\\0\\Profiles\\default\\attributes.xml';
 
 /** Limite de la doc du SDK : 128 caractères ASCII imprimables, sans espace aux bouts. */
 export const PASSPHRASE_MAX = 128;
 
-export type ProvenancePassphrase = 'environnement' | 'config.local.json' | 'simulation' | 'aucune';
+export type ProvenancePassphrase = 'environnement' | 'config.local.json' | 'attributes.xml' | 'simulation' | 'aucune';
 
 export interface ConfigPont {
   /** hôte:port du service de télémétrie du jeu. */
   adresse: string;
   passphrase: string | undefined;
   provenancePassphrase: ProvenancePassphrase;
+  /** Le fichier de réglages du jeu où lire la passphrase ; `null` : aucun (tests). */
+  attributs: string | null;
   /** Sans progression de la séquence pendant ce délai, le flux est dit figé. */
   figeApresMs: number;
   /** Flux figé depuis ce délai : on coupe et on rouvre l'appel. 0 = jamais. */
@@ -61,6 +77,7 @@ type Partiel = Partial<Omit<ConfigPont, 'simulation' | 'provenancePassphrase' | 
   interface?: Partial<ConfigPont['interface']>;
   ecran?: Partial<ConfigPont['ecran']>;
   reseau?: { ecoute?: unknown; jeton?: unknown };
+  jeu?: { attributs?: unknown };
   distant?: { hote?: unknown; jeton?: unknown };
 };
 
@@ -134,9 +151,40 @@ function lireDistant(local: Partiel): ConfigPont['distant'] {
   return { hote, jeton: jeton as string };
 }
 
-export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DOSSIER_CONFIG): ConfigPont {
+/**
+ * La passphrase que le jeu a enregistrée : l'attribut `value` de l'élément nommé
+ * GameTelemetryPassphrase. Absent, illisible ou vide : `undefined`. Rien n'en est jamais
+ * cité, ni dans un journal ni dans une erreur ; le fichier est lu, jamais écrit.
+ */
+export function lirePassphraseJeu(fichier: string): string | undefined {
+  let texte: string;
+  try {
+    texte = fs.readFileSync(fichier, 'utf8');
+  } catch {
+    return undefined;
+  }
+  const balise = /<[A-Za-z_][\w.-]*\s[^>]*\bname\s*=\s*"GameTelemetryPassphrase"[^>]*>/.exec(texte)?.[0];
+  const brute = balise ? /\bvalue\s*=\s*"([^"]*)"/.exec(balise)?.[1] : undefined;
+  if (brute === undefined) return undefined;
+  const valeur = brute.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_t, e: string) => {
+    if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
+    if (e.startsWith('#')) return String.fromCodePoint(Number(e.slice(1)));
+    return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e]!;
+  });
+  return valeur.trim() || undefined;
+}
+
+/**
+ * `attributsDefaut` : le chemin du jeu quand config.local.json n'en donne pas. Seule la
+ * vraie configuration y a droit : un test qui passe son propre dossier ne lit pas le jeu.
+ */
+export function chargerConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  dossier = DOSSIER_CONFIG,
+  attributsDefaut: string | null = dossier === DOSSIER_CONFIG ? ATTRIBUTS_LIVE : null,
+): ConfigPont {
   const exemple = lireJson(path.join(dossier, path.basename(FICHIER_EXEMPLE)));
-  const local = lireJson(path.join(dossier, path.basename(FICHIER_LOCAL)));
+  const local = lireJson(path.join(dossierLocal(env, dossier), NOM_LOCAL));
   const fusion: Partiel = {
     ...exemple,
     ...local,
@@ -155,6 +203,11 @@ export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DO
     passphrase = local.passphrase.trim();
     provenance = 'config.local.json';
   }
+  const attributs = typeof local.jeu?.attributs === 'string' && local.jeu.attributs.trim() ? local.jeu.attributs.trim() : attributsDefaut;
+  if (!passphrase && attributs) {
+    passphrase = lirePassphraseJeu(attributs);
+    if (passphrase) provenance = 'attributes.xml';
+  }
 
   const adresse = fusion.adresse ?? '127.0.0.1:2942';
   const refus = verifierAdresseLocale(adresse);
@@ -164,6 +217,7 @@ export function chargerConfig(env: NodeJS.ProcessEnv = process.env, dossier = DO
     adresse,
     passphrase,
     provenancePassphrase: provenance,
+    attributs,
     figeApresMs: fusion.figeApresMs ?? 2000,
     relanceApresFigeMs: fusion.relanceApresFigeMs ?? 15000,
     attenteMinMs: fusion.attenteMinMs ?? 1000,

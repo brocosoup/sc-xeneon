@@ -5,9 +5,15 @@
 //   npm run app -- --ecran 1         forcer l'écran d'index 1 (la liste s'affiche au démarrage)
 //   npm run app -- --fenetre         fenêtre 2560×720 au lieu du plein écran
 //   npm run app -- --capture f.png   capture la fenêtre après 8 s (--attente 9,20 : plusieurs), puis quitte
+//   npm run app -- --distant         écran d'un autre PC : se branche au pont du PC du jeu (#33)
+//   npm run app -- --pont-reseau     PC du jeu : le pont réseau, sans fenêtre (#36)
 //
-// Avec `distant` dans config.local.json (#33), l'appli ne lance aucun pont : la page se
-// branche à celui du PC du jeu (`npm run pont:reseau`). `--simu` reste local.
+// --distant lit `distant` de config.local.json et ne lance aucun pont. --pont-reseau lit
+// `reseau` et lance le pont sur le LAN, avec une icône de notification pour seule
+// interface. Sans l'un ni l'autre, tout est local, même si config.local.json les porte.
+//
+// Dans l'exe installé (#36), config.local.json et le journal vivent dans
+// %APPDATA%\sc-xeneon : l'exe est en lecture seule, et n'a pas de console.
 //
 // La page n'a aucun accès à Node (contextIsolation, sandbox) : elle ne parle qu'au
 // WebSocket du pont, local ou celui du PC du jeu (#33), avec le jeton qu'elle reçoit dans son URL.
@@ -20,9 +26,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lireArguments } from '../pont/arguments';
-import { app, BrowserWindow, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
-import { chargerConfig, type ConfigPont } from '../pont/config';
+import { chargerConfig, fichierLocal, type ConfigPont } from '../pont/config';
 import { PORT_RESEAU } from '../commun/reseau';
 import { racineProjet } from '../pont/racine';
 
@@ -34,9 +40,27 @@ const { values } = lireArguments({
     fenetre: { type: 'boolean', default: false },
     capture: { type: 'string' },
     attente: { type: 'string' },
+    distant: { type: 'boolean', default: false },
+    'pont-reseau': { type: 'boolean', default: false },
   },
   strict: false,
 });
+
+// L'exe installé : sa configuration locale et son journal dans %APPDATA%\sc-xeneon (#36).
+// Le journal reprend la console, qui ne montre jamais ni passphrase ni jeton.
+if (app.isPackaged) {
+  const dossier = app.getPath('userData');
+  fs.mkdirSync(dossier, { recursive: true });
+  process.env.SC_XENEON_DOSSIER_LOCAL = dossier;
+  const journal = fs.createWriteStream(path.join(dossier, 'sc-xeneon.log'), { flags: 'w' });
+  for (const nom of ['log', 'error'] as const) {
+    const avant = console[nom].bind(console);
+    console[nom] = (...a: unknown[]) => {
+      journal.write(`${new Date().toISOString()} ${a.map(String).join(' ')}\n`);
+      avant(...a);
+    };
+  }
+}
 
 const LARGEUR = 2560;
 const HAUTEUR = 720;
@@ -118,23 +142,47 @@ function permettreGlisser(f: BrowserWindow): void {
 }
 
 /** Un carré orange de 16 px, dessiné ici : le dépôt n'embarque aucune image d'icône. */
-function poserIcone(): void {
+function poserIcone(bulle = 'sc-xeneon', menu?: Electron.MenuItemConstructorOptions[]): void {
   const cote = 16;
   const pixels = Buffer.alloc(cote * cote * 4);
   for (let i = 0; i < cote * cote; i++) pixels.set([0x20, 0x8c, 0xf0, 0xff], i * 4); // BGRA
   icone = new Tray(nativeImage.createFromBitmap(pixels, { width: cote, height: cote }));
-  icone.setToolTip('sc-xeneon');
+  icone.setToolTip(bulle);
   icone.on('click', amenerDevant);
   icone.on('double-click', amenerDevant);
   icone.setContextMenu(
-    Menu.buildFromTemplate([
+    Menu.buildFromTemplate(menu ?? [
       { label: 'Afficher sc-xeneon', click: amenerDevant },
       { label: 'Quitter sc-xeneon', click: () => app.quit() },
     ]),
   );
 }
 
+/**
+ * PC du jeu, en mode réseau (#36) : le pont seul, sans fenêtre. L'icône de notification dit
+ * où il écoute ; un échec de démarrage s'affiche dans une boîte, faute de console.
+ */
+async function demarrerPontReseau(): Promise<void> {
+  try {
+    lance = await lancerPont({ simulation: values.simu === true, reseau: true });
+  } catch (e) {
+    const message = (e as Error).message;
+    console.error(`Démarrage impossible : ${message}`);
+    dialog.showErrorBox('sc-xeneon — pont réseau', message);
+    app.quit();
+    return;
+  }
+  for (const ligne of lance.journal) console.log(ligne);
+  const ou = `ws://${lance.hote}:${lance.port}`;
+  console.log(`pont réseau : ${ou}, jeton de ${fichierLocal()} (non affiché)`);
+  poserIcone(`sc-xeneon — pont réseau, ${ou}`, [
+    { label: `À l'écoute sur ${ou}`, enabled: false },
+    { label: 'Quitter le pont', click: () => app.quit() },
+  ]);
+}
+
 async function demarrer(): Promise<void> {
+  if (values['pont-reseau'] === true) return demarrerPontReseau();
   // Aucune permission pour la page : ni micro, ni caméra, ni notifications, ni rien d'autre.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, rappel) => rappel(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
@@ -146,7 +194,8 @@ async function demarrer(): Promise<void> {
   let lien: { hote: string; ws: string; jeton: string } | undefined;
   try {
     config = chargerConfig();
-    if (config.distant && values.simu !== true) {
+    if (values.distant === true && values.simu !== true) {
+      if (!config.distant) throw new Error(`« distant » absent de ${fichierLocal()} (voir README, « Le jeu sur un autre PC »)`);
       lien = { hote: config.distant.hote, ws: String(PORT_RESEAU), jeton: config.distant.jeton };
       console.log(`pont distant : ws://${config.distant.hote}:${PORT_RESEAU} (jeton de config.local.json, non affiché)`);
     } else {
@@ -237,6 +286,9 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault();
     const l = lance;
     lance = undefined;
-    void l.arreter().finally(() => app.quit());
+    // app.exit, pas app.quit : un second app.quit, après un will-quit empêché, est ignoré
+    // (mesuré : jeu réel, plus aucun événement après lui) et l'appli restait en mémoire,
+    // icône de notification comprise (#36). Le nettoyage est fait : on sort.
+    void l.arreter().finally(() => app.exit(0));
   });
 }

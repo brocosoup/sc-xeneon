@@ -8,9 +8,10 @@
 //   npm run app -- --distant         écran d'un autre PC : se branche au pont du PC du jeu (#33)
 //   npm run app -- --pont-reseau     PC du jeu : le pont réseau, sans fenêtre (#36)
 //
-// --distant lit `distant` de config.local.json et ne lance aucun pont. --pont-reseau lit
-// `reseau` et lance le pont sur le LAN, avec une icône de notification pour seule
-// interface. Sans l'un ni l'autre, tout est local, même si config.local.json les porte.
+// --distant lit `distant` de config.local.json et ne lance aucun pont. --pont-reseau lance
+// le pont sur le LAN, avec une icône de notification pour seule interface : il lit `reseau`,
+// ou sans lui prend l'adresse du LAN et tire un jeton (#40). Son menu montre le QR code qui
+// ouvre la page sur un téléphone ou une tablette. Sans l'un ni l'autre, tout est local, même si config.local.json les porte.
 //
 // Dans l'exe installé (#36), config.local.json et le journal vivent dans
 // %APPDATA%\sc-xeneon : l'exe est en lecture seule, et n'a pas de console.
@@ -34,6 +35,7 @@ import { lancerPont, type PontLance } from '../pont/lancement';
 import { chargerConfig, fichierLocal, type ConfigPont } from '../pont/config';
 import { PORT_RESEAU } from '../commun/reseau';
 import { racineProjet } from '../pont/racine';
+import qrcode from 'qrcode-generator';
 
 const { values } = lireArguments({
   args: process.argv.slice(2),
@@ -189,6 +191,44 @@ function poserIcone(bulle = 'sc-xeneon', menu?: Electron.MenuItemConstructorOpti
   );
 }
 
+let fenetreLien: BrowserWindow | undefined;
+
+/**
+ * Le QR code de la page, pour un téléphone ou une tablette du LAN (#40). L'adresse porte le
+ * jeton : la fenêtre est exclue des captures d'écran (OBS, partage d'écran), et rien n'en
+ * est écrit au journal. Elle ne s'ouvre que sur demande, par le menu de l'icône.
+ */
+function montrerLien(lien: string, hote: string): void {
+  if (fenetreLien && !fenetreLien.isDestroyed()) return fenetreLien.show();
+  const qr = qrcode(0, 'M');
+  qr.addData(lien);
+  qr.make();
+  const html = `<!doctype html><meta charset="utf-8"><title>sc-xeneon — phone or tablet</title>
+<style>body{margin:0;background:#0b0d10;color:#e8eaed;font:15px/1.4 system-ui,sans-serif;text-align:center;padding:18px}
+svg{background:#fff;border-radius:10px;width:300px;height:300px}p{margin:12px 0 0}small{color:#9aa0a6}</style>
+${qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true })}
+<p>Scan with a phone or tablet on the same WiFi.</p>
+<p><small>Served by this PC, ${hote}. Hidden from screen capture.</small></p>`;
+  const f = new BrowserWindow({
+    width: 380,
+    height: 470,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    autoHideMenuBar: true,
+    backgroundColor: '#0b0d10',
+    title: 'sc-xeneon — phone or tablet',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false },
+  });
+  f.setContentProtection(true);
+  f.webContents.on('will-navigate', (e) => e.preventDefault());
+  f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.on('closed', () => (fenetreLien = undefined));
+  void f.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  fenetreLien = f;
+}
+
 /**
  * PC du jeu, en mode réseau (#36) : le pont seul, sans fenêtre. L'icône de notification dit
  * où il écoute ; un échec de démarrage s'affiche dans une boîte, faute de console.
@@ -197,7 +237,7 @@ async function demarrerPontReseau(): Promise<void> {
   try {
     // Les deux à la fois n'ont pas de sens : ce PC serait le jeu et l'écran d'un autre jeu.
     if (values.distant === true) throw new Error('--distant et --pont-reseau ne vont pas ensemble : un raccourci, un rôle');
-    lance = await lancerPont({ simulation: values.simu === true, reseau: true });
+    lance = await lancerPont({ simulation: values.simu === true, reseau: 'auto' });
   } catch (e) {
     const message = (e as Error).message;
     console.error(`Démarrage impossible : ${message}`);
@@ -207,11 +247,19 @@ async function demarrerPontReseau(): Promise<void> {
   }
   for (const ligne of lance.journal) console.log(ligne);
   const ou = `ws://${lance.hote}:${lance.port}`;
-  console.log(`pont réseau : ${ou}, jeton de ${fichierLocal()} (non affiché)`);
+  console.log(`pont réseau : ${ou}, ${lance.jetonFixe ? `jeton de ${fichierLocal()}` : 'jeton tiré à ce lancement'} (non affiché)`);
+  const lien = lance.lienPage;
+  const hote = lance.hote;
   poserIcone(`sc-xeneon — game PC bridge, ${ou}`, [
     { label: `Listening on ${ou}`, enabled: false },
+    ...(lien ? [{ label: 'Phone or tablet…', click: () => montrerLien(lien, hote) }] : []),
     { label: 'Stop the bridge', click: () => app.quit() },
   ]);
+  // Sans fenêtre, fermer celle du QR code ne doit pas arrêter le pont.
+  app.removeAllListeners('window-all-closed');
+  app.on('window-all-closed', () => {});
+  // Premier lancement sans réglage : le QR code est ce qu'on vient chercher.
+  if (lien && !lance.jetonFixe && !values.capture) montrerLien(lien, hote);
 }
 
 async function demarrer(): Promise<void> {

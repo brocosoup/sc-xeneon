@@ -2,12 +2,13 @@
 // configuration accepte, et une vraie écoute sur l'adresse du LAN de cette machine.
 
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { estIPv4Privee, lienAccepte, normaliserSource, sourceAcceptee, verifierJeton } from '../src/commun/reseau';
-import { adressesLocales, chargerConfig } from '../src/pont/config';
+import { adressesLocales, chargerConfig, choisirAdresseLan } from '../src/pont/config';
 import { nouveauJeton, ServeurInterface } from '../src/pont/serveur-interface';
 
 describe('adresses', () => {
@@ -141,11 +142,88 @@ describe.skipIf(!ipLan)(`écoute sur le LAN (${ipLan ?? 'aucune IPv4 privée ici
     expect(await essayer(`ws://127.0.0.1:${port}/?jeton=${jeton}`)).toBe('ECONNREFUSED');
   });
 
+  // #40 : un téléphone du LAN ouvre la page servie par le pont.
+  const page = () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-xeneon-page-'));
+    fs.writeFileSync(path.join(d, 'index.html'), '<!doctype html><title>page de test</title>');
+    fs.mkdirSync(path.join(d, 'assets'));
+    fs.writeFileSync(path.join(d, 'assets', 'a.js'), 'void 0;');
+    fs.writeFileSync(path.join(d, 'secret.env'), 'rien');
+    fs.writeFileSync(path.join(d, '..', path.basename(d) + '-dehors.js'), 'dehors');
+    return d;
+  };
+  const obtenir = (url: string, methode = 'GET') =>
+    new Promise<{ code: number; type: string; corps: string }>((ok, ko) => {
+      const u = new URL(url);
+      // `path` donné tel quel : `fetch` ou `new URL` résoudraient « .. » avant l'envoi.
+      const req = http.request({ host: u.hostname, port: u.port, path: url.slice(u.origin.length), method: methode }, (res) => {
+        let corps = '';
+        res.on('data', (d) => (corps += String(d)));
+        res.on('end', () => ok({ code: res.statusCode ?? 0, type: String(res.headers['content-type'] ?? ''), corps }));
+      });
+      req.on('error', ko);
+      req.end();
+    });
+
+  it('en mode réseau, le pont sert la page au LAN, et rien hors de son dossier', async () => {
+    const d = page();
+    try {
+      serveur = new ServeurInterface(nouveauJeton(), ipLan, d);
+      const port = await serveur.demarrer(0);
+      const base = `http://${ipLan}:${port}`;
+      expect(await obtenir(`${base}/?jeton=peu-importe`)).toMatchObject({ code: 200, type: 'text/html; charset=utf-8', corps: expect.stringContaining('page de test') });
+      expect(await obtenir(`${base}/assets/a.js`)).toMatchObject({ code: 200, type: 'text/javascript; charset=utf-8' });
+      expect((await obtenir(`${base}/secret.env`)).code).toBe(404);
+      expect((await obtenir(`${base}/absent.js`)).code).toBe(404);
+      const dehors = `${path.basename(d)}-dehors.js`;
+      expect((await obtenir(`${base}/../${dehors}`)).code).toBe(404);
+      expect((await obtenir(`${base}/%2e%2e/${dehors}`)).code).toBe(404);
+      expect((await obtenir(`${base}/..%5c${dehors}`)).code).toBe(404);
+      expect((await obtenir(`${base}/`, 'POST')).code).toBe(405);
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true });
+      fs.rmSync(`${d}-dehors.js`, { force: true });
+    }
+  });
+
+  it('la boucle locale ne sert aucune page', async () => {
+    const d = page();
+    try {
+      serveur = new ServeurInterface(nouveauJeton(), undefined, d);
+      const port = await serveur.demarrer(0);
+      expect((await obtenir(`http://127.0.0.1:${port}/`)).code).toBe(426);
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true });
+      fs.rmSync(`${d}-dehors.js`, { force: true });
+    }
+  });
+
   it('par défaut, le pont n’écoute que sur la boucle : l’adresse du LAN ne répond pas', async () => {
     const jeton = nouveauJeton();
     serveur = new ServeurInterface(jeton);
     const port = await serveur.demarrer(0);
     expect(await essayer(`ws://127.0.0.1:${port}/?jeton=${jeton}`)).toBe('ouvert');
     expect(await essayer(`ws://${ipLan}:${port}/?jeton=${jeton}`)).toBe('ECONNREFUSED');
+  });
+});
+
+describe('l’adresse du LAN choisie seule (#40)', () => {
+  const carte = (address: string, internal = false) => [{ address, family: 'IPv4', internal, netmask: '', mac: '', cidr: null } as os.NetworkInterfaceInfo];
+
+  it('la seule IPv4 privée d’une carte réelle ; WSL, Tailscale et la boucle n’en sont pas', () => {
+    expect(
+      choisirAdresseLan({
+        Tailscale: carte('100.74.232.54'),
+        Ethernet: carte('192.168.1.61'),
+        'Loopback Pseudo-Interface 1': carte('127.0.0.1', true),
+        'vEthernet (WSL (Hyper-V firewall))': carte('172.22.96.1'),
+      }),
+    ).toEqual({ adresse: '192.168.1.61' });
+  });
+
+  it('aucune ou plusieurs : une erreur, jamais un choix au hasard', () => {
+    expect(choisirAdresseLan({ Tailscale: carte('100.74.232.54') })).toMatchObject({ erreur: expect.stringContaining('aucune') });
+    const deux = choisirAdresseLan({ Ethernet: carte('192.168.1.61'), 'Wi-Fi': carte('192.168.1.62') });
+    expect(deux).toMatchObject({ erreur: expect.stringContaining('192.168.1.61, 192.168.1.62') });
   });
 });

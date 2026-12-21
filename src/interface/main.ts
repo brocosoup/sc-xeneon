@@ -818,10 +818,15 @@ function indexerVoyantsParAction(): void {
 // --- lien avec le pont ---
 
 const parametres = new URLSearchParams(location.search);
-const port = parametres.get('ws');
+/**
+ * La page servie par le pont lui-même, à un téléphone ou une tablette (#40) : l'hôte et le
+ * port sont ceux de son adresse, seul le jeton reste dans l'URL.
+ */
+const servie = location.protocol === 'http:' && !parametres.has('ws');
+const port = parametres.get('ws') ?? (servie ? location.port : null);
 const jeton = parametres.get('jeton');
 /** Le pont du PC du jeu, en mode réseau (#33) ; sinon la boucle locale. */
-const hote = parametres.get('hote') ?? '127.0.0.1';
+const hote = parametres.get('hote') ?? (servie ? location.hostname : '127.0.0.1');
 /** Le pont n'a pas pu démarrer : la coquille ouvre quand même l'écran, avec la raison. */
 const erreurDemarrage = parametres.get('erreur');
 /** Le lien vers le pont est inutilisable : il ne relève pas de boutons.json (#33). */

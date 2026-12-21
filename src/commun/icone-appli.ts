@@ -59,3 +59,19 @@ export function dessinerIcone(cote: number): Uint8Array {
   }
   return pixels;
 }
+
+/**
+ * La même icône comme l'attend `nativeImage.createFromBitmap` d'Electron : BGRA, couleurs
+ * prémultipliées par l'opacité. Sans la prémultiplication, les bords lissés virent au jaune.
+ */
+export function bitmapIcone(cote: number): Uint8Array {
+  const pixels = dessinerIcone(cote); // RGBA, opacité à part
+  for (let i = 0; i < pixels.length; i += 4) {
+    const a = pixels[i + 3]! / 255;
+    const r = pixels[i]!;
+    pixels[i] = Math.round(pixels[i + 2]! * a);
+    pixels[i + 1] = Math.round(pixels[i + 1]! * a);
+    pixels[i + 2] = Math.round(r * a);
+  }
+  return pixels;
+}

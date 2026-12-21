@@ -155,24 +155,40 @@ function lireDistant(local: Partiel): ConfigPont['distant'] {
  * La passphrase que le jeu a enregistrée : l'attribut `value` de l'élément nommé
  * GameTelemetryPassphrase. Absent, illisible ou vide : `undefined`. Rien n'en est jamais
  * cité, ni dans un journal ni dans une erreur ; le fichier est lu, jamais écrit.
+ *
+ * Les commentaires XML sont écartés avant la recherche, et `name`/`value` ne se confondent pas
+ * avec `data-name`. Guillemets simples ou doubles, UTF-8 ou UTF-16 avec BOM. Au-delà de
+ * ATTRIBUTS_MAX, le fichier n'est pas lu : celui du jeu fait quelques kilo-octets.
  */
 export function lirePassphraseJeu(fichier: string): string | undefined {
   let texte: string;
   try {
-    texte = fs.readFileSync(fichier, 'utf8');
+    if (fs.statSync(fichier).size > ATTRIBUTS_MAX) return undefined;
+    const octets = fs.readFileSync(fichier);
+    texte = octets[0] === 0xff && octets[1] === 0xfe ? octets.toString('utf16le') : octets.toString('utf8');
   } catch {
     return undefined;
   }
-  const balise = /<[A-Za-z_][\w.-]*\s[^>]*\bname\s*=\s*"GameTelemetryPassphrase"[^>]*>/.exec(texte)?.[0];
-  const brute = balise ? /\bvalue\s*=\s*"([^"]*)"/.exec(balise)?.[1] : undefined;
+  texte = texte.replace(/<!--[\s\S]*?-->/g, '');
+  const balise = /<[A-Za-z_][\w.-]*\s[^>]*?(?<![\w.:-])name\s*=\s*(["'])GameTelemetryPassphrase\1[^>]*>/.exec(texte)?.[0];
+  const m = balise ? /(?<![\w.:-])value\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(balise) : null;
+  const brute = m ? (m[1] ?? m[2]) : undefined;
   if (brute === undefined) return undefined;
-  const valeur = brute.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_t, e: string) => {
-    if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
-    if (e.startsWith('#')) return String.fromCodePoint(Number(e.slice(1)));
-    return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e]!;
-  });
-  return valeur.trim() || undefined;
+  try {
+    const valeur = brute.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_t, e: string) => {
+      if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
+      if (e.startsWith('#')) return String.fromCodePoint(Number(e.slice(1)));
+      return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e]!;
+    });
+    return valeur.trim() || undefined;
+  } catch {
+    // Une entité hors de l'Unicode : l'erreur de fromCodePoint citerait un bout de la valeur.
+    return undefined;
+  }
 }
+
+/** Le plafond de lecture d'attributes.xml : 1 Mio. */
+export const ATTRIBUTS_MAX = 1024 * 1024;
 
 /**
  * `attributsDefaut` : le chemin du jeu quand config.local.json n'en donne pas. Seule la

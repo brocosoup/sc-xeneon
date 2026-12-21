@@ -47,19 +47,45 @@ const { values } = lireArguments({
 });
 
 // L'exe installé : sa configuration locale et son journal dans %APPDATA%\sc-xeneon (#36).
-// Le journal reprend la console, qui ne montre jamais ni passphrase ni jeton.
-if (app.isPackaged) {
+if (app.isPackaged) process.env.SC_XENEON_DOSSIER_LOCAL = app.getPath('userData');
+
+let journal: fs.WriteStream | undefined;
+
+/**
+ * Le journal de l'exe reprend la console, qui ne montre jamais ni passphrase ni jeton.
+ * Ouvert une fois le verrou d'instance pris : un second lancement ne vide pas celui de la
+ * première. Une erreur d'écriture (disque plein, fichier verrouillé) le coupe sans faire
+ * tomber l'appli.
+ */
+function ouvrirJournal(): void {
+  if (!app.isPackaged) return;
   const dossier = app.getPath('userData');
   fs.mkdirSync(dossier, { recursive: true });
-  process.env.SC_XENEON_DOSSIER_LOCAL = dossier;
-  const journal = fs.createWriteStream(path.join(dossier, 'sc-xeneon.log'), { flags: 'w' });
+  const flux = fs.createWriteStream(path.join(dossier, 'sc-xeneon.log'), { flags: 'w' });
+  flux.on('error', () => {
+    if (journal === flux) journal = undefined;
+  });
+  journal = flux;
   for (const nom of ['log', 'error'] as const) {
     const avant = console[nom].bind(console);
     console[nom] = (...a: unknown[]) => {
-      journal.write(`${new Date().toISOString()} ${a.map(String).join(' ')}\n`);
+      journal?.write(`${new Date().toISOString()} ${a.map(String).join(' ')}\n`);
       avant(...a);
     };
   }
+}
+
+/** Vide le journal avant la sortie : app.exit n'attend aucune écriture en cours. */
+function fermerJournal(fin: () => void): void {
+  const flux = journal;
+  journal = undefined;
+  if (!flux || flux.destroyed) return fin();
+  let fait = false;
+  const une = () => {
+    if (!fait) (fait = true), fin();
+  };
+  flux.end(une);
+  setTimeout(une, 2000).unref();
 }
 
 const LARGEUR = 2560;
@@ -152,8 +178,8 @@ function poserIcone(bulle = 'sc-xeneon', menu?: Electron.MenuItemConstructorOpti
   icone.on('double-click', amenerDevant);
   icone.setContextMenu(
     Menu.buildFromTemplate(menu ?? [
-      { label: 'Afficher sc-xeneon', click: amenerDevant },
-      { label: 'Quitter sc-xeneon', click: () => app.quit() },
+      { label: 'Show sc-xeneon', click: amenerDevant },
+      { label: 'Quit sc-xeneon', click: () => app.quit() },
     ]),
   );
 }
@@ -164,20 +190,22 @@ function poserIcone(bulle = 'sc-xeneon', menu?: Electron.MenuItemConstructorOpti
  */
 async function demarrerPontReseau(): Promise<void> {
   try {
+    // Les deux à la fois n'ont pas de sens : ce PC serait le jeu et l'écran d'un autre jeu.
+    if (values.distant === true) throw new Error('--distant et --pont-reseau ne vont pas ensemble : un raccourci, un rôle');
     lance = await lancerPont({ simulation: values.simu === true, reseau: true });
   } catch (e) {
     const message = (e as Error).message;
     console.error(`Démarrage impossible : ${message}`);
-    dialog.showErrorBox('sc-xeneon — pont réseau', message);
+    dialog.showErrorBox('sc-xeneon — game PC bridge', message);
     app.quit();
     return;
   }
   for (const ligne of lance.journal) console.log(ligne);
   const ou = `ws://${lance.hote}:${lance.port}`;
   console.log(`pont réseau : ${ou}, jeton de ${fichierLocal()} (non affiché)`);
-  poserIcone(`sc-xeneon — pont réseau, ${ou}`, [
-    { label: `À l'écoute sur ${ou}`, enabled: false },
-    { label: 'Quitter le pont', click: () => app.quit() },
+  poserIcone(`sc-xeneon — game PC bridge, ${ou}`, [
+    { label: `Listening on ${ou}`, enabled: false },
+    { label: 'Stop the bridge', click: () => app.quit() },
   ]);
 }
 
@@ -276,19 +304,29 @@ if (!app.requestSingleInstanceLock()) {
   console.error('sc-xeneon tourne déjà.');
   app.quit();
 } else {
+  ouvrirJournal();
   app.whenReady().then(demarrer).catch((e: unknown) => {
     console.error(`Démarrage impossible : ${(e as Error).message}`);
     app.quit();
   });
   app.on('window-all-closed', () => app.quit());
+  let sortie = false;
   app.on('will-quit', (e) => {
-    if (!lance) return;
+    if (sortie) return;
+    sortie = true;
     e.preventDefault();
     const l = lance;
     lance = undefined;
     // app.exit, pas app.quit : un second app.quit, après un will-quit empêché, est ignoré
     // (mesuré : jeu réel, plus aucun événement après lui) et l'appli restait en mémoire,
-    // icône de notification comprise (#36). Le nettoyage est fait : on sort.
-    void l.arreter().finally(() => app.exit(0));
+    // icône de notification comprise (#36). app.exit saute le reste de la fermeture
+    // d'Electron : l'icône est retirée et le journal vidé ici, avant.
+    void (l ? l.arreter() : Promise.resolve())
+      .catch((err: unknown) => console.error(`Arrêt : ${(err as Error).message}`))
+      .finally(() => {
+        icone?.destroy();
+        icone = undefined;
+        fermerJournal(() => app.exit(0));
+      });
   });
 }

@@ -141,7 +141,7 @@ export class ConnexionTelemetrie extends EventEmitter<Evenements> {
    */
   metadonnees(): { md: grpc.Metadata } | { raison: string } {
     const p = this.options.passphrase;
-    if (!p) return { raison: 'aucune passphrase : SC_TELEMETRY_PASSPHRASE ou config/config.local.json' };
+    if (!p) return { raison: 'aucune passphrase : ni SC_TELEMETRY_PASSPHRASE, ni config.local.json, ni attributes.xml du jeu' };
     const refus = verifierPassphrase(p);
     if (refus) return { raison: `passphrase inutilisable : ${refus}` };
     const md = new grpc.Metadata();

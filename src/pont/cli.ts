@@ -96,7 +96,7 @@ const arreterSurveillance = simulation
   ? () => {}
   : surveillerPassphrase(
       (p) => {
-        console.log(`[${heure()}] config.local.json modifié : passphrase rechargée`);
+        console.log(`[${heure()}] config.local.json ou attributes.xml modifié : passphrase rechargée`);
         connexion.changerPassphrase(p);
       },
       (m) => console.error(`[${heure()}] ${m}`),

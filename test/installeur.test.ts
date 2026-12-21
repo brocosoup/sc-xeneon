@@ -4,8 +4,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { chargerConfig, lirePassphraseJeu } from '../src/pont/config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ATTRIBUTS_MAX, chargerConfig, lirePassphraseJeu } from '../src/pont/config';
+import { surveillerPassphrase } from '../src/pont/surveillance-config';
 
 const dossiers: string[] = [];
 function dossier(fichiers: Record<string, string | object> = {}): string {
@@ -39,6 +40,30 @@ describe('la passphrase lue dans le jeu', () => {
     expect(lirePassphraseJeu(path.join(d, 'sans.xml'))).toBeUndefined();
     expect(lirePassphraseJeu(path.join(d, 'nulle-part.xml'))).toBeUndefined();
   });
+
+  it('une entité hors de l’Unicode : rien, et aucune erreur qui citerait la valeur', () => {
+    const d = dossier({ 'a.xml': attributs('secret&#99999999;') });
+    expect(() => lirePassphraseJeu(path.join(d, 'a.xml'))).not.toThrow();
+    expect(lirePassphraseJeu(path.join(d, 'a.xml'))).toBeUndefined();
+  });
+
+  it('guillemets simples, commentaire écarté, data-name ignoré', () => {
+    const d = dossier({
+      'a.xml':
+        "<Attributes><!-- <Attr name=\"GameTelemetryPassphrase\" value=\"vieille\"/> -->\n" +
+        '<Attr data-name="GameTelemetryPassphrase" value="leurre"/>\n' +
+        "<Attr data-value='leurre' name='GameTelemetryPassphrase' value='la-bonne'/></Attributes>",
+    });
+    expect(lirePassphraseJeu(path.join(d, 'a.xml'))).toBe('la-bonne');
+  });
+
+  it('UTF-16 avec BOM se lit ; au-delà du plafond, le fichier n’est pas lu', () => {
+    const d = dossier();
+    fs.writeFileSync(path.join(d, 'u16.xml'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(attributs('en-utf16'), 'utf16le')]));
+    expect(lirePassphraseJeu(path.join(d, 'u16.xml'))).toBe('en-utf16');
+    fs.writeFileSync(path.join(d, 'gros.xml'), attributs('trop-loin') + ' '.repeat(ATTRIBUTS_MAX));
+    expect(lirePassphraseJeu(path.join(d, 'gros.xml'))).toBeUndefined();
+  });
 });
 
 describe('l’ordre des sources', () => {
@@ -58,8 +83,10 @@ describe('l’ordre des sources', () => {
   });
 
   it('le chemin du jeu par défaut ne sert que si config.local.json n’en donne pas', () => {
-    const jeu = path.join(dossier({ 'attributes.xml': attributs('defaut') }), 'attributes.xml');
-    expect(chargerConfig({}, dossier(), jeu)).toMatchObject({ passphrase: 'defaut', attributs: jeu });
+    const defaut = path.join(dossier({ 'attributes.xml': attributs('defaut') }), 'attributes.xml');
+    const ptu = path.join(dossier({ 'attributes.xml': attributs('du-ptu') }), 'attributes.xml');
+    expect(chargerConfig({}, dossier(), defaut)).toMatchObject({ passphrase: 'defaut', attributs: defaut });
+    expect(chargerConfig({}, dossier({ 'config.local.json': { jeu: { attributs: ptu } } }), defaut)).toMatchObject({ passphrase: 'du-ptu', attributs: ptu });
   });
 });
 
@@ -69,5 +96,55 @@ describe('le dossier de config.local.json', () => {
     const appdata = dossier({ 'config.local.json': { passphrase: 'appdata', relanceApresFigeMs: 99 } });
     const c = chargerConfig({ SC_XENEON_DOSSIER_LOCAL: appdata }, paquet);
     expect(c).toMatchObject({ passphrase: 'appdata', figeApresMs: 1234, relanceApresFigeMs: 99 });
+  });
+});
+
+describe('la surveillance suit le chemin du jeu', () => {
+  // SC_XENEON_DOSSIER_LOCAL pointe un dossier de test : ni le config.local.json du dépôt ni,
+  // puisque chaque config de test donne `jeu.attributs`, l'attributes.xml de la machine.
+  const arrets: Array<() => void> = [];
+  afterEach(() => {
+    for (const a of arrets.splice(0)) a();
+    vi.unstubAllEnvs();
+  });
+
+  function suivre(local: string) {
+    vi.stubEnv('SC_XENEON_DOSSIER_LOCAL', local);
+    vi.stubEnv('SC_TELEMETRY_PASSPHRASE', '');
+    const recues: Array<string | undefined> = [];
+    const erreurs: string[] = [];
+    arrets.push(surveillerPassphrase((p) => recues.push(p), (m) => erreurs.push(m), 50));
+    return { recues, erreurs };
+  }
+  const attendre = async (vrai: () => boolean) => {
+    for (let i = 0; i < 100 && !vrai(); i++) await new Promise((r) => setTimeout(r, 50));
+    expect(vrai()).toBe(true);
+  };
+
+  it('un jeu.attributs qui change met le nouveau fichier sous surveillance, et lâche l’ancien', async () => {
+    const a = path.join(dossier({ 'attributes.xml': attributs('passe-a') }), 'attributes.xml');
+    const b = path.join(dossier({ 'attributes.xml': attributs('passe-b') }), 'attributes.xml');
+    const local = dossier({ 'config.local.json': { jeu: { attributs: a } } });
+    const { recues } = suivre(local);
+    await new Promise((r) => setTimeout(r, 150));
+    fs.writeFileSync(path.join(local, 'config.local.json'), JSON.stringify({ jeu: { attributs: b } }));
+    await attendre(() => recues.includes('passe-b'));
+    fs.writeFileSync(b, attributs('passe-c'));
+    await attendre(() => recues.includes('passe-c'));
+    const avant = recues.length;
+    fs.writeFileSync(a, attributs('passe-z'));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(recues.length).toBe(avant);
+  });
+
+  it('un config.local.json illisible au départ, puis corrigé, remet le jeu sous surveillance', async () => {
+    const a = path.join(dossier({ 'attributes.xml': attributs('passe-a') }), 'attributes.xml');
+    const local = dossier({ 'config.local.json': '{ pas du json' });
+    const { recues } = suivre(local);
+    await new Promise((r) => setTimeout(r, 150));
+    fs.writeFileSync(path.join(local, 'config.local.json'), JSON.stringify({ jeu: { attributs: a } }));
+    await attendre(() => recues.includes('passe-a'));
+    fs.writeFileSync(a, attributs('passe-a2'));
+    await attendre(() => recues.includes('passe-a2'));
   });
 });

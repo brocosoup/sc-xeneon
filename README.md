@@ -57,7 +57,7 @@ Rien à faire, le plus souvent : le pont la lit dans le jeu (#36). La passphrase
    $env:SC_TELEMETRY_PASSPHRASE = '<ta passphrase>'
    npm run pont
    ```
-2. Fichier `config/config.local.json`, ignoré par git :
+2. Fichier `config/config.local.json`, ignoré par git. Pour l'exe installé, ce fichier et tous ceux que ce README nomme `config/config.local.json` sont `%APPDATA%\sc-xeneon\config.local.json` (voir « L'installeur ») :
    ```json
    { "passphrase": "<ta passphrase>" }
    ```
@@ -118,7 +118,7 @@ Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui do
 
 `--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre.
 
-La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quitter sc-xeneon ».
+La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quit sc-xeneon ».
 
 L'écran affiche :
 - à gauche, les modes (à pied, vol, minage, récupération). Le combat n'a plus de page à lui : aux canons, aux missiles ou en tourelle, l'écran montre le vol, qui porte les commandes de combat (voir « Le combat »). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;
@@ -286,12 +286,12 @@ Le jeu tourne sur un PC, le Xeneon est branché sur un autre, sur le même LAN (
    ```json
    { "reseau": { "ecoute": "192.168.1.61", "jeton": "<le jeton>" } }
    ```
-   Puis `npm run pont:reseau`, ou `npm run pont:reseau '--' --simu` pour le faux jeu, ou le raccourci « sc-xeneon (game PC bridge) » de l'installeur : sans fenêtre, une icône de notification dit où il écoute, et son menu l'arrête. Le pont écoute sur cette adresse, port 2953, et plus sur `127.0.0.1`. La passphrase se règle comme d'habitude sur ce PC.
+   Puis `npm run pont:reseau`, ou `npm run pont:reseau '--' --simu` pour le faux jeu, ou le raccourci « sc-xeneon (game PC bridge) » de l'installeur : sans fenêtre, une icône de notification dit où il écoute, et son menu l'arrête (« Stop the bridge »). Le pont écoute sur cette adresse, port 2953, et plus sur `127.0.0.1`. La passphrase se règle comme d'habitude sur ce PC.
 3. **PC de l'écran**, `config/config.local.json` : l'IPv4 du PC du jeu et le même jeton.
    ```json
    { "distant": { "hote": "192.168.1.61", "jeton": "<le jeton>" } }
    ```
-   Puis `npm run app '--' --distant`, ou le raccourci « sc-xeneon (remote game) » de l'installeur. L'appli ne lance aucun pont : elle se branche à celui du PC du jeu. Sans `--distant`, elle reste locale même si `distant` est posé : un même PC peut servir les deux.
+   Puis `npm run app '--' --distant`, ou le raccourci « sc-xeneon (remote game) » de l'installeur. L'appli ne lance aucun pont : elle se branche à celui du PC du jeu. Sans `--distant`, elle reste locale même si `distant` est posé : un même PC peut servir dans l'un ou l'autre rôle, pas dans les deux à la fois, car une seule instance de l'appli tourne.
 
 Ce que garde le mode réseau :
 - **une seule adresse d'écoute**, une IPv4 privée (10.x, 172.16–31.x, 192.168.x) que porte une interface du PC. Jamais `0.0.0.0` : ni Tailscale, ni IPv6, ni un VPN ne sont ouverts. Le port est fixe, 2953. La CSP de la page ne permet un autre hôte que la boucle que sur ce port, mais elle ne sait pas distinguer une adresse privée d'une adresse publique : c'est la page qui refuse tout hôte hors des plages privées, avant d'ouvrir le WebSocket ;
@@ -329,7 +329,7 @@ L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans
 Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 
 - **Configuration** : dans l'exe, `config.local.json` vit dans `%APPDATA%\sc-xeneon`. L'exe est en lecture seule. La passphrase se lit dans le jeu, comme ailleurs. `boutons.json` est embarqué : le modifier reste un travail de dépôt, suivi d'un `npm run dist`.
-- **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton.
+- **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois.
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.
@@ -385,7 +385,7 @@ Les tests branchent le pont sur le faux jeu. Ils couvrent :
   - l'auxiliaire réel démarre et refuse quand le jeu n'est pas au premier plan, sans jamais rien taper pendant les tests ;
 - le combat (#28) : plus de mode combat, et une ancienne page `combat` est ignorée avec un avertissement ; canons, missiles et tourelle montrent le vol ; les touches du groupe Combat et des armes à main sont celles relevées dans le jeu ; aucun raccourci ne clique ; une page en grille tient en cinq groupes de huit boutons au plus ;
 - la page à pied (#30) : aucun bouton sans action, touche ou vue ; Pit menu retiré (#32) ; `vue` exclut l'action et le raccourci ; la molette s'écrit et part sous la forme d'un cran, et l'auxiliaire réel la refuse comme une touche sans le jeu au premier plan ; un clic de souris n'a pas de nom ;
-- l'exe (#36) : la passphrase se lit dans `attributes.xml`, entités décodées, et l'ordre des attributs n'y fait rien. Absente, vide ou sans fichier, il n'y en a pas. L'environnement prime, puis `config.local.json`, puis le jeu. Un dossier de test ne lit jamais le jeu de la machine. `SC_XENEON_DOSSIER_LOCAL` déplace `config.local.json`, sans toucher aux valeurs par défaut embarquées ;
+- l'exe (#36) : la passphrase se lit dans `attributes.xml`, entités décodées, et l'ordre des attributs n'y fait rien ; guillemets simples et UTF-16 se lisent, un commentaire ou un `data-name` ne trompe pas. Absente, vide, sans fichier, trop gros, ou une entité hors de l'Unicode : il n'y en a pas, et rien n'est levé. Le chemin de `config.local.json` passe devant celui par défaut, et la surveillance suit un chemin qui change, même après un `config.local.json` d'abord illisible. L'environnement prime, puis `config.local.json`, puis le jeu. Un dossier de test ne lit jamais le jeu de la machine. `SC_XENEON_DOSSIER_LOCAL` déplace `config.local.json`, sans toucher aux valeurs par défaut embarquées ;
 - le mode réseau (#33) : seules les IPv4 privées passent, jamais `0.0.0.0` ; un jeton court est refusé sans être cité ; `reseau` et `distant` ne se lisent que dans `config.local.json` ; une vraie écoute sur l'adresse du LAN de la machine sert le bon jeton, rend `401` au mauvais, et la boucle ne répond plus ;
 - les infos :
   - chaque champ du catalogue suit un chemin des `.proto`, d'un type qui va avec son affichage, et son `optional` est le bon ;

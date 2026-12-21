@@ -215,7 +215,7 @@
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
             { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "champ": "portes", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
             { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "champ": "verrous", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
-            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "carburant_qt" },
+            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" },
             { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
             { "libelle": "QT mode", "icone": "quantum", "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } }
           ]

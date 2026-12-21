@@ -118,7 +118,7 @@ Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui do
 
 `--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre.
 
-La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quit sc-xeneon ».
+La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quit sc-xeneon ». Sans Xeneon, elle s'ouvre en fenêtre sur l'écran principal et reste au-dessus des autres fenêtres, toujours sans prendre le focus : rien ne peut la recouvrir, et on la déplace par sa barre de titre (#38).
 
 L'écran affiche :
 - à gauche, les modes (à pied, vol, minage, récupération). Le combat n'a plus de page à lui : aux canons, aux missiles ou en tourelle, l'écran montre le vol, qui porte les commandes de combat (voir « Le combat »). Le mode suit la télémétrie (« AUTO »). Toucher un mode le fixe ; le toucher à nouveau rend l'automatique. Le changement de mode ne touche que l'affichage ;

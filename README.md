@@ -148,6 +148,7 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - `note` : texte libre ;
 - `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;
 - `maintien_ms` avec un `raccourci` : la combinaison reste enfoncée ce temps-là, 2 s au plus, pour une touche que le jeu veut maintenue. Holster, à pied, tient `r` 700 ms : R tapé recharge, R maintenu range l'arme. Exit seat, en vol, tient `y` 1 s (#44) ;
+- Jump point, en vol, tape `ralt+j`. Le jeu n'a aucune touche de clavier pour activer un point de saut (souris et joystick seulement) : il faut lier « Jump request » à Alt droit + J dans les réglages du jeu, sans quoi le bouton ne fait rien (#44) ;
 - `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier » ;
 - `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"carburant_qt"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé ;
 - `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu.

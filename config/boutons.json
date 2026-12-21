@@ -242,7 +242,8 @@
             { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
             { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
             { "libelle": "Proximity", "icone": "proximite", "action": "v_ifcs_proximity_assist_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_proximity_assist", "type": "disponibilite" } },
-            { "libelle": "Grav comp", "icone": "gravite", "action": "v_ifcs_gravity_compensation_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_gravity_compensation", "type": "disponibilite" } }
+            { "libelle": "Grav comp", "icone": "gravite", "action": "v_ifcs_gravity_compensation_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_gravity_compensation", "type": "disponibilite" } },
+            { "libelle": "Jump point", "icone": "quantum", "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" }
           ]
         },
         {
@@ -254,7 +255,7 @@
             { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
             { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
             { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
-            { "libelle": "Exit seat", "icone": "siege", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" }
+            { "libelle": "Exit seat", "icone": "porte", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" }
           ]
         },
         {

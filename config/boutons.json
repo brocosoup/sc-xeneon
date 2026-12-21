@@ -253,7 +253,8 @@
             { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
             { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
             { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
+            { "libelle": "Exit seat", "icone": "siege", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" }
           ]
         },
         {

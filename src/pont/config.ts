@@ -123,6 +123,15 @@ export function adressesLocales(): string[] {
 /** Cartes qui portent une IPv4 privée sans être le LAN : WSL, Docker, machines virtuelles, VPN. */
 const CARTE_VIRTUELLE = /vEthernet|WSL|Hyper-V|Docker|VirtualBox|VMware|Loopback|Tailscale|ZeroTier|WireGuard|Bluetooth/i;
 
+/** Les IPv4 privées des cartes réelles de cette machine : ce que le lanceur propose (#50). */
+export function adressesLan(interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()): string[] {
+  return Object.entries(interfaces)
+    .filter(([nom]) => !CARTE_VIRTUELLE.test(nom))
+    .flatMap(([, liste]) => liste ?? [])
+    .filter((i) => i.family === 'IPv4' && !i.internal && estIPv4Privee(i.address))
+    .map((i) => i.address);
+}
+
 /**
  * L'adresse du LAN quand `reseau` n'en nomme pas (#40) : la seule IPv4 privée d'une carte
  * réelle. Aucune, ou plusieurs : une erreur qui les nomme, plutôt qu'un choix au hasard.
@@ -130,11 +139,7 @@ const CARTE_VIRTUELLE = /vEthernet|WSL|Hyper-V|Docker|VirtualBox|VMware|Loopback
 export function choisirAdresseLan(
   interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces(),
 ): { adresse: string } | { erreur: string } {
-  const candidates = Object.entries(interfaces)
-    .filter(([nom]) => !CARTE_VIRTUELLE.test(nom))
-    .flatMap(([, liste]) => liste ?? [])
-    .filter((i) => i.family === 'IPv4' && !i.internal && estIPv4Privee(i.address))
-    .map((i) => i.address);
+  const candidates = adressesLan(interfaces);
   if (candidates.length === 1) return { adresse: candidates[0]! };
   if (candidates.length === 0) return { erreur: 'aucune adresse de LAN sur cette machine (IPv4 privée, carte réelle)' };
   return { erreur: `plusieurs adresses de LAN (${candidates.join(', ')}) : en nommer une dans « reseau.ecoute » de config.local.json` };

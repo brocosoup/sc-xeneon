@@ -22,6 +22,9 @@
 // premier plan. Sans cela, chaque appui sortirait le jeu du premier plan, et un raccourci
 // clavier (#8) n'aurait plus où aller. Une telle fenêtre sort de la barre des tâches et
 // ne reçoit pas Alt+F4 : on la quitte par son icône dans la zone de notification.
+//
+// Sans Xeneon, la fenêtre s'ouvre sur l'écran principal et reste au-dessus des autres (#38) :
+// un clic ne pouvant pas la ramener devant, Chrome ou le jeu la recouvraient pour de bon.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,6 +121,8 @@ let lance: PontLance | undefined;
 /** Gardée ici : une icône que plus rien ne référence disparaît de la zone de notification. */
 let icone: Tray | undefined;
 let principale: BrowserWindow | undefined;
+/** Sans Xeneon, la fenêtre reste au-dessus des autres (#38) ; sur le Xeneon, rien ne la recouvre. */
+let toujoursDessus = false;
 
 /**
  * Ramène la fenêtre devant sans lui donner le focus (#20) : sans bouton dans la barre des
@@ -130,7 +135,7 @@ function amenerDevant(): void {
   if (f.isMinimized()) f.restore();
   f.showInactive();
   f.setAlwaysOnTop(true);
-  f.setAlwaysOnTop(false);
+  if (!toujoursDessus) f.setAlwaysOnTop(false);
 }
 
 /**
@@ -243,6 +248,8 @@ async function demarrer(): Promise<void> {
   console.log(`affichage : ${pourquoi}`);
 
   const pleinEcran = ecran !== null && values.fenetre !== true && !values.capture;
+  // Une capture de banc ne passe pas devant les fenêtres de l'utilisateur.
+  toujoursDessus = ecran === null && !values.capture;
   const cadre = ecran?.bounds ?? screen.getPrimaryDisplay().workArea;
   const fenetre = new BrowserWindow({
     x: cadre.x,
@@ -266,6 +273,8 @@ async function demarrer(): Promise<void> {
     },
   });
   principale = fenetre;
+  // Au-dessus sans prendre le focus : le jeu garde le clavier et les raccourcis (#8) partent.
+  if (toujoursDessus) fenetre.setAlwaysOnTop(true);
   if (!pleinEcran) permettreGlisser(fenetre);
   // La page ne navigue nulle part et n'ouvre aucune fenêtre.
   fenetre.webContents.on('will-navigate', (e) => e.preventDefault());

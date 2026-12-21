@@ -297,7 +297,11 @@ function relancer(role: Role): void {
  * affiché : « Copy URL » le met au presse-papiers, rien n'en va au journal.
  */
 function ouvrirLanceur(): void {
-  if (fenetreLanceur && !fenetreLanceur.isDestroyed()) return fenetreLanceur.show();
+  if (fenetreLanceur && !fenetreLanceur.isDestroyed()) {
+    fenetreLanceur.show();
+    fenetreLanceur.focus();
+    return;
+  }
   const dossier = dossierLocal();
   const fichier = fichierLocal();
   const f = new BrowserWindow({

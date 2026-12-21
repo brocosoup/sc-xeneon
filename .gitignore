@@ -7,6 +7,7 @@ src/genere/
 
 # Configuration locale : peut porter la passphrase de télémétrie. Le glob compte plus que le nom.
 config/*.local.json
+config/*.local.json.tmp
 *.env
 .env*
 

@@ -61,9 +61,22 @@ export function lireLocal(fichier: string): { local: Local } | { erreur: string 
   return { erreur: 'The settings file is not valid JSON: fix it or delete it.' };
 }
 
+/** Écrit à côté puis renomme : un arrêt en cours d'écriture ne laisse pas un fichier tronqué. */
 function ecrireLocal(fichier: string, local: Local): void {
   fs.mkdirSync(path.dirname(fichier), { recursive: true });
-  fs.writeFileSync(fichier, `${JSON.stringify(local, null, 2)}\n`);
+  const provisoire = `${fichier}.tmp`;
+  fs.writeFileSync(provisoire, `${JSON.stringify(local, null, 2)}\n`);
+  fs.renameSync(provisoire, fichier);
+}
+
+/**
+ * Ce qui peut revenir dans le champ « Bridge IP » après un refus : une forme d'adresse,
+ * rien d'autre. L'URL collée porte le jeton, et un jeton collé dans le mauvais champ en
+ * est un : ni l'un ni l'autre ne se réaffiche.
+ */
+export function saisieAffichable(hote: string): string {
+  const h = lireCollage(hote).hote;
+  return /^[0-9.]{1,15}$/.test(h) ? h : '';
 }
 
 const objet = (v: unknown): Local => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Local) : {});
@@ -120,7 +133,7 @@ export function construireVue(
     adresses,
     ecoute: adresses.includes(voulue) ? voulue : (adresses[0] ?? ''),
     jetonPont: jetonValide(reseau.jeton),
-    hote: saisie.hote ?? (typeof distant.hote === 'string' && estIPv4Privee(distant.hote) ? distant.hote : ''),
+    hote: saisie.hote !== undefined ? saisieAffichable(saisie.hote) : typeof distant.hote === 'string' && estIPv4Privee(distant.hote) ? distant.hote : '',
     jetonDistant: jetonValide(distant.jeton),
     message: message ?? ('erreur' in lu ? { texte: lu.erreur, erreur: true } : undefined),
   };

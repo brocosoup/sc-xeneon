@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chargerConfig } from '../src/pont/config';
-import { appliquer, argumentsRelance, construireVue, dernierRole, htmlLanceur, lireCollage, lireDemande, ORIGINE_LANCEUR, retenirRole, veutLanceur, type Demande } from '../src/pont/lanceur';
+import { appliquer, argumentsRelance, construireVue, saisieAffichable, dernierRole, htmlLanceur, lireCollage, lireDemande, ORIGINE_LANCEUR, retenirRole, veutLanceur, type Demande } from '../src/pont/lanceur';
 
 const JETON = 'a'.repeat(40);
 const AUTRE = 'b'.repeat(40);
@@ -146,9 +146,44 @@ describe('la page', () => {
     expect(html).not.toMatch(/<script/i);
   });
 
+  it("après un refus, ni l'URL collée ni un jeton collé dans « Bridge IP » ne reviennent dans la page", () => {
+    const court = 'x'.repeat(12);
+    const saisies = [
+      `http://8.8.8.8:2953/?jeton=${JETON}`, // adresse publique : refusée, l'URL porte un jeton valide
+      `http://192.168.1.61:2953/?jeton=${court}`, // jeton trop court dans l'URL
+      JETON, // le jeton collé dans le mauvais champ
+      `192.168.1.61/?jeton=${JETON}`,
+    ];
+    for (const hote of saisies) {
+      const d = demande({ role: 'distant', hote });
+      const r = appliquer(d, fichier, LAN);
+      expect(r.ok, hote).toBe(false);
+      const html = htmlLanceur(construireVue(fichier, LAN, d.role, { ecoute: d.ecoute, hote: d.hote }, { texte: r.ok ? '' : r.erreur, erreur: true }));
+      expect(html, hote).not.toContain(JETON);
+      expect(html, hote).not.toContain(court);
+      expect(html, hote).not.toContain('jeton=');
+    }
+    // Sur le chemin du pont aussi : New et Copy URL rendent la saisie telle quelle.
+    const copie = appliquer(demande({ geste: 'copier', ecoute: LAN[0], hote: `http://192.168.1.70:2953/?jeton=${AUTRE}` }), fichier, LAN, () => JETON);
+    expect(copie.ok).toBe(true);
+    const html = htmlLanceur(construireVue(fichier, LAN, 'pont', copie.ok ? copie.saisie : {}, { texte: 'x', erreur: false }));
+    expect(html).not.toContain(AUTRE);
+    expect(html).not.toContain(JETON);
+    expect(html).toContain('value="192.168.1.70"');
+    // Une adresse simplement fausse revient, pour être corrigée.
+    expect(saisieAffichable('8.8.8.8')).toBe('8.8.8.8');
+    expect(saisieAffichable('pc-du-jeu')).toBe('');
+  });
+
+  it("l'écriture passe par un fichier provisoire, qui ne reste pas", () => {
+    appliquer(demande({ role: 'pont', ecoute: LAN[0] }), fichier, LAN, () => JETON);
+    expect(fs.readdirSync(dossier)).toEqual(['config.local.json']);
+  });
+
   it('une saisie refusée revient échappée, et une adresse enregistrée que la machine ne porte plus cède à la première du LAN', () => {
     fs.writeFileSync(fichier, JSON.stringify({ reseau: { ecoute: '192.168.1.5', jeton: JETON } }));
     const vue = construireVue(fichier, LAN, 'distant', { hote: '"><b>x' }, { texte: 'a <b> c', erreur: true });
+    expect(vue.hote).toBe('');
     expect(vue.ecoute).toBe(LAN[0]);
     const html = htmlLanceur(vue);
     expect(html).not.toContain('<b>');

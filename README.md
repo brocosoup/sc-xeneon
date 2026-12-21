@@ -352,7 +352,7 @@ Elle n'écrit que `reseau` et `distant` dans `config.local.json`, garde le reste
 La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un formulaire que la coquille intercepte avant toute requête. Les règles du mode réseau y valent telles quelles : IPv4 privées seulement, jamais `0.0.0.0`, aucun jeton affiché ni journalisé. La passphrase du jeu n'y entre pas.
 
 - **Configuration** : dans l'exe, `config.local.json` vit dans `%APPDATA%\sc-xeneon`. L'exe est en lecture seule. La passphrase se lit dans le jeu, comme ailleurs. `boutons.json` est embarqué : le modifier reste un travail de dépôt, suivi d'un `npm run dist`.
-- **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois.
+- **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois. S'il demandait la fenêtre de lancement (le raccourci « sc-xeneon », ou `--lanceur`), c'est l'instance qui tourne qui l'ouvre (#50).
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.

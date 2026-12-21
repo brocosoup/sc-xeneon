@@ -177,13 +177,18 @@ function permettreGlisser(f: BrowserWindow): void {
   });
 }
 
-/** L'icône de l'appli en `cote` pixels, dans l'ordre d'octets qu'attend createFromBitmap. */
+/**
+ * L'icône de l'appli en `cote` pixels, comme l'attend createFromBitmap : BGRA, couleurs
+ * prémultipliées par l'opacité. Sans la prémultiplication, les bords lissés virent au jaune.
+ */
 function bitmapIcone(cote: number): Buffer {
-  const pixels = Buffer.from(dessinerIcone(cote)); // RGBA
+  const pixels = Buffer.from(dessinerIcone(cote)); // RGBA, opacité à part
   for (let i = 0; i < pixels.length; i += 4) {
+    const a = pixels[i + 3]! / 255;
     const r = pixels[i]!;
-    pixels[i] = pixels[i + 2]!;
-    pixels[i + 2] = r; // BGRA
+    pixels[i] = Math.round(pixels[i + 2]! * a);
+    pixels[i + 1] = Math.round(pixels[i + 1]! * a);
+    pixels[i + 2] = Math.round(r * a);
   }
   return pixels;
 }

@@ -83,17 +83,24 @@ export class ServeurInterface extends EventEmitter<Evenements> {
     } catch {
       return finir(400, 'Bad Request');
     }
+    // Un octet nul ferait lever fs.readFile hors de son rappel.
+    if (chemin.includes('\0')) return finir(400, 'Bad Request');
     if (chemin.endsWith('/')) chemin += 'index.html';
     const fichier = path.join(this.dossierPage, chemin);
     const relatif = path.relative(this.dossierPage, fichier);
     const type = TYPES[path.extname(fichier).toLowerCase()];
     // Rien hors du dossier de la page, et rien d'autre que ce qu'une page contient.
     if (!type || relatif.startsWith('..') || path.isAbsolute(relatif)) return finir(404, 'Not Found');
-    fs.readFile(fichier, (e, octets) => {
-      if (e) return finir(404, 'Not Found');
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-      res.end(req.method === 'HEAD' ? undefined : octets);
-    });
+    try {
+      fs.readFile(fichier, (e, octets) => {
+        if (e) return finir(404, 'Not Found');
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        res.end(req.method === 'HEAD' ? undefined : octets);
+      });
+    } catch {
+      // Un chemin que Node refuse d'emblée : une requête ne fait jamais tomber le pont.
+      finir(404, 'Not Found');
+    }
   }
 
   /** Rend le port d'écoute (utile avec 0, un port libre). */
@@ -111,12 +118,18 @@ export class ServeurInterface extends EventEmitter<Evenements> {
           rappel(bon, bon ? undefined : 401);
         },
       });
+      // ws réémet sur le WebSocketServer toute erreur du serveur HTTP : sans écouteur ici,
+      // un port pris lèverait une exception au lieu de rendre l'erreur de démarrage.
+      let demarre = false;
+      serveur.on('error', (e) => {
+        if (demarre) console.error(`WebSocket : ${e.message}`);
+      });
       ecoute.once('error', ko);
       ecoute.once('listening', () => {
         ecoute.off('error', ko);
+        demarre = true;
         // Après le démarrage, une erreur du serveur ne doit pas faire tomber le pont.
-        ecoute.on('error', (e) => console.error(`serveur : ${e.message}`));
-        serveur.on('error', (e) => console.error(`WebSocket : ${e.message}`));
+        ecoute.on('error', () => {});
         const adresse = ecoute.address();
         ok(typeof adresse === 'object' && adresse ? adresse.port : port);
       });

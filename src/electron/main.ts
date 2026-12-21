@@ -196,9 +196,11 @@ let fenetreLien: BrowserWindow | undefined;
 /**
  * Le QR code de la page, pour un téléphone ou une tablette du LAN (#40). L'adresse porte le
  * jeton : la fenêtre est exclue des captures d'écran (OBS, partage d'écran), et rien n'en
- * est écrit au journal. Elle ne s'ouvre que sur demande, par le menu de l'icône.
+ * est écrit au journal. Elle s'ouvre par le menu de l'icône, et d'elle-même au lancement
+ * quand le jeton vient d'être tiré : sans elle, ce jeton ne servirait à rien. `actif` faux :
+ * elle s'affiche sans prendre le focus au jeu.
  */
-function montrerLien(lien: string, hote: string): void {
+function montrerLien(lien: string, hote: string, actif = true): void {
   if (fenetreLien && !fenetreLien.isDestroyed()) return fenetreLien.show();
   const qr = qrcode(0, 'M');
   qr.addData(lien);
@@ -216,12 +218,16 @@ ${qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true })}
     minimizable: false,
     maximizable: false,
     alwaysOnTop: true,
+    show: false,
     autoHideMenuBar: true,
     backgroundColor: '#0b0d10',
     title: 'sc-xeneon — phone or tablet',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false },
   });
+  // Posée avant tout affichage : la fenêtre n'est jamais visible d'une capture.
   f.setContentProtection(true);
+  if (actif) f.show();
+  else f.showInactive();
   f.webContents.on('will-navigate', (e) => e.preventDefault());
   f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   f.on('closed', () => (fenetreLien = undefined));
@@ -259,7 +265,7 @@ async function demarrerPontReseau(): Promise<void> {
   app.removeAllListeners('window-all-closed');
   app.on('window-all-closed', () => {});
   // Premier lancement sans réglage : le QR code est ce qu'on vient chercher.
-  if (lien && !lance.jetonFixe && !values.capture) montrerLien(lien, hote);
+  if (lien && !lance.jetonFixe && !values.capture) montrerLien(lien, hote, false);
 }
 
 async function demarrer(): Promise<void> {

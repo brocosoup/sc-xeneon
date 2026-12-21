@@ -180,10 +180,21 @@ describe.skipIf(!ipLan)(`écoute sur le LAN (${ipLan ?? 'aucune IPv4 privée ici
       expect((await obtenir(`${base}/%2e%2e/${dehors}`)).code).toBe(404);
       expect((await obtenir(`${base}/..%5c${dehors}`)).code).toBe(404);
       expect((await obtenir(`${base}/`, 'POST')).code).toBe(405);
+      // Un octet nul ne fait pas tomber le pont : refusé, et la requête suivante répond.
+      expect((await obtenir(`${base}/%00.html`)).code).toBe(400);
+      expect((await obtenir(`${base}/`)).code).toBe(200);
     } finally {
       fs.rmSync(d, { recursive: true, force: true });
       fs.rmSync(`${d}-dehors.js`, { force: true });
     }
+  });
+
+  it('un port déjà pris rend une erreur de démarrage, pas une exception', async () => {
+    serveur = new ServeurInterface(nouveauJeton(), ipLan);
+    const port = await serveur.demarrer(0);
+    const second = new ServeurInterface(nouveauJeton(), ipLan);
+    await expect(second.demarrer(port)).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    await second.arreter();
   });
 
   it('la boucle locale ne sert aucune page', async () => {
@@ -210,7 +221,7 @@ describe.skipIf(!ipLan)(`écoute sur le LAN (${ipLan ?? 'aucune IPv4 privée ici
 describe('l’adresse du LAN choisie seule (#40)', () => {
   const carte = (address: string, internal = false) => [{ address, family: 'IPv4', internal, netmask: '', mac: '', cidr: null } as os.NetworkInterfaceInfo];
 
-  it('la seule IPv4 privée d’une carte réelle ; WSL, Tailscale et la boucle n’en sont pas', () => {
+  it('la seule IPv4 privée d’une carte réelle ; ni la carte de WSL, ni une adresse non privée, ni la boucle', () => {
     expect(
       choisirAdresseLan({
         Tailscale: carte('100.74.232.54'),

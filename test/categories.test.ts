@@ -101,6 +101,12 @@ function fautesDuChamp(c: Champ): string[] {
     case 'dernier':
       attendu(repete && nomType === 'LocationName', 'une liste de LocationName');
       return fautes;
+    case 'voyage': {
+      attendu(!repete && nomType === 'VehicleQuantumTravel', 'un VehicleQuantumTravel');
+      const optionnel = (oneofs.get(parent) ?? []).includes(`_${feuille.name}`);
+      if (optionnel !== (c.optionnel === true)) fautes.push(`${c.id} : « optionnel » vaut ${c.optionnel === true}, les .proto disent ${optionnel}`);
+      return fautes;
+    }
     case undefined:
       break;
   }
@@ -249,6 +255,25 @@ describe('lecture d’une trame', () => {
     expect(voir('alimentation', { vehicle: { state: { power: tous } } }).texte).toBe('ALL ON');
     expect(voir('alimentation', { vehicle: { state: { power: { ...tous, weapons: false } } } })).toMatchObject({ texte: '8/9', niveau: 'alerte' });
     expect(voir('alimentation', { vehicle: { state: { power: {} } } }).texte).toBe('ALL OFF');
+  });
+
+  it('le moteur quantique en une lecture : état, temps restant, distance, destination (#46)', () => {
+    const q = (quantum_travel: unknown, quantum_fuel?: number) => ({ vehicle: { state: { quantum_travel, flight: { instruments: { quantum_fuel } } } } });
+    const lieu = { id: 'd', display_name: 'Seraphim Station' };
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_TRAVELING', destination: lieu, eta_seconds: 206, remaining_distance_m: 37.53e9 }))).toMatchObject({
+      texte: '3:26', unite: '37.53 Gm', detail: 'Seraphim Station', niveau: 'actif',
+    });
+    // Le voyage finit avant son heure : plus de temps restant, l'état seul.
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_TRAVELING' }))).toMatchObject({ texte: 'TRAVELING', unite: '' });
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_ALIGNING', calibration_ratio: 0.4, destination: lieu }))).toMatchObject({ texte: 'ALIGNING', barre: 0.4, detail: 'Seraphim Station' });
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_IDLE' }, 0.82))).toMatchObject({ texte: 'READY', detail: 'Fuel 82%' });
+    // Pas de réservoir quantique : aucune seconde ligne, jamais « Fuel 0% ».
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_IDLE' })).detail).toBeUndefined();
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_COOLDOWN' }))).toMatchObject({ texte: 'COOLDOWN', niveau: 'alerte' });
+    expect(voir('qt_voyage', q({ state: 'QUANTUM_TRAVEL_STATE_OFF' }))).toMatchObject({ texte: 'OFF', niveau: 'inactif' });
+    // Pas de moteur quantique, ou pas de véhicule : inconnu.
+    expect(voir('qt_voyage', q(undefined)).texte).toBe('—');
+    expect(voir('qt_voyage', {}).texte).toBe('—');
   });
 
   it('jauges, lieux, distances, durées, int64 en texte', () => {

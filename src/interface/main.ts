@@ -106,7 +106,7 @@ function htmlMesure(champ: string): string {
       ? ['0', '100']
       : null;
   const echelle = bornes ? `<span class="bornes"><span>${echapper(bornes[0]!)}</span><span>${echapper(bornes[1]!)}</span></span>` : '';
-  return `<span class="mesure"><span class="valeur"><b></b><i></i></span><span class="jauge"><span class="plein"></span><span class="repere"></span></span>${echelle}</span>`;
+  return `<span class="mesure"><span class="valeur"><b></b><i></i></span><span class="detail"></span><span class="jauge"><span class="plein"></span><span class="repere"></span></span>${echelle}</span>`;
 }
 
 function htmlBouton(id: string, b: Bouton, classes: string, style = ''): string {
@@ -123,11 +123,13 @@ function htmlBouton(id: string, b: Bouton, classes: string, style = ''): string 
 }
 
 /** Écrit une lecture dans un bloc de htmlMesure : texte, unité, niveau, jauge pleine ou repère. */
-function majMesure(el: HTMLElement, a: { texte: string; unite: string; niveau: string; barre?: number; repere?: boolean; clignote?: boolean }): void {
+function majMesure(el: HTMLElement, a: { texte: string; unite: string; niveau: string; barre?: number; repere?: boolean; clignote?: boolean; detail?: string }): void {
   const b = el.querySelector('.mesure .valeur b');
   if (b) b.textContent = a.texte;
   const i = el.querySelector('.mesure .valeur i');
   if (i) i.textContent = a.unite;
+  const detail = el.querySelector('.mesure .detail');
+  if (detail) detail.textContent = a.detail ?? '';
   el.dataset.niveau = a.niveau;
   el.classList.toggle('clignote', a.clignote === true);
   const jauge = el.querySelector<HTMLElement>('.mesure .jauge');

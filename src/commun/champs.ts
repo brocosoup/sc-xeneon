@@ -36,7 +36,9 @@ export type FormatChamp =
   /** Millisecondes Unix (int64 en texte) → date et heure UTC. */
   | 'heure'
   /** Entier (int64 en texte compris), avec séparateurs de milliers. */
-  | 'compte';
+  | 'compte'
+  /** Un `VehicleQuantumTravel` : l'état, et en voyage le temps restant, la distance et la destination (#46). */
+  | 'quantum';
 
 /**
  * Lectures qui ne sont pas un simple chemin. `chemin` reste celui du champ source,
@@ -45,9 +47,10 @@ export type FormatChamp =
  * - `pretes` / `installees` : nombre d'armes prêtes à tirer / installées ;
  * - `leurres` / `bruit` : charges de contre-mesures de ce type ;
  * - `alimentation` : les neuf systèmes de `VehiclePowerState`, tous / aucun / combien ;
- * - `premier` / `dernier` : premier ou dernier élément de la hiérarchie des lieux.
+ * - `premier` / `dernier` : premier ou dernier élément de la hiérarchie des lieux ;
+ * - `voyage` : le moteur quantique entier, avec le carburant quantique lu à côté.
  */
-export type Calcul = 'index' | 'pretes' | 'installees' | 'leurres' | 'bruit' | 'alimentation' | 'premier' | 'dernier';
+export type Calcul = 'index' | 'pretes' | 'installees' | 'leurres' | 'bruit' | 'alimentation' | 'premier' | 'dernier' | 'voyage';
 
 export interface Champ {
   id: string;
@@ -192,6 +195,7 @@ export const CHAMPS: readonly Champ[] = [
 
   // --- saut quantique ---
   { id: 'qt_etat', libelle: 'Quantum', chemin: `${VQ}.state`, format: 'enum', prefixe: 'QUANTUM_TRAVEL_STATE_' },
+  { id: 'qt_voyage', libelle: 'Quantum', chemin: VQ, format: 'quantum', calcul: 'voyage', optionnel: true },
   { id: 'qt_charge', libelle: 'QT spool', chemin: `${VQ}.spool_ratio`, format: 'ratio' },
   { id: 'qt_calibrage', libelle: 'QT calibration', chemin: `${VQ}.calibration_ratio`, format: 'ratio' },
   { id: 'qt_destination', libelle: 'Destination', chemin: `${VQ}.destination`, format: 'lieu', optionnel: true },
@@ -348,6 +352,10 @@ export function lireChamp(trame: unknown, c: Champ): Lecture {
       if (!Array.isArray(valeur) || valeur.length === 0) return ABSENT;
       return { present: true, valeur: c.calcul === 'premier' ? valeur[0] : valeur[valeur.length - 1] };
     }
+    case 'voyage': {
+      if (typeof valeur !== 'object' || valeur === null) return ABSENT;
+      return { present: true, valeur: { ...valeur, carburant: suivre(trame, `${VI}.quantum_fuel`).valeur } };
+    }
     case undefined:
       break;
   }
@@ -387,6 +395,8 @@ export interface Affichage {
   clignote?: boolean;
   /** Valeur numérique, pour les traces. */
   nombre?: number;
+  /** Seconde ligne, sous la valeur : la destination d'un voyage quantique (#46). */
+  detail?: string;
 }
 
 const TIRET: Affichage = { texte: '—', unite: '', niveau: 'absent' };
@@ -451,6 +461,47 @@ const nomLieu = (v: unknown): string | null => {
   const l = v as { display_name?: string; id?: string };
   return l.display_name || l.id || null;
 };
+
+/**
+ * Le moteur quantique en une lecture (#46). En voyage : le temps restant, la distance en
+ * unité, la destination dessous. En alignement : la barre suit le calibrage. Sinon l'état,
+ * et le carburant quantique dessous quand le vaisseau en a.
+ */
+function formaterVoyage(v: unknown): Affichage {
+  if (typeof v !== 'object' || v === null) return TIRET;
+  const q = v as { state?: unknown; calibration_ratio?: unknown; destination?: unknown; eta_seconds?: unknown; remaining_distance_m?: unknown; carburant?: unknown };
+  const etat = libelleEnum(q.state, 'QUANTUM_TRAVEL_STATE_');
+  if (etat === null) return TIRET;
+  const lieu = nomLieu(q.destination) ?? undefined;
+  const plein = nombreFini(q.carburant);
+  const carburant = plein === null ? undefined : `Fuel ${Math.round(plein * 100)}%`;
+  switch (etat) {
+    case 'TRAVELING': {
+      const eta = nombreFini(q.eta_seconds);
+      const reste = nombreFini(q.remaining_distance_m);
+      const d = reste === null ? null : formaterDistance(reste);
+      return {
+        texte: eta === null ? 'TRAVELING' : formaterDuree(eta),
+        unite: d ? `${d.texte} ${d.unite}` : '',
+        niveau: 'actif',
+        detail: lieu,
+        ...(eta === null ? {} : { nombre: eta }),
+      };
+    }
+    case 'ALIGNING': {
+      const c = nombreFini(q.calibration_ratio);
+      return { texte: 'ALIGNING', unite: '', niveau: 'normal', detail: lieu, ...(c === null ? {} : { barre: Math.min(1, Math.max(0, c)) }) };
+    }
+    case 'IDLE':
+      return { texte: 'READY', unite: '', niveau: 'normal', detail: carburant };
+    case 'OFF':
+      return { texte: 'OFF', unite: '', niveau: 'inactif', detail: carburant };
+    case 'COOLDOWN':
+      return { texte: 'COOLDOWN', unite: '', niveau: 'alerte', detail: carburant };
+    default:
+      return { texte: etat, unite: '', niveau: 'normal' };
+  }
+}
 
 /** Ce qu'affiche une tuile pour une lecture. Ne lève jamais. */
 export function formater(c: Champ, l: Lecture): Affichage {
@@ -526,6 +577,8 @@ export function formater(c: Champ, l: Lecture): Affichage {
       const t = nomLieu(v);
       return t === null ? TIRET : { texte: t, unite: '', niveau: 'normal' };
     }
+    case 'quantum':
+      return formaterVoyage(v);
     case 'heure': {
       const n = nombreFini(v);
       if (n === null || n <= 0) return TIRET;

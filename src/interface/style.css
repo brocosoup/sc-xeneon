@@ -227,6 +227,9 @@ html, body {
 .mesure .valeur i { font-style: normal; font-size: 0.6em; font-weight: 400; color: var(--texte-doux); }
 [data-niveau='alerte'] .mesure .valeur b, [data-niveau='danger'] .mesure .valeur b { color: var(--teinte); }
 [data-niveau='absent'] .mesure .valeur b { color: #5d636b; }
+/* Seconde ligne d'une mesure : la destination d'un voyage quantique (#46). */
+.mesure .detail { font-size: 11px; font-weight: 400; letter-spacing: 0.04em; color: var(--texte-doux); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mesure .detail:empty { display: none; }
 .jauge { position: relative; height: 6px; border-radius: 3px; background: #23282e; flex: none; }
 .jauge[hidden] { display: none; }
 .jauge .plein { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--teinte); box-shadow: 0 0 8px color-mix(in srgb, var(--teinte) 45%, transparent); }

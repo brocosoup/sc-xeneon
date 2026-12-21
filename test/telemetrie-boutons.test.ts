@@ -32,10 +32,10 @@ describe('boutons.json : le champ d’un bouton', () => {
     const avecChamp = tousLesBoutons(r.config).filter(({ bouton }) => bouton.champ);
     expect(avecChamp.length).toBeGreaterThan(10);
     for (const { id, bouton } of avecChamp) expect(CHAMPS_PAR_ID.has(bouton.champ!), id).toBe(true);
-    // Le casque porte l'oxygène du sang ; Quantum, le carburant quantique.
+    // Le casque porte l'oxygène du sang ; Quantum, l'état du voyage quantique (#46).
     const libelle = (l: string, champ: string) => avecChamp.some(({ bouton }) => bouton.libelle === l && bouton.champ === champ);
     expect(libelle('Helmet', 'oxygene')).toBe(true);
-    expect(libelle('Quantum', 'carburant_qt')).toBe(true);
+    expect(libelle('Quantum', 'qt_voyage')).toBe(true);
   });
 
   it('refuse un champ inconnu, ou qui n’est pas un texte', () => {

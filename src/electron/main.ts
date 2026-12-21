@@ -34,6 +34,7 @@ import { app, BrowserWindow, dialog, Menu, nativeImage, screen, session, Tray, t
 import { lancerPont, type PontLance } from '../pont/lancement';
 import { chargerConfig, fichierLocal, type ConfigPont } from '../pont/config';
 import { PORT_RESEAU } from '../commun/reseau';
+import { dessinerIcone } from '../commun/icone-appli';
 import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
 
@@ -176,12 +177,22 @@ function permettreGlisser(f: BrowserWindow): void {
   });
 }
 
-/** Un carré orange de 16 px, dessiné ici : le dépôt n'embarque aucune image d'icône. */
+/** L'icône de l'appli en `cote` pixels, dans l'ordre d'octets qu'attend createFromBitmap. */
+function bitmapIcone(cote: number): Buffer {
+  const pixels = Buffer.from(dessinerIcone(cote)); // RGBA
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i]!;
+    pixels[i] = pixels[i + 2]!;
+    pixels[i + 2] = r; // BGRA
+  }
+  return pixels;
+}
+
+/** L'icône de notification (#48) : 16 px, et 32 px pour un affichage à 150 ou 200 %. */
 function poserIcone(bulle = 'sc-xeneon', menu?: Electron.MenuItemConstructorOptions[]): void {
-  const cote = 16;
-  const pixels = Buffer.alloc(cote * cote * 4);
-  for (let i = 0; i < cote * cote; i++) pixels.set([0x20, 0x8c, 0xf0, 0xff], i * 4); // BGRA
-  icone = new Tray(nativeImage.createFromBitmap(pixels, { width: cote, height: cote }));
+  const image = nativeImage.createFromBitmap(bitmapIcone(16), { width: 16, height: 16 });
+  image.addRepresentation({ scaleFactor: 2, width: 32, height: 32, buffer: bitmapIcone(32) });
+  icone = new Tray(image);
   icone.setToolTip(bulle);
   icone.on('click', amenerDevant);
   icone.on('double-click', amenerDevant);

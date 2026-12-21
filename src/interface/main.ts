@@ -221,7 +221,9 @@ function construireMaquette(page: PageMode, mode: Mode): string {
     b('decline', '', 'top:456px;height:199px'),
     `</div>`,
     b('repool', 'grand', 'left:655px;top:25px;width:232px;height:305px'),
-    b('underbarrel', 'horizontal', 'left:655px;top:348px;width:232px;height:142px'),
+    // Underbarrel partage sa place avec Holster (#44).
+    b('underbarrel', '', 'left:655px;top:348px;width:110px;height:142px;font-size:14px'),
+    b('holster', '', 'left:777px;top:348px;width:110px;height:142px;font-size:14px'),
     b('reload_ub', 'horizontal', 'left:655px;top:510px;width:232px;height:145px'),
     curseur(907, 'tractor_plus', 'tractor_moins', 'Tractor', 'faisceau'),
     curseur(1043, 'zero_plus', 'zero_moins', 'Zero', 'viseur'),

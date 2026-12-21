@@ -35,6 +35,7 @@ export interface Bouton {
   /**
    * Action maintenable seulement : maintien fixe demandé au jeu, en ms (10 s au plus),
    * quelle que soit la durée de l'appui. Sans lui, le maintien suit la durée de l'appui.
+   * Avec un raccourci : la durée pendant laquelle la combinaison reste enfoncée (2 s au plus).
    */
   maintien_ms?: number;
   /**
@@ -86,6 +87,9 @@ export interface Section {
   tuiles: Tuile[];
 }
 
+/** Un raccourci tenu (#44) reste une touche enfoncée un instant, pas un appui prolongé. */
+export const MAINTIEN_RACCOURCI_MAX_MS = 2000;
+
 /** Emplacements de la page « maquette », dans l'ordre où la maquette les dispose. */
 export const EMPLACEMENTS_MAQUETTE = [
   'emote_haut',
@@ -99,6 +103,7 @@ export const EMPLACEMENTS_MAQUETTE = [
   'decline',
   'repool',
   'underbarrel',
+  'holster',
   'reload_ub',
   'tractor_plus',
   'tractor_moins',
@@ -210,8 +215,12 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     const r = analyserRaccourci(o.raccourci);
     if ('erreur' in r) erreurs.push(`${ou}.raccourci : ${r.erreur}`);
     else if (action !== null) erreurs.push(`${ou} : une action ou un raccourci, pas les deux`);
-    else if (maintien !== undefined) erreurs.push(`${ou}.maintien_ms : un raccourci ne se maintient pas`);
-    else raccourci = r.texte;
+    else if (maintien !== undefined && r.touches.some((t) => t.molette)) erreurs.push(`${ou}.maintien_ms : un cran de molette ne se maintient pas`);
+    else {
+      raccourci = r.texte;
+      // Une touche que le jeu veut tenue (ranger l'arme : R, 0,5 s) : tenue courte, plafonnée.
+      if (maintien !== undefined) maintien = Math.min(MAINTIEN_RACCOURCI_MAX_MS, maintien);
+    }
   }
   let champ: string | undefined;
   if (o.champ !== undefined) {

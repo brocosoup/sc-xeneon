@@ -59,6 +59,7 @@ describe('combat dans la page vol', () => {
       decline: 'rbracket', // notification_decline
       repool: 'lalt+1', // ammoRepool
       underbarrel: 'u', // weapon_auxiliary_action
+      holster: 'r', // holster, R maintenu (#44)
       reload_ub: 'lalt+b', // reloadSecondary
       tractor_plus: 'mwheel_up', // tractor_beam_increase_distance : molette seulement
       tractor_moins: 'mwheel_down', // tractor_beam_decrease_distance

@@ -319,7 +319,7 @@ export class Pont {
     if (!r || 'erreur' in r) return repondre('', 'NON_CONFIGURE');
     const decision = this.declencheur.deciderRaccourci(r.texte);
     if (!decision.part) return repondre(r.texte, decision.statut);
-    this.clavier.envoyer(r.touches).then(
+    this.clavier.envoyer(r.touches, bouton?.maintien_ms).then(
       ({ statut, message }) => {
         this.declencheur.terminer(cleRaccourci(r.texte), decision.jeton);
         // Le clavier part quand même, port fermé : la télémétrie peut être coupée, jeu ouvert.

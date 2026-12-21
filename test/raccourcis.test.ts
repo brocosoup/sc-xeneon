@@ -84,9 +84,16 @@ describe('boutons.json : `raccourci`', () => {
     if (r.ok) expect(r.config.modes.vol.colonne[0]!.raccourci).toBe('lalt+n');
   });
 
-  it('refuse une action et un raccourci ensemble, un raccourci maintenu, un raccourci mal écrit', () => {
+  it('un raccourci peut être tenu, 2 s au plus ; un cran de molette ne se tient pas', () => {
+    const r = avec({ action: null, raccourci: 'r', maintien_ms: 700 });
+    expect(r.ok && r.config.modes.vol.colonne[0]).toMatchObject({ raccourci: 'r', maintien_ms: 700 });
+    const long = avec({ action: null, raccourci: 'r', maintien_ms: 9000 });
+    expect(long.ok && long.config.modes.vol.colonne[0]!.maintien_ms).toBe(2000);
+    expect(avec({ action: null, raccourci: 'mwheel_up', maintien_ms: 500 })).toMatchObject({ ok: false });
+  });
+
+  it('refuse une action et un raccourci ensemble, un raccourci mal écrit', () => {
     expect(avec({ action: 'v_lights', raccourci: 'lalt+n' })).toMatchObject({ ok: false });
-    expect(avec({ action: null, raccourci: 'lalt+n', maintien_ms: 500 })).toMatchObject({ ok: false });
     const r = avec({ action: null, raccourci: 'lalt+n+m' });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erreurs.join(' ')).toContain('modes.vol.colonne[0].raccourci');
@@ -146,8 +153,10 @@ class FauxClavier implements Clavier {
   readonly envois: string[] = [];
   prepare = 0;
   constructor(private readonly reponse: StatutClavier = 'OK') {}
-  async envoyer(touches: readonly Touche[]) {
+  readonly tenues: Array<number | undefined> = [];
+  async envoyer(touches: readonly Touche[], tenueMs?: number) {
     this.envois.push(touches.map((t) => t.nom).join('+'));
+    this.tenues.push(tenueMs);
     return { statut: this.reponse, message: '' };
   }
   preparer() {
@@ -195,6 +204,17 @@ describe('Pont : un raccourci sur appui', () => {
     return { ws, resultats };
   }
   const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('le bouton Holster livré tient R 700 ms : le jeu range l’arme sur R maintenu (#44)', async () => {
+    const clavier = new FauxClavier();
+    const { ws, resultats } = await monter(clavier);
+    ws.send(JSON.stringify({ type: 'raccourci', bouton: 'a_pied/holster', demande: 3 }));
+    await pause(150);
+    expect(clavier.envois).toEqual(['r']);
+    expect(clavier.tenues).toEqual([700]);
+    expect(resultats[0]).toMatchObject({ demande: 3, statut: 'OK' });
+    ws.close();
+  });
 
   it('tape la combinaison de boutons.json, une fois, et rend le statut du clavier', async () => {
     const clavier = new FauxClavier();
@@ -336,6 +356,17 @@ describe('l’auxiliaire Windows', () => {
     expect(lances[1]!.recues[1]).toMatch(/^\d+ envoyer StarCitizen 50 56:0,m:-1$/);
     lances[1]!.dire(`${lances[1]!.recues[1]!.split(' ')[0]} OK`);
     expect(await molette).toEqual({ statut: 'OK', message: '' });
+    // Une combinaison tenue (#44) : la durée part à l'auxiliaire, plafonnée à 2 s.
+    const tenue = clavier.envoyer([touche('r')!], 700);
+    while ((lances[1]!.recues.length as number) !== 3) await new Promise((r) => setTimeout(r, 10));
+    expect(lances[1]!.recues[2]).toMatch(/^\d+ envoyer StarCitizen 700 \d+:0$/);
+    lances[1]!.dire(`${lances[1]!.recues[2]!.split(' ')[0]} OK`);
+    expect(await tenue).toEqual({ statut: 'OK', message: '' });
+    const longue = clavier.envoyer([touche('r')!], 60_000);
+    while ((lances[1]!.recues.length as number) !== 4) await new Promise((r) => setTimeout(r, 10));
+    expect(lances[1]!.recues[3]).toMatch(/^\d+ envoyer StarCitizen 2000 /);
+    lances[1]!.dire(`${lances[1]!.recues[3]!.split(' ')[0]} OK`);
+    await longue;
     clavier.fermer();
   }, 10_000);
 

@@ -11,13 +11,14 @@
 // une autre fenêtre, OBS compris pendant un stream.
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { MAINTIEN_RACCOURCI_MAX_MS } from '../commun/boutons';
 import type { Touche } from '../commun/raccourcis';
 
 export type StatutClavier = 'OK' | 'PAS_DE_FOCUS' | 'CLAVIER_INDISPONIBLE' | 'ERREUR';
 
 export interface Clavier {
   /** Une combinaison : touches enfoncées dans l'ordre, tenues, relâchées dans l'ordre inverse. */
-  envoyer(touches: readonly Touche[]): Promise<{ statut: StatutClavier; message: string }>;
+  envoyer(touches: readonly Touche[], tenueMs?: number): Promise<{ statut: StatutClavier; message: string }>;
   /** Lancer l'auxiliaire avant le premier appui, pour que celui-ci ne l'attende pas. */
   preparer(): void;
   fermer(): void;
@@ -144,10 +145,11 @@ export class ClavierWindows implements Clavier {
     return r?.startsWith('OK') ? r.slice(3) : null;
   }
 
-  async envoyer(touches: readonly Touche[]): Promise<{ statut: StatutClavier; message: string }> {
+  async envoyer(touches: readonly Touche[], tenueMs: number = TENUE_MS): Promise<{ statut: StatutClavier; message: string }> {
     if (touches.length === 0) return { statut: 'ERREUR', message: 'aucune touche' };
+    const tenue = Math.max(TENUE_MS, Math.min(MAINTIEN_RACCOURCI_MAX_MS, Math.round(tenueMs)));
     const codes = touches.map((t) => (t.molette ? `m:${t.molette}` : `${t.code}:${t.etendue ? 1 : 0}`)).join(',');
-    const r = await this.demander(`envoyer ${this.processusJeu} ${TENUE_MS} ${codes}`);
+    const r = await this.demander(`envoyer ${this.processusJeu} ${tenue} ${codes}`);
     if (r === null) return { statut: 'CLAVIER_INDISPONIBLE', message: '' };
     if (r === 'OK') return { statut: 'OK', message: '' };
     if (r.startsWith('PAS_DE_FOCUS')) return { statut: 'PAS_DE_FOCUS', message: r.slice(13, 13 + 64) };

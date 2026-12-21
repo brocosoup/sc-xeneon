@@ -1,5 +1,5 @@
 {
-  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README). Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). vue (avec action null) : actions ou journal, ouvre cette vue du panneau de droite sans rien envoyer au jeu ; la page livrée n'en a plus (#32). action null sans raccourci ni vue : aucun correspondant connu, bouton grisé ; la page livrée n'en a plus (#30). a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README) ; avec maintien_ms, la combinaison est tenue ce temps-là (2 s au plus), pour une touche que le jeu veut maintenue, comme R pour ranger l'arme. Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). vue (avec action null) : actions ou journal, ouvre cette vue du panneau de droite sans rien envoyer au jeu ; la page livrée n'en a plus (#32). action null sans raccourci ni vue : aucun correspondant connu, bouton grisé ; la page livrée n'en a plus (#30). a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
   "categorie_inconnue": "vol",
   "sections": {
     "tete_vaisseau": { "titre": "Ship", "style": "ligne", "tuiles": ["vaisseau", "navigation", "fps"] },
@@ -123,7 +123,8 @@
         "accept": { "libelle": "Accept", "icone": "oui", "action": null, "raccourci": "lbracket", "note": "notification_accept, touche par défaut du jeu" },
         "decline": { "libelle": "Decline", "icone": "non", "action": null, "raccourci": "rbracket", "note": "notification_decline, touche par défaut du jeu" },
         "repool": { "libelle": "Repool", "icone": "munitions", "action": null, "raccourci": "lalt+1", "note": "ammoRepool, touche par défaut du jeu" },
-        "underbarrel": { "libelle": "Underbarrel", "icone": "arme", "action": null, "raccourci": "u", "note": "weapon_auxiliary_action, touche par défaut du jeu" },
+        "underbarrel": { "libelle": "Under barrel", "icone": "arme", "action": null, "raccourci": "u", "note": "weapon_auxiliary_action, touche par défaut du jeu" },
+        "holster": { "libelle": "Holster", "icone": "baisser", "action": null, "raccourci": "r", "maintien_ms": 700, "note": "holster : R tenu (delayed_press_medium, seuil 0,5 s), touche par défaut du jeu ; R tapé recharge" },
         "reload_ub": { "libelle": "Reload UB", "icone": "arme", "action": null, "raccourci": "lalt+b", "note": "reloadSecondary, touche par défaut du jeu" },
         "tractor_plus": { "libelle": "Tractor +", "icone": "haut", "action": null, "raccourci": "mwheel_up", "note": "tractor_beam_increase_distance : molette, touche par défaut du jeu" },
         "tractor_moins": { "libelle": "Tractor −", "icone": "bas", "action": null, "raccourci": "mwheel_down", "note": "tractor_beam_decrease_distance : molette, touche par défaut du jeu" },
@@ -214,7 +215,9 @@
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
             { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "champ": "portes", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
             { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "champ": "verrous", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
-            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "carburant_qt" }
+            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "carburant_qt" },
+            { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
+            { "libelle": "QT mode", "icone": "quantum", "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } }
           ]
         },
         {
@@ -239,7 +242,8 @@
             { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
             { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
             { "libelle": "Proximity", "icone": "proximite", "action": "v_ifcs_proximity_assist_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_proximity_assist", "type": "disponibilite" } },
-            { "libelle": "Grav comp", "icone": "gravite", "action": "v_ifcs_gravity_compensation_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_gravity_compensation", "type": "disponibilite" } }
+            { "libelle": "Grav comp", "icone": "gravite", "action": "v_ifcs_gravity_compensation_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_gravity_compensation", "type": "disponibilite" } },
+            { "libelle": "Jump point", "icone": "quantum", "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" }
           ]
         },
         {
@@ -250,7 +254,8 @@
             { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
             { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
             { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
+            { "libelle": "Exit seat", "icone": "porte", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" }
           ]
         },
         {

@@ -38,7 +38,9 @@ import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
 
 const { values } = lireArguments({
-  args: process.argv.slice(2),
+  // L'exe empaqueté n'a pas de chemin de script dans argv : son premier argument est en 1.
+  // Avec slice(2), le raccourci « --pont-reseau » perdait son seul argument (#42).
+  args: process.argv.slice(app.isPackaged ? 1 : 2),
   options: {
     simu: { type: 'boolean', default: false },
     ecran: { type: 'string' },

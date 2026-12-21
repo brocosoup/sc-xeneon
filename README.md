@@ -330,18 +330,29 @@ npm run dist              # release\sc-xeneon-setup-<version>.exe
 npm run dist:dossier      # release\win-unpacked\sc-xeneon.exe, sans installeur
 ```
 
-L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. Il ne demande rien. Il crée trois raccourcis, au menu Démarrer et sur le bureau :
+L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. Il ne demande rien. Il crée quatre raccourcis, au menu Démarrer et sur le bureau :
 
 | Raccourci | Rôle |
 |---|---|
-| sc-xeneon | le jeu et l'écran sur ce PC |
+| sc-xeneon | la fenêtre de lancement : choisir le rôle et régler le pont (#50) |
+| sc-xeneon (this PC) | le jeu et l'écran sur ce PC (`--local`) |
 | sc-xeneon (remote game) | l'écran de ce PC, branché au pont d'un autre PC (`--distant`) |
 | sc-xeneon (game PC bridge) | le PC du jeu, pont réseau sans fenêtre (`--pont-reseau`) |
 
 Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 
+**La fenêtre de lancement** (#50) évite d'écrire `config.local.json` à la main. On y choisit un rôle, puis Start :
+
+- **This PC** : rien à régler.
+- **Game PC bridge** : « Listen on » liste les adresses de LAN de la machine. Le jeton est fixe, tiré au premier Start, jamais affiché : « Copy URL » met l'adresse complète de la page dans le presse-papiers, pour une source navigateur d'OBS ou pour l'autre PC ; « New » en tire un autre, et les anciennes adresses ne valent plus une fois le pont relancé.
+- **Remote screen** : l'adresse du pont et le jeton. Coller dans « Bridge IP » l'adresse copiée sur le PC du jeu remplit les deux. Un champ de jeton vide garde celui qui est enregistré.
+
+Elle n'écrit que `reseau` et `distant` dans `config.local.json`, garde le reste, refuse d'écraser un fichier illisible, et retient le dernier rôle dans `lanceur.json`, à côté. Start relance l'appli avec l'argument du rôle : les trois rôles démarrent comme par leurs raccourcis. Pendant qu'un rôle tourne, « Launcher… » dans le menu de l'icône de notification, ou le raccourci « sc-xeneon », rouvre la fenêtre ; Start arrête alors le rôle en cours pour lancer le nouveau. Hors de l'exe : `npm run app '--' --lanceur`.
+
+La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un formulaire que la coquille intercepte avant toute requête. Les règles du mode réseau y valent telles quelles : IPv4 privées seulement, jamais `0.0.0.0`, aucun jeton affiché ni journalisé. La passphrase du jeu n'y entre pas.
+
 - **Configuration** : dans l'exe, `config.local.json` vit dans `%APPDATA%\sc-xeneon`. L'exe est en lecture seule. La passphrase se lit dans le jeu, comme ailleurs. `boutons.json` est embarqué : le modifier reste un travail de dépôt, suivi d'un `npm run dist`.
-- **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois.
+- **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois. S'il demandait la fenêtre de lancement (le raccourci « sc-xeneon », ou `--lanceur`), c'est l'instance qui tourne qui l'ouvre (#50).
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.

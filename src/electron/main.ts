@@ -7,6 +7,11 @@
 //   npm run app -- --capture f.png   capture la fenêtre après 8 s (--attente 9,20 : plusieurs), puis quitte
 //   npm run app -- --distant         écran d'un autre PC : se branche au pont du PC du jeu (#33)
 //   npm run app -- --pont-reseau     PC du jeu : le pont réseau, sans fenêtre (#36)
+//   npm run app -- --lanceur         la fenêtre de lancement : choisir le rôle, régler le pont (#50)
+//
+// L'exe installé ouvre la fenêtre de lancement quand aucun argument ne nomme un rôle ;
+// `--local` y lance le tout-local sans passer par elle. Le lanceur écrit `reseau` et `distant`
+// dans config.local.json, puis relance l'appli avec l'argument du rôle choisi.
 //
 // --distant lit `distant` de config.local.json et ne lance aucun pont. --pont-reseau lance
 // le pont sur le LAN, avec une icône de notification pour seule interface : il lit `reseau`,
@@ -30,18 +35,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lireArguments } from '../pont/arguments';
-import { app, BrowserWindow, dialog, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
-import { chargerConfig, fichierLocal, type ConfigPont } from '../pont/config';
+import { adressesLan, chargerConfig, dossierLocal, fichierLocal, type ConfigPont } from '../pont/config';
+import { appliquer, argumentsRelance, construireVue, dernierRole, htmlLanceur, lireDemande, retenirRole, veutLanceur, type Role, type Vue } from '../pont/lanceur';
 import { PORT_RESEAU } from '../commun/reseau';
 import { bitmapIcone } from '../commun/icone-appli';
 import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
 
+// L'exe empaqueté n'a pas de chemin de script dans argv : son premier argument est en 1.
+// Avec slice(2), le raccourci « --pont-reseau » perdait son seul argument (#42).
+const ARGUMENTS = process.argv.slice(app.isPackaged ? 1 : 2);
+
 const { values } = lireArguments({
-  // L'exe empaqueté n'a pas de chemin de script dans argv : son premier argument est en 1.
-  // Avec slice(2), le raccourci « --pont-reseau » perdait son seul argument (#42).
-  args: process.argv.slice(app.isPackaged ? 1 : 2),
+  args: ARGUMENTS,
   options: {
     simu: { type: 'boolean', default: false },
     ecran: { type: 'string' },
@@ -50,6 +58,8 @@ const { values } = lireArguments({
     attente: { type: 'string' },
     distant: { type: 'boolean', default: false },
     'pont-reseau': { type: 'boolean', default: false },
+    lanceur: { type: 'boolean', default: false },
+    local: { type: 'boolean', default: false },
   },
   strict: false,
 });
@@ -188,6 +198,7 @@ function poserIcone(bulle = 'sc-xeneon', menu?: Electron.MenuItemConstructorOpti
   icone.setContextMenu(
     Menu.buildFromTemplate(menu ?? [
       { label: 'Show sc-xeneon', click: amenerDevant },
+      { label: 'Launcher…', click: () => ouvrirLanceur() },
       { label: 'Quit sc-xeneon', click: () => app.quit() },
     ]),
   );
@@ -261,6 +272,7 @@ async function demarrerPontReseau(): Promise<void> {
   poserIcone(`sc-xeneon — game PC bridge, ${ou}`, [
     { label: `Listening on ${ou}`, enabled: false },
     ...(lien ? [{ label: 'Phone or tablet…', click: () => montrerLien(lien, hote) }] : []),
+    { label: 'Launcher…', click: () => ouvrirLanceur() },
     { label: 'Stop the bridge', click: () => app.quit() },
   ]);
   // Sans fenêtre, fermer celle du QR code ne doit pas arrêter le pont.
@@ -270,7 +282,77 @@ async function demarrerPontReseau(): Promise<void> {
   if (lien && !lance.jetonFixe && !values.capture) montrerLien(lien, hote, false);
 }
 
+let fenetreLanceur: BrowserWindow | undefined;
+
+/** Relance l'appli dans le rôle choisi. Les arguments de banc (simulation, dossier de données) suivent. */
+function relancer(role: Role): void {
+  app.relaunch({ args: argumentsRelance(role, ARGUMENTS, app.isPackaged ? undefined : process.argv[1]) });
+  app.quit();
+}
+
+/**
+ * La fenêtre de lancement (#50). Une fenêtre ordinaire, qui prend le focus : on y tape une
+ * adresse. Sa page n'a ni JavaScript ni accès à Node ; elle soumet un formulaire vers une
+ * adresse qui n'existe pas, interceptée ici avant toute requête. Le jeton n'y est jamais
+ * affiché : « Copy URL » le met au presse-papiers, rien n'en va au journal.
+ */
+function ouvrirLanceur(): void {
+  if (fenetreLanceur && !fenetreLanceur.isDestroyed()) {
+    fenetreLanceur.show();
+    fenetreLanceur.focus();
+    return;
+  }
+  const dossier = dossierLocal();
+  const fichier = fichierLocal();
+  const f = new BrowserWindow({
+    width: 470,
+    height: 430,
+    useContentSize: true,
+    resizable: false,
+    maximizable: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#0b0d10',
+    title: 'sc-xeneon',
+    // Une session à part, en mémoire : la page ne partage rien avec celle du tableau de bord.
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false, partition: 'lanceur' },
+  });
+  fenetreLanceur = f;
+  const montrer = (vue: Vue) => void f.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlLanceur(vue))}`);
+  f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  f.webContents.on('will-navigate', (e, url) => {
+    e.preventDefault();
+    const demande = lireDemande(url);
+    if (!demande) return;
+    const adresses = adressesLan();
+    let r: ReturnType<typeof appliquer>;
+    try {
+      r = appliquer(demande, fichier, adresses);
+    } catch {
+      r = { ok: false, erreur: 'The settings file cannot be written.' };
+    }
+    if (!r.ok) return montrer(construireVue(fichier, adresses, demande.role, { ecoute: demande.ecoute, hote: demande.hote }, { texte: r.erreur, erreur: true }));
+    if (r.lien) clipboard.writeText(r.lien);
+    if (r.lancer) {
+      retenirRole(dossier, r.lancer);
+      console.log(`lanceur : rôle ${r.lancer}`);
+      return relancer(r.lancer);
+    }
+    montrer(construireVue(fichier, adresses, demande.role, r.saisie, { texte: r.info, erreur: false }));
+  });
+  f.on('closed', () => (fenetreLanceur = undefined));
+  montrer(construireVue(fichier, adressesLan(), dernierRole(dossier)));
+  if (typeof values.capture === 'string') {
+    // Banc : une capture de la fenêtre, puis on quitte.
+    const cible = path.resolve(values.capture);
+    setTimeout(async () => {
+      fs.writeFileSync(cible, (await f.webContents.capturePage()).toPNG());
+      app.quit();
+    }, 1500);
+  }
+}
+
 async function demarrer(): Promise<void> {
+  if (veutLanceur(ARGUMENTS, app.isPackaged)) return ouvrirLanceur();
   if (values['pont-reseau'] === true) return demarrerPontReseau();
   // Aucune permission pour la page : ni micro, ni caméra, ni notifications, ni rien d'autre.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, rappel) => rappel(false));
@@ -375,6 +457,11 @@ if (!app.requestSingleInstanceLock()) {
     app.quit();
   });
   app.on('window-all-closed', () => app.quit());
+  // Un second lancement quitte aussitôt (une seule instance) ; s'il demandait le lanceur,
+  // c'est celle qui tourne qui l'ouvre, pour changer de rôle.
+  app.on('second-instance', (_e, argv) => {
+    if (veutLanceur(argv.slice(1), app.isPackaged)) ouvrirLanceur();
+  });
   let sortie = false;
   app.on('will-quit', (e) => {
     if (sortie) return;

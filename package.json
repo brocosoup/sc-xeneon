@@ -38,6 +38,7 @@
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1",
+    "qrcode-generator": "^2.0.4",
     "ws": "^8.23.4"
   },
   "devDependencies": {

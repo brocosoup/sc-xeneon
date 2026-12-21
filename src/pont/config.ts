@@ -120,6 +120,26 @@ export function adressesLocales(): string[] {
     .map((i) => i!.address);
 }
 
+/** Cartes qui portent une IPv4 privée sans être le LAN : WSL, Docker, machines virtuelles, VPN. */
+const CARTE_VIRTUELLE = /vEthernet|WSL|Hyper-V|Docker|VirtualBox|VMware|Loopback|Tailscale|ZeroTier|WireGuard|Bluetooth/i;
+
+/**
+ * L'adresse du LAN quand `reseau` n'en nomme pas (#40) : la seule IPv4 privée d'une carte
+ * réelle. Aucune, ou plusieurs : une erreur qui les nomme, plutôt qu'un choix au hasard.
+ */
+export function choisirAdresseLan(
+  interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces(),
+): { adresse: string } | { erreur: string } {
+  const candidates = Object.entries(interfaces)
+    .filter(([nom]) => !CARTE_VIRTUELLE.test(nom))
+    .flatMap(([, liste]) => liste ?? [])
+    .filter((i) => i.family === 'IPv4' && !i.internal && estIPv4Privee(i.address))
+    .map((i) => i.address);
+  if (candidates.length === 1) return { adresse: candidates[0]! };
+  if (candidates.length === 0) return { erreur: 'aucune adresse de LAN sur cette machine (IPv4 privée, carte réelle)' };
+  return { erreur: `plusieurs adresses de LAN (${candidates.join(', ')}) : en nommer une dans « reseau.ecoute » de config.local.json` };
+}
+
 /**
  * `reseau` et `distant` ne se lisent que dans config.local.json : le fichier suivi par git
  * ne peut pas ouvrir le pont au LAN. Les messages ne citent jamais le jeton.

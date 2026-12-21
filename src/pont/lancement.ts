@@ -1,6 +1,6 @@
 // Lancement du pont complet, partagé par `npm run dev` et par Electron.
 
-import { adressesLocales, chargerConfig, fichierLocal, verifierPassphrase, type ConfigPont } from './config';
+import { adressesLocales, chargerConfig, choisirAdresseLan, fichierLocal, verifierPassphrase, type ConfigPont } from './config';
 import { PORT_RESEAU } from '../commun/reseau';
 import { Pont } from './pont';
 import { HOTE_INTERFACE, nouveauJeton } from './serveur-interface';
@@ -15,6 +15,13 @@ export interface PontLance {
   /** Où le WebSocket écoute : 127.0.0.1, ou l'IPv4 du LAN en mode réseau. */
   hote: string;
   port: number;
+  /**
+   * En mode réseau, l'adresse de la page pour un téléphone ou une tablette du LAN (#40),
+   * jeton compris : elle ne s'écrit dans aucun journal.
+   */
+  lienPage: string | null;
+  /** Le jeton vient de config.local.json (fixe), ou a été tiré à ce lancement. */
+  jetonFixe: boolean;
   simulation: boolean;
   /** Lignes à afficher au démarrage : provenance de la passphrase, simulation, avertissements. */
   journal: string[];
@@ -24,13 +31,24 @@ export interface PontLance {
 /**
  * `reseau` : le pont du PC du jeu, à l'écoute sur le LAN avec le jeton fixe de
  * config.local.json (#33). Sans lui, la boucle locale et un jeton tiré au lancement.
+ * `reseau: 'auto'` (l'exe, #40) : sans `reseau` dans config.local.json, la seule adresse de
+ * LAN de la machine et un jeton tiré au lancement, pour un téléphone qui scanne le QR code.
  */
-export async function lancerPont(o: { simulation: boolean; portInterface?: number; reseau?: boolean }): Promise<PontLance> {
+export async function lancerPont(o: { simulation: boolean; portInterface?: number; reseau?: boolean | 'auto' }): Promise<PontLance> {
   const config = chargerConfig();
+  let lan: { ecoute: string; jeton: string; fixe: boolean } | undefined;
   if (o.reseau) {
-    if (!config.reseau) throw new Error(`mode réseau : « reseau » absent de ${fichierLocal()} (voir README, « Le jeu sur un autre PC »)`);
-    if (!adressesLocales().includes(config.reseau.ecoute)) {
-      throw new Error(`reseau.ecoute « ${config.reseau.ecoute} » n'est portée par aucune interface de cette machine (${adressesLocales().join(', ')})`);
+    if (config.reseau) {
+      if (!adressesLocales().includes(config.reseau.ecoute)) {
+        throw new Error(`reseau.ecoute « ${config.reseau.ecoute} » n'est portée par aucune interface de cette machine (${adressesLocales().join(', ')})`);
+      }
+      lan = { ...config.reseau, fixe: true };
+    } else if (o.reseau === 'auto') {
+      const choix = choisirAdresseLan();
+      if ('erreur' in choix) throw new Error(`mode réseau : ${choix.erreur}`);
+      lan = { ecoute: choix.adresse, jeton: nouveauJeton(), fixe: false };
+    } else {
+      throw new Error(`mode réseau : « reseau » absent de ${fichierLocal()} (voir README, « Le jeu sur un autre PC »)`);
     }
   }
   const simulation = o.simulation || config.simulation.actif;
@@ -55,10 +73,10 @@ export async function lancerPont(o: { simulation: boolean; portInterface?: numbe
     journal.push(`jeu : ${adresse}, passphrase : ${config.provenancePassphrase}${refus ? ` (inutilisable : ${refus})` : ''}`);
   }
 
-  const jeton = o.reseau ? config.reseau!.jeton : nouveauJeton();
-  const hote = o.reseau ? config.reseau!.ecoute : HOTE_INTERFACE;
+  const jeton = lan ? lan.jeton : nouveauJeton();
+  const hote = lan ? lan.ecoute : HOTE_INTERFACE;
   const pont = new Pont({ connexion: { ...config, adresse, passphrase }, jeton, hote, simulation, actionsExclues: config.actionsExclues });
-  const port = await pont.demarrer(o.reseau ? PORT_RESEAU : (o.portInterface ?? config.interface.port));
+  const port = await pont.demarrer(lan ? PORT_RESEAU : (o.portInterface ?? config.interface.port));
   journal.push(...pont.avertissementsBoutons.map((a) => `boutons.json : ${a}`));
 
   const arreterSurveillance = simulation
@@ -74,6 +92,8 @@ export async function lancerPont(o: { simulation: boolean; portInterface?: numbe
     jeton,
     hote,
     port,
+    lienPage: lan ? `http://${hote}:${port}/?jeton=${jeton}` : null,
+    jetonFixe: lan?.fixe === true,
     simulation,
     journal,
     async arreter() {

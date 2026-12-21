@@ -16,3 +16,6 @@ enregistrements/*
 
 # Export de la liste des actions : se régénère, propre à chaque version du jeu.
 actions-disponibles*.json
+
+# Installeur et exe construits par `npm run dist` (#36).
+release/

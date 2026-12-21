@@ -41,7 +41,7 @@ function expliquer(err: grpc.ServiceError): string {
 }
 
 export function exporterActions(o: { adresse: string; passphrase: string | undefined; fichier: string }): Promise<ResultatExport> {
-  if (!o.passphrase) return Promise.resolve({ ok: false, raison: 'aucune passphrase : SC_TELEMETRY_PASSPHRASE ou config/config.local.json' });
+  if (!o.passphrase) return Promise.resolve({ ok: false, raison: 'aucune passphrase : ni SC_TELEMETRY_PASSPHRASE, ni config.local.json, ni attributes.xml du jeu' });
   const refus = verifierPassphrase(o.passphrase);
   if (refus) return Promise.resolve({ ok: false, raison: `passphrase inutilisable : ${refus}` });
   const Service = serviceTelemetrie();

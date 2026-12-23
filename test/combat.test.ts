@@ -7,6 +7,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MODES, validerBoutons, type ConfigBoutons } from '../src/commun/boutons';
 import { hauteurTableau, GEOMETRIE } from '../src/interface/infos';
+import { groupeMontre } from '../src/commun/voyants';
 
 const BOUTONS = path.resolve(__dirname, '../config/boutons.json');
 const brut = () => JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, unknown> };
@@ -42,7 +43,7 @@ describe('combat dans la page vol', () => {
 
   it('le groupe Combat : l’API pour les canons et les cardans, les touches du jeu pour le reste', () => {
     const g = config().modes.vol.groupes!.find((x) => x.titre === 'Combat')!;
-    expect(g.boutons.filter((b) => b.action).map((b) => b.action)).toEqual(['v_set_guns_mode', 'v_set_flight_mode', 'v_weapon_gimbals_state_toggle']);
+    expect(g.boutons.filter((b) => b.action).map((b) => b.action)).toEqual(['v_set_guns_mode', 'v_weapon_gimbals_state_toggle']);
     const touches = Object.fromEntries(g.boutons.filter((b) => b.raccourci).map((b) => [b.libelle, b.raccourci]));
     expect(touches).toEqual(DEFAUTS);
     // Les contre-mesures montrent leurs charges.
@@ -90,8 +91,55 @@ describe('combat dans la page vol', () => {
       expect(g.length, m).toBeLessThanOrEqual(5);
       for (const x of g) expect(x.boutons.length, `${m}/${x.titre}`).toBeLessThanOrEqual(8);
     }
-    // Le vol : quatre groupes de huit, en cartes plus larges, depuis le cockpit (#52).
-    expect(config().modes.vol.groupes!.map((g) => g.boutons.length)).toEqual([8, 8, 8, 8]);
+  });
+
+  // #54 : quatre groupes tiennent avant le panneau large du vol, de quatre rangées de deux cartes.
+  const mode = (m?: string) => (m ? { vehicle: { state: { master_mode: { mode: m } } } } : {});
+  const montres = (trame: unknown) => config().modes.vol.groupes!.filter((g) => groupeMontre(trame, g.visible));
+
+  it('#54 : Combat en SCM seulement, Quantum à sa place sinon, jamais plus de quatre groupes', () => {
+    const titres = (t: unknown) => montres(t).map((g) => g.titre);
+    expect(titres(mode('VEHICLE_MASTER_MODE_SCM'))).toEqual(['Ship', 'Flight', 'Power', 'Combat']);
+    expect(titres(mode('VEHICLE_MASTER_MODE_NAVIGATION'))).toEqual(['Ship', 'Flight', 'Power', 'Quantum']);
+    // Pas de véhicule, ou un mode que proto3 n'a pas mis sur le fil : Quantum, pas un trou.
+    expect(titres(mode())).toEqual(['Ship', 'Flight', 'Power', 'Quantum']);
+    expect(titres({ vehicle: { state: { master_mode: {} } } })).toEqual(['Ship', 'Flight', 'Power', 'Quantum']);
+    for (const g of config().modes.vol.groupes!) {
+      const cases = g.boutons.reduce((n, b) => n + (b.large ? 2 : 1), 0);
+      expect(cases, g.titre).toBeLessThanOrEqual(8);
+      // Une carte large commence une rangée : sinon elle laisse un trou dans la grille.
+      let pris = 0;
+      for (const b of g.boutons) {
+        if (b.large) expect(pris % 2, `${g.titre}/${b.libelle}`).toBe(0);
+        pris += b.large ? 2 : 1;
+      }
+    }
+  });
+
+  it('#54 : l’alimentation en grand, NAV/SCM en une bascule, Flight mode hors du combat', () => {
+    const g = (titre: string) => config().modes.vol.groupes!.find((x) => x.titre === titre)!;
+    expect(g('Power').boutons.map((b) => [b.action, b.large])).toEqual([
+      ['v_power_toggle', true],
+      ['v_power_toggle_thrusters', true],
+      ['v_power_toggle_shields', true],
+      ['v_power_toggle_weapons', true],
+    ]);
+    const actions = config().modes.vol.groupes!.flatMap((x) => x.boutons.map((b) => b.action));
+    expect(actions).toContain('v_master_mode_cycle');
+    expect(actions).not.toContain('v_master_mode_set_nav');
+    expect(actions).not.toContain('v_master_mode_set_scm');
+    const vol = g('Flight').boutons.map((b) => b.libelle);
+    // Ping et Cruise servent dans les deux modes : dans un groupe toujours montré.
+    for (const l of ['Master mode', 'Flight mode', 'Cruise', 'Ping', 'Docking']) expect(vol, l).toContain(l);
+    expect(g('Flight').visible).toBeUndefined();
+  });
+
+  it('#54 : « visible » mal écrit est refusé', () => {
+    const b = brut() as { modes: { vol: { groupes: Array<Record<string, unknown>> } } };
+    b.modes.vol.groupes[0]!.visible = { chemin: 'a.b', type: 'egal' };
+    const r = validerBoutons(b);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erreurs.join(' ')).toContain('modes.vol.groupes[0].visible');
   });
 
   it('le tableau du vol, armes comprises, tient à l’écran', () => {

@@ -730,3 +730,12 @@ html, body {
 .cockpit-dessin .quantum .valeur { fill: var(--c-qt); }
 .cockpit-dessin .quantum[data-niveau='inactif'] .valeur { fill: var(--texte-doux); }
 .cockpit-dessin .quantum .detail { text-anchor: end; font-size: 11px; font-weight: 400; fill: var(--texte-doux); }
+
+/* #54 : un groupe à condition (Combat en SCM, Quantum sinon) cède sa place, et une carte
+   « large » prend les deux colonnes : l'alimentation se trouve sans chercher. */
+.groupe[hidden] { display: none; }
+.grille .btn.large { grid-column: span 2; width: auto; flex-direction: row; gap: 18px; font-size: 20px; }
+.grille .btn.large .icone { width: 54px; height: 54px; }
+.grille .btn.large.avec-mesure { flex-wrap: wrap; align-content: center; }
+.grille .btn.large.avec-mesure .mesure { flex-basis: 100%; }
+.grille .btn.large.avec-mesure .mesure .valeur b { font-size: 24px; }

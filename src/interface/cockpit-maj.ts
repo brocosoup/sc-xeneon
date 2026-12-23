@@ -42,7 +42,7 @@ export function majCockpit(racine: Element, donnees: unknown): void {
   el('boost_reserve')?.setAttribute('data-niveau', boost.niveau);
   ecrire('boost-texte', `BOOST ${avecUnite(boost)}`);
   const mode = lire('mode_maitre');
-  ecrire('mode_maitre', mode.niveau === 'absent' ? '' : mode.texte === 'NAVIGATION' ? 'NAV' : mode.texte);
+  ecrire('mode_maitre', mode.niveau === 'absent' ? '' : mode.texte);
   el('mode_maitre')?.setAttribute('data-mode', mode.texte);
 
   for (const f of FACES) {

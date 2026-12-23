@@ -20,7 +20,7 @@ import { chaineLieux, CHAMPS_PAR_ID, formater, lireChamp } from '../commun/champ
 import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, estLarge, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
-import type { EtatVoyant } from '../commun/voyants';
+import { groupeMontre, type EtatVoyant } from '../commun/voyants';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import { htmlCockpit } from './cockpit';
@@ -251,8 +251,8 @@ function construireGrille(page: PageMode, mode: Mode): string {
   const groupes = (page.groupes ?? [])
     .map(
       (g, i) =>
-        `<section class="groupe"><h2>${echapper(g.titre)}</h2><div class="grille">${g.boutons
-          .map((bt, j) => htmlBouton(`${mode}/g${i}/${j}`, bt, ''))
+        `<section class="groupe" data-groupe="${i}"><h2>${echapper(g.titre)}</h2><div class="grille">${g.boutons
+          .map((bt, j) => htmlBouton(`${mode}/g${i}/${j}`, bt, bt.large ? 'large' : ''))
           .join('')}</div></section>`,
     )
     .join('');
@@ -476,6 +476,15 @@ function majBoutons(): void {
   }
 }
 
+/** Les groupes à condition (#54) : Combat en SCM, Quantum à sa place sinon. */
+let modeRendu: Mode | null = null;
+function majGroupes(): void {
+  const groupes = (modeRendu ? etat.boutons?.modes[modeRendu]?.groupes : undefined) ?? [];
+  document.querySelectorAll<HTMLElement>('.groupe[data-groupe]').forEach((el) => {
+    el.hidden = !groupeMontre(etat.donnees, groupes[Number(el.dataset.groupe)]?.visible);
+  });
+}
+
 function majRail(mode: Mode): void {
   document.querySelectorAll<HTMLButtonElement>('.mode').forEach((el) => {
     const actif = el.dataset.mode === mode;
@@ -552,6 +561,8 @@ function rendre(): void {
   if (detecte) etat.dernierMode = detecte;
   const mode = modeAffiche(etat.force, detecte, etat.dernierMode);
   construirePage(mode);
+  modeRendu = mode;
+  majGroupes();
   majRail(mode);
   majBoutons();
   majPastille();
@@ -923,6 +934,7 @@ function recevoir(msg: MessagePont): void {
       etat.donnees = msg.donnees;
       // Jeu fermé : une courbe d'avant ne doit pas se raccorder à celle d'après.
       if (!msg.donnees) traces.vider();
+      majGroupes();
       majInfos();
       return;
     case 'voyants':

@@ -45,9 +45,20 @@ export function etatVoyant(trame: unknown, v: Voyant): EtatVoyant {
       allume = valeur.endsWith('_DEPLOYED');
       break;
     case 'egal':
-      if (valeur === undefined) return v.valeur?.endsWith('_UNSPECIFIED') ? true : false;
-      allume = valeur === v.valeur;
+      // Absent du fil : l'énumération vaut 0, son « _UNSPECIFIED ». `inverse` s'applique aussi.
+      allume = valeur === undefined ? v.valeur?.endsWith('_UNSPECIFIED') === true : valeur === v.valeur;
       break;
   }
   return v.inverse ? !allume : allume;
+}
+
+/**
+ * Un groupe à condition (#54) se montre-t-il ? Sans donnée (pas de véhicule), la condition
+ * est fausse, et `inverse` la rend vraie : de deux groupes qui se partagent une place sur
+ * la même condition, l'un droit et l'autre inversé, un seul est toujours à l'écran.
+ */
+export function groupeMontre(trame: unknown, visible: Voyant | undefined): boolean {
+  if (!visible) return true;
+  const e = etatVoyant(trame, visible);
+  return e === null ? visible.inverse === true : e;
 }

@@ -230,8 +230,8 @@ Les touches par défaut du jeu sont dans ses archives, pas dans `actionmaps.xml`
 
 Le combat n'est plus une page à part : il vit dans la page vol, avec le reste du vaisseau. Ce que l'API offre part par l'API ; le reste part par la touche par défaut du jeu.
 
-- **Groupe « Combat » de la grille** :
-  - par l'API : Guns (`v_set_guns_mode`, allumé aux canons), Flight mode (`v_set_flight_mode`, allumé aux commandes de vol), Gimbals (`v_weapon_gimbals_state_toggle`, allumé quand les cardans sont verrouillés) ;
+- **Groupe « Combat » de la grille**, montré en SCM seulement (#54) : en NAV le vaisseau n'a ni armes ni boucliers, et le groupe « Quantum » (Quantum, QT mode, Jump point) prend sa place. C'est `visible` sur un groupe de `boutons.json` : une condition écrite comme un voyant ; sans donnée elle est fausse, et `inverse` la rend vraie. NAV et SCM sont un seul bouton, « Master mode » (`v_master_mode_cycle`), qui affiche le mode. Les groupes Ship, Flight et Power restent dans les deux modes ; dans Power, chaque carte prend les deux colonnes (`large` sur un bouton) : alimentation générale, moteurs, boucliers, armes — l'API n'offre que marche/arrêt, pas de répartition de puissance.
+  - par l'API : Guns (`v_set_guns_mode`, allumé aux canons), Gimbals (`v_weapon_gimbals_state_toggle`, allumé quand les cardans sont verrouillés) ;
   - par le clavier : Decoy `h` et Noise `j` (lancer de leurre et de brouilleur, avec leurs charges restantes), Hostile `5` et Attacker `4` (cible hostile suivante, assaillant suivant), Unlock `lalt+t` (lâcher la cible).
 - **Section « Weapons » du tableau** : les réglages d'armes de l'API, en voyants qu'on touche (tir décalé, lignes de précision, pip unique, pip de retard, pip qui s'efface, interface agrandie), et le repli de la convergence.
 - **À pied** : les armes à main aussi, voir « La page à pied ».

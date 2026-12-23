@@ -53,6 +53,8 @@ export interface Bouton {
    * l'appli, comme ses boutons Log et Actions, et n'envoie rien au jeu (#30).
    */
   vue?: VueBouton;
+  /** Dans un groupe : la carte prend les deux colonnes (#54), pour une commande qui doit se trouver sans chercher. */
+  large?: boolean;
 }
 
 /** Les vues que peut ouvrir un bouton : celles de la tête du panneau de droite. */
@@ -129,6 +131,12 @@ export type Emplacement = (typeof EMPLACEMENTS_MAQUETTE)[number];
 export interface Groupe {
   titre: string;
   boutons: Bouton[];
+  /**
+   * Le groupe ne se montre que si cette condition est vraie (#54), écrite comme un voyant :
+   * Combat en SCM seulement, Quantum à sa place sinon. Sans donnée (pas de véhicule), la
+   * condition est fausse, et `inverse` la rend vraie : un des deux groupes reste à l'écran.
+   */
+  visible?: Voyant;
 }
 
 export interface PageMode {
@@ -180,6 +188,25 @@ function texte(x: unknown): x is string {
   return typeof x === 'string';
 }
 
+function validerVoyant(brut: unknown, ou: string, erreurs: string[]): Voyant | undefined {
+  const v = brut as Record<string, unknown>;
+  const types = ['booleen', 'disponibilite', 'deploiement', 'egal'];
+  if (typeof v !== 'object' || v === null || !texte(v.chemin) || !texte(v.type) || !types.includes(v.type)) {
+    erreurs.push(`${ou} : { chemin, type: ${types.join(' | ')} } attendu`);
+    return undefined;
+  }
+  if (v.type === 'egal' && !texte(v.valeur)) {
+    erreurs.push(`${ou}.valeur : obligatoire pour le type « egal »`);
+    return undefined;
+  }
+  return {
+    chemin: v.chemin,
+    type: v.type as Voyant['type'],
+    valeur: texte(v.valeur) ? v.valeur : undefined,
+    inverse: v.inverse === true,
+  };
+}
+
 function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[]): Bouton | undefined {
   if (typeof b !== 'object' || b === null) {
     erreurs.push(`${ou} : un objet est attendu`);
@@ -190,23 +217,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
   if (o.action !== null && !texte(o.action)) erreurs.push(`${ou}.action : texte ou null attendu`);
   if (o.icone !== undefined && !texte(o.icone)) erreurs.push(`${ou}.icone : texte attendu`);
   const action = (o.action as string | null) ?? null;
-  let voyant: Voyant | undefined;
-  if (o.voyant !== undefined) {
-    const v = o.voyant as Record<string, unknown>;
-    const types = ['booleen', 'disponibilite', 'deploiement', 'egal'];
-    if (typeof v !== 'object' || v === null || !texte(v.chemin) || !texte(v.type) || !types.includes(v.type)) {
-      erreurs.push(`${ou}.voyant : { chemin, type: ${types.join(' | ')} } attendu`);
-    } else if (v.type === 'egal' && !texte(v.valeur)) {
-      erreurs.push(`${ou}.voyant.valeur : obligatoire pour le type « egal »`);
-    } else {
-      voyant = {
-        chemin: v.chemin,
-        type: v.type as Voyant['type'],
-        valeur: texte(v.valeur) ? v.valeur : undefined,
-        inverse: v.inverse === true,
-      };
-    }
-  }
+  const voyant = o.voyant === undefined ? undefined : validerVoyant(o.voyant, `${ou}.voyant`, erreurs);
   let maintien: number | undefined;
   if (o.maintien_ms !== undefined) {
     if (typeof o.maintien_ms !== 'number' || !Number.isFinite(o.maintien_ms) || o.maintien_ms < 1) erreurs.push(`${ou}.maintien_ms : nombre de ms attendu`);
@@ -246,6 +257,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     ...(raccourci === undefined ? {} : { raccourci }),
     ...(champ === undefined ? {} : { champ }),
     ...(vue === undefined ? {} : { vue }),
+    ...(o.large === true ? { large: true } : {}),
   };
 }
 
@@ -395,8 +407,10 @@ export function validerBoutons(brut: unknown): ResultatValidation {
       const g = Array.isArray(p.groupes) ? p.groupes : [];
       page.groupes = g.map((gr, i) => {
         const o = (gr ?? {}) as Record<string, unknown>;
+        const visible = o.visible === undefined ? undefined : validerVoyant(o.visible, `modes.${m}.groupes[${i}].visible`, erreurs);
         return {
           titre: texte(o.titre) ? o.titre : '',
+          ...(visible ? { visible } : {}),
           boutons: (Array.isArray(o.boutons) ? o.boutons : [])
             .map((b, j) => validerBouton(b, `modes.${m}.groupes[${i}].boutons[${j}]`, erreurs, avert))
             .filter((b): b is Bouton => !!b),

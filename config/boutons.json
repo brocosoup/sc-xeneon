@@ -113,7 +113,7 @@
         { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
         { "libelle": "Master mode", "icone": "nav", "action": "v_master_mode_cycle", "champ": "mode_maitre", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" }, "note": "une bascule : le jeu n'a que NAV et SCM ; allumé en SCM" },
         { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
-        { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
+        { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled.enabled", "type": "booleen", "inverse": true }, "note": "le jeu bascule enabled, pas active (mesuré le 2026-12-23, #60) : découplé, enabled est absent" },
         { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } }
       ]
     },
@@ -283,7 +283,7 @@
           "boutons": [
             { "libelle": "Master mode", "icone": "nav", "action": "v_master_mode_cycle", "champ": "mode_maitre", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" }, "note": "une bascule : le jeu n'a que NAV et SCM ; allumé en SCM" },
             { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
-            { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
+            { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled.enabled", "type": "booleen", "inverse": true }, "note": "le jeu bascule enabled, pas active (mesuré le 2026-12-23, #60) : découplé, enabled est absent" },
             { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } },
             { "libelle": "Speed limiter", "icone": "limiteur", "action": "v_ifcs_speed_limiter_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_speed_limiter", "type": "disponibilite" } },
             { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },

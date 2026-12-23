@@ -90,7 +90,8 @@ describe('combat dans la page vol', () => {
       expect(g.length, m).toBeLessThanOrEqual(5);
       for (const x of g) expect(x.boutons.length, `${m}/${x.titre}`).toBeLessThanOrEqual(8);
     }
-    expect(config().modes.vol.groupes).toHaveLength(5);
+    // Le vol : quatre groupes de huit, en cartes plus larges, depuis le cockpit (#52).
+    expect(config().modes.vol.groupes!.map((g) => g.boutons.length)).toEqual([8, 8, 8, 8]);
   });
 
   it('le tableau du vol, armes comprises, tient à l’écran', () => {

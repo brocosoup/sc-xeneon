@@ -67,7 +67,8 @@ describe('instrument : un champ sans action', () => {
     const r = charger();
     if (!r.ok) throw new Error(r.erreurs.join('\n'));
     const instruments = tousLesBoutons(r.config).filter(({ bouton }) => disponibilite(bouton, []) === 'affichage');
-    expect(instruments.length).toBeGreaterThan(5);
+    // Le vol n'en a plus : son cockpit dessiné les remplace (#52). Restent ceux du minage et de la récupération.
+    expect(instruments.length).toBeGreaterThanOrEqual(5);
     for (const { bouton } of instruments) expect(bouton.champ).toBeDefined();
   });
 });

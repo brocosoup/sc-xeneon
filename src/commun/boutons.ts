@@ -72,9 +72,11 @@ export interface Tuile {
  * Comment une section se dessine (#26) :
  * - `tuiles` : une case par champ, valeur et jauge ;
  * - `voyants` : une pastille par champ, allumée ou non, pour les états tout-ou-rien ;
- * - `ligne` : les valeurs à la suite, en tête du tableau (le vaisseau, le joueur).
+ * - `ligne` : les valeurs à la suite, en tête du tableau (le vaisseau, le joueur) ;
+ * - `cockpit` : le dessin de la page de vol (#52), cadrans et anneaux ; ses champs ne font
+ *   que porter leurs alertes au titre, et le panneau qui le contient s'élargit.
  */
-export const STYLES_SECTION = ['tuiles', 'voyants', 'ligne'] as const;
+export const STYLES_SECTION = ['tuiles', 'voyants', 'ligne', 'cockpit'] as const;
 export type StyleSection = (typeof STYLES_SECTION)[number];
 
 /** Les formats qu'un voyant sait montrer : un état, pas une valeur. */
@@ -325,7 +327,7 @@ function validerSections(
       }
       if (x.trace === true && style !== 'tuiles') erreurs.push(`${lieu}.trace : une courbe ne va que dans une section « tuiles »`);
       // La ligne de tête n'a pas de coin d'appui : elle n'envoie rien.
-      if (x.action !== undefined && style === 'ligne') erreurs.push(`${lieu}.action : la ligne de tête n'envoie pas d'action`);
+      if (x.action !== undefined && (style === 'ligne' || style === 'cockpit')) erreurs.push(`${lieu}.action : ${style === 'ligne' ? 'la ligne de tête' : 'le cockpit'} n'envoie pas d'action`);
       tuiles.push({ champ: x.champ, ...(texte(x.action) ? { action: x.action } : {}), ...(x.trace === true ? { trace: true } : {}) });
     });
     return [{ titre: texte(section.titre) ? section.titre : `Info ${i + 1}`, style, tuiles }];

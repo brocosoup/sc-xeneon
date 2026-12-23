@@ -55,6 +55,38 @@
       "mode_maitre_pret",
       {"champ": "amplification_cockpit", "action": "v_light_amplification_toggle"}
     ] },
+    "cockpit": { "titre": "Cockpit", "style": "cockpit", "tuiles": [
+      "vitesse",
+      "boost_reserve",
+      "mode_maitre",
+      "coque",
+      "bouclier_front",
+      "bouclier_right",
+      "bouclier_back",
+      "bouclier_left",
+      "cap",
+      "hydrogene",
+      "carburant_qt",
+      "altitude",
+      "altitude_radar",
+      "vitesse_verticale",
+      "g",
+      "g_max",
+      "qt_voyage"
+    ] },
+    "systemes_vol": { "titre": "Systems", "style": "voyants", "tuiles": [
+      "ifcs_proximite_atterrissage",
+      {"champ": "ifcs_stabilite", "action": "v_ifcs_stability_toggle"},
+      {"champ": "ifcs_coeur", "action": "v_ifcs_core_toggle"},
+      {"champ": "ifcs_vent", "action": "v_ifcs_wind_compensation_toggle"},
+      {"champ": "ifcs_commande", "action": "v_ifcs_command_toggle"},
+      "boost_actif",
+      "boost_critique",
+      "pose",
+      "mode_maitre_pret",
+      {"champ": "amplification_cockpit", "action": "v_light_amplification_toggle"},
+      {"champ": "ifcs_compensation_g", "action": "v_ifcs_gravity_compensation_toggle"}
+    ] },
     "alertes": { "titre": "Alerts", "style": "voyants", "tuiles": [
       "ann_pwr",
       "ann_wpn",
@@ -149,12 +181,10 @@
       "disposition": "grille",
       "infos": [
         "tete_vaisseau",
-        "vol",
-        "quantum",
-        "boucliers",
+        "cockpit",
         "energie",
         "armes",
-        "systemes",
+        "systemes_vol",
         "alertes"
       ],
       "categories": ["spaceship_movement", "spaceship_general", "spaceship_quantum", "spaceship_power", "spaceship_docking", "lights_controller", "seat_general", "spaceship_weapons", "spaceship_radar", "spaceship_target_hailing"],
@@ -213,49 +243,37 @@
             { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
             { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "champ": "vtol", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
+            { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
             { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "champ": "portes", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
             { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "champ": "verrous", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
-            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" },
-            { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
-            { "libelle": "QT mode", "icone": "quantum", "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } }
+            { "libelle": "Exit seat", "icone": "porte", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" },
+            { "libelle": "ATC", "icone": "tour", "action": "v_atc_request" }
           ]
         },
         {
-          "titre": "Mode & instruments",
+          "titre": "Nav & quantum",
           "boutons": [
             { "libelle": "NAV", "icone": "nav", "action": "v_master_mode_set_nav", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_NAVIGATION" } },
             { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } },
-            { "libelle": "Speed", "action": null, "champ": "vitesse" },
-            { "libelle": "Altitude", "action": null, "champ": "altitude" },
-            { "libelle": "H2 fuel", "action": null, "champ": "hydrogene" },
-            { "libelle": "Boost", "action": null, "champ": "boost_reserve" },
-            { "libelle": "G-force", "action": null, "champ": "g" },
-            { "libelle": "Hull", "action": null, "champ": "coque" }
+            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" },
+            { "libelle": "QT mode", "icone": "quantum", "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } },
+            { "libelle": "Jump point", "icone": "quantum", "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" },
+            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
+            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
+            { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } }
           ]
         },
         {
-          "titre": "Flight assists",
+          "titre": "Assists & power",
           "boutons": [
             { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
-            { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } },
             { "libelle": "Speed limiter", "icone": "limiteur", "action": "v_ifcs_speed_limiter_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_speed_limiter", "type": "disponibilite" } },
             { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
             { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
             { "libelle": "Proximity", "icone": "proximite", "action": "v_ifcs_proximity_assist_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_proximity_assist", "type": "disponibilite" } },
-            { "libelle": "Grav comp", "icone": "gravite", "action": "v_ifcs_gravity_compensation_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_gravity_compensation", "type": "disponibilite" } },
-            { "libelle": "Jump point", "icone": "quantum", "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" }
-          ]
-        },
-        {
-          "titre": "Comms & power",
-          "boutons": [
-            { "libelle": "ATC", "icone": "tour", "action": "v_atc_request" },
-            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
-            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
             { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
             { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } },
-            { "libelle": "Exit seat", "icone": "porte", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" }
+            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
           ]
         },
         {

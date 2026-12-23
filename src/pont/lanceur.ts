@@ -16,7 +16,7 @@ import { nouveauJeton } from './serveur-interface';
 export type Role = 'local' | 'pont' | 'distant';
 const ROLES: readonly Role[] = ['local', 'pont', 'distant'];
 
-/** L'argument qui lance chaque rôle : ceux des raccourcis de l'installeur. */
+/** L'argument qui lance chaque rôle : ceux de la ligne de commande de l'exe. */
 export const DRAPEAU_ROLE: Record<Role, string> = { local: '--local', pont: '--pont-reseau', distant: '--distant' };
 
 /** Où le formulaire se soumet. `.invalid` ne résout jamais (RFC 2606), et rien n'y part. */

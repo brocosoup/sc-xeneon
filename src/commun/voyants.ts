@@ -33,9 +33,10 @@ export function etatVoyant(trame: unknown, v: Voyant): EtatVoyant {
       break;
     case 'disponibilite': {
       if (typeof valeur !== 'object' || valeur === null) return null;
-      const a = valeur as { enabled?: boolean; active?: boolean };
-      if (a.enabled !== true) return null; // système non installé : pas de voyant
-      allume = a.active === true;
+      // `enabled` faux ne veut pas dire « système absent » (#62) : le jeu envoie `{}` pour un
+      // réglage que le pilote a coupé (Cruise, mesuré le 2026-12-23), à l'inverse de ce que dit
+      // le .proto. Seul `active` allume ; le message absent, plus haut, reste sans voyant.
+      allume = (valeur as { active?: boolean }).active === true;
       break;
     }
     case 'deploiement':

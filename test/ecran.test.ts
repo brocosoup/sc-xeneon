@@ -37,9 +37,12 @@ describe('etatVoyant', () => {
     expect(etatVoyant({ vehicle: { state: { lights_enabled: true } } }, v({ inverse: true }))).toBe(false);
   });
 
-  it('disponibilité : système non installé → null ; installé → actif ou non', () => {
+  it('disponibilité : allumé si actif, éteint sinon ; sans voyant si le message manque (#62)', () => {
     const d = v({ chemin: 'vehicle.state.quantum', type: 'disponibilite' });
-    expect(etatVoyant({ vehicle: { state: { quantum: {} } } }, d)).toBeNull();
+    // Le jeu envoie {} pour un réglage coupé (Cruise, relevé en jeu) : éteint, pas « absent ».
+    expect(etatVoyant({ vehicle: { state: { quantum: {} } } }, d)).toBe(false);
+    expect(etatVoyant({ vehicle: { state: {} } }, d)).toBeNull();
+    expect(etatVoyant({ vehicle: {} }, d)).toBeNull();
     expect(etatVoyant({ vehicle: { state: { quantum: { enabled: true } } } }, d)).toBe(false);
     expect(etatVoyant({ vehicle: { state: { quantum: { enabled: true, active: true } } } }, d)).toBe(true);
   });

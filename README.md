@@ -143,7 +143,7 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 ```
 
 - `action` : le nom tel que le jeu le liste, ou `null` (bouton grisé) ;
-- `voyant` (facultatif) : le champ de télémétrie qui allume le bouton. Les types possibles sont `booleen`, `disponibilite` (`enabled`/`active`), `deploiement` (valeur en `_DEPLOYED`) et `egal` (avec `valeur`). `inverse: true` inverse le résultat. Un voyant ne fait qu'afficher : il ne déclenche jamais rien ;
+- `voyant` (facultatif) : le champ de télémétrie qui allume le bouton. Les types possibles sont `booleen`, `disponibilite` (un `Availability` du jeu : allumé si `active`, éteint sinon — `enabled` faux n'y veut pas dire « absent », le jeu l'envoie pour un réglage coupé, #62), `deploiement` (valeur en `_DEPLOYED`) et `egal` (avec `valeur`). `inverse: true` inverse le résultat. Un voyant ne fait qu'afficher : il ne déclenche jamais rien ;
 - `a_verifier: true` : association supposée, à confirmer dans le jeu ;
 - `note` : texte libre ;
 - `maintien_ms` (actions maintenables seulement) : un maintien fixe, en ms, 10 s au plus. L'action part dès l'appui, avec cette durée, quelle que soit la longueur de l'appui ;

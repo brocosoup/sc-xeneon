@@ -213,9 +213,11 @@ describe('lecture d’une trame', () => {
     expect(voir('feux', { vehicle: { state: {} } })).toMatchObject({ texte: 'OFF', niveau: 'inactif' });
   });
 
-  it('disponibilité : N/A pour un système non installé, ON / OFF sinon', () => {
+  it('disponibilité : ON si actif, OFF sinon, « — » si le message manque (#62)', () => {
     const t = (v: unknown) => ({ vehicle: { state: { flight: { settings: { ifcs_esp: v } } } } });
-    expect(voir('ifcs_esp', t({ enabled: false })).texte).toBe('N/A');
+    // {} : la forme que le jeu envoie pour un réglage coupé, relevée sur Cruise.
+    expect(voir('ifcs_esp', t({})).texte).toBe('OFF');
+    expect(voir('ifcs_esp', t({ enabled: false })).texte).toBe('OFF');
     expect(voir('ifcs_esp', t({ enabled: true })).texte).toBe('OFF');
     expect(voir('ifcs_esp', t({ enabled: true, active: true })).niveau).toBe('actif');
     expect(voir('ifcs_esp', t(undefined)).texte).toBe('—');

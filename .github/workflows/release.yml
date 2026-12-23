@@ -1,0 +1,48 @@
+# À chaque tag « v<version> » : vérifier, construire l'installeur Windows, le publier dans la
+# release du tag (#67). Seul un tag déclenche ce workflow : il faut pouvoir pousser dans le dépôt.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  installeur:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Un tag qui ne dit pas la version de package.json publierait un exe sous un autre nom que lui.
+      - name: Le tag vaut la version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, mais package.json dit $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist
+
+      - name: Publier l'installeur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          exe="release/sc-xeneon-setup-$VERSION.exe"
+          test -f "$exe"
+          gh release create "$GITHUB_REF_NAME" "$exe" --verify-tag --generate-notes --title "sc-xeneon $VERSION"

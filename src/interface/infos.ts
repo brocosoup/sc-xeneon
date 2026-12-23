@@ -45,6 +45,10 @@ export const GEOMETRIE = {
   colonnes: 4,
   /** Voyants d'une rangée. */
   voyantsParRangee: 5,
+  /** Dans le panneau large d'une page à cockpit (#52). */
+  voyantsParRangeeLarge: 7,
+  /** Le dessin du cockpit, sans titre de section. */
+  cockpit: 278,
   /** Le titre d'une section, marge comprise. */
   teteSection: 18,
   tuile: 46,
@@ -75,10 +79,20 @@ export function largeurTuile(t: Section['tuiles'][number]): number {
   return f === 'texte' || f === 'lieu' ? 2 : 1;
 }
 
-/** Rangées d'une section ; une tuile ne se coupe pas en deux. */
-export function rangeesSection(s: Section): number {
-  if (s.style === 'ligne' || s.tuiles.length === 0) return 0;
-  if (s.style === 'voyants') return Math.ceil(s.tuiles.length / GEOMETRIE.voyantsParRangee);
+/** Une page à cockpit a un panneau large (#52) : ses voyants se rangent par sept. */
+export function estLarge(sections: readonly Section[]): boolean {
+  return sections.some((s) => s.style === 'cockpit');
+}
+
+/** Voyants par rangée dans le tableau fait de ces sections. */
+export function voyantsParRangee(sections: readonly Section[]): number {
+  return estLarge(sections) ? GEOMETRIE.voyantsParRangeeLarge : GEOMETRIE.voyantsParRangee;
+}
+
+/** Rangées d'une section ; une tuile ne se coupe pas en deux. Le cockpit n'en a pas. */
+export function rangeesSection(s: Section, parRangee: number = GEOMETRIE.voyantsParRangee): number {
+  if (s.style === 'ligne' || s.style === 'cockpit' || s.tuiles.length === 0) return 0;
+  if (s.style === 'voyants') return Math.ceil(s.tuiles.length / parRangee);
   let rangees = 1;
   let rangee = 0;
   for (const t of s.tuiles) {
@@ -93,8 +107,9 @@ export function rangeesSection(s: Section): number {
 }
 
 /** Hauteur d'une section ; la ligne se dessine dans la tête du panneau, elle ne compte pas. */
-export function hauteurSection(s: Section): number {
-  const r = rangeesSection(s);
+export function hauteurSection(s: Section, parRangee: number = GEOMETRIE.voyantsParRangee): number {
+  if (s.style === 'cockpit') return GEOMETRIE.cockpit;
+  const r = rangeesSection(s, parRangee);
   if (r === 0) return 0;
   const h = s.style === 'voyants' ? GEOMETRIE.voyant : GEOMETRIE.tuile;
   return GEOMETRIE.teteSection + r * h + (r - 1) * GEOMETRIE.ecart;
@@ -102,7 +117,8 @@ export function hauteurSection(s: Section): number {
 
 /** Hauteur du tableau entier : doit tenir dans GEOMETRIE.hauteur, sans défiler. */
 export function hauteurTableau(sections: readonly Section[]): number {
-  const h = sections.map(hauteurSection).filter((x) => x > 0);
+  const n = voyantsParRangee(sections);
+  const h = sections.map((s) => hauteurSection(s, n)).filter((x) => x > 0);
   return h.reduce((a, b) => a + b, 0) + Math.max(0, h.length - 1) * GEOMETRIE.ecartSections;
 }
 

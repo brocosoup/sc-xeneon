@@ -642,3 +642,91 @@ html, body {
 .grille-actions .btn.maintenable::before { content: 'HOLD'; position: absolute; left: 8px; top: 6px; font-size: 9px; color: var(--texte-doux); }
 .grille-actions .btn.a-confirmer { border-color: #6b5222; }
 .grille-actions .btn .legende:not(:empty) { bottom: 6px; }
+
+/* --- page à cockpit (#52) : panneau large, dessin, couleurs par groupe --- */
+
+/* Le panneau passe de 530 à 780 px ; quatre groupes de cartes de 140 px tiennent avant lui (495 → 1741 px). */
+#scene.large #cote { left: 1764px; width: 780px; }
+#scene.large .groupes { --carte-l: 140px; }
+
+/* Chaque groupe de boutons a sa couleur : le titre, un liseré, les icônes, l'état allumé. */
+.groupe { --accent: #38d6ff; }
+.groupe:nth-child(2) { --accent: #b78bff; }
+.groupe:nth-child(3) { --accent: #f2b33d; }
+.groupe:nth-child(4) { --accent: #ff6b5e; }
+.groupe:nth-child(5) { --accent: #5fd68a; }
+.groupe h2 { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
+.groupe h2::before { content: ''; width: 18px; height: 4px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+/* Un instrument (minage, récupération) garde son fond de carte. */
+.groupe .btn:not(.instrument) { border-top-color: color-mix(in srgb, var(--accent) 60%, var(--bord)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--panneau-haut)), var(--panneau-bas)); }
+.groupe .btn .icone { color: color-mix(in srgb, var(--accent) 75%, #fff); }
+.groupe .btn.allume { border-color: var(--accent); box-shadow: inset 0 0 24px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent); }
+.groupe .btn.allume .icone { color: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+.groupe .btn.avec-mesure.allume .jauge .plein { background: var(--accent); }
+/* Les états d'un appui passent devant la couleur du groupe, même sur un bouton allumé :
+   redits ici, après elle et avec le même poids, sans quoi un refus ne se verrait plus. */
+.groupe .btn.appuye { border-color: #fff; }
+.groupe .btn.maintien { border-color: var(--allume); box-shadow: inset 0 0 30px rgba(127, 214, 255, 0.35); }
+.groupe .btn.reussi { border-color: var(--allume); box-shadow: 0 0 18px rgba(127, 214, 255, 0.55); }
+.groupe .btn.refuse { border-color: var(--alerte); box-shadow: 0 0 14px rgba(242, 179, 61, 0.45); }
+.groupe .btn.confirmation { border-color: var(--alerte); }
+
+.section.cockpit { height: var(--cockpit-h); }
+.cockpit-dessin { display: block; width: 100%; height: 100%; --c-vitesse: #2bd4c0; --c-boost: #f2b33d; --c-bouclier: #4fa8ff; --c-coque: #5fd68a; --c-h2: #38d6ff; --c-qt: #b78bff; }
+.cockpit-dessin text { fill: var(--texte); font-weight: 600; text-anchor: middle; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.cockpit-dessin .piste { fill: none; stroke: #1d2228; stroke-width: 14; stroke-linecap: round; }
+.cockpit-dessin .plein { fill: none; stroke-width: 14; stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray 200ms linear; }
+.cockpit-dessin .fine { stroke-width: 6; }
+.cockpit-dessin .nom { font-size: 11px; font-weight: 400; fill: var(--texte-doux); letter-spacing: 0.16em; }
+.cockpit-dessin .pied { font-size: 12px; fill: var(--texte-doux); letter-spacing: 0.14em; }
+.cockpit-dessin .grand { font-size: 52px; letter-spacing: 0.02em; fill: #fff; }
+.cockpit-dessin .unite, .cockpit-dessin .borne { font-size: 11px; font-weight: 400; fill: #6c727a; }
+
+.cockpit-dessin .vitesse .plein { stroke: url(#degrade-vitesse); filter: drop-shadow(0 0 6px rgba(63, 184, 255, 0.55)); }
+.cockpit-dessin .vitesse .boost { stroke: var(--c-boost); filter: none; }
+.cockpit-dessin .vitesse .boost[data-niveau='danger'] { stroke: var(--danger); }
+.cockpit-dessin .pied.boost { fill: var(--c-boost); }
+.cockpit-dessin .mode { font-size: 17px; letter-spacing: 0.2em; fill: #b78bff; }
+.cockpit-dessin .mode[data-mode='SCM'] { fill: #ff8a5c; }
+
+.cockpit-dessin .face { --teinte: var(--c-bouclier); }
+.cockpit-dessin .face[data-niveau='alerte'] { --teinte: var(--alerte); }
+.cockpit-dessin .face[data-niveau='danger'] { --teinte: var(--danger); }
+.cockpit-dessin .face .piste, .cockpit-dessin .face .plein { stroke-width: 12; stroke-linecap: butt; }
+.cockpit-dessin .face .plein { stroke: var(--teinte); filter: drop-shadow(0 0 5px var(--teinte)); }
+.cockpit-dessin .face text { font-size: 14px; fill: var(--teinte); dominant-baseline: middle; }
+.cockpit-dessin .coque { fill: color-mix(in srgb, var(--c-coque) 30%, #0b0e11); stroke: var(--c-coque); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c-coque) 60%, transparent)); }
+.cockpit-dessin .coque[data-niveau='alerte'] { --c-coque: var(--alerte); }
+.cockpit-dessin .coque[data-niveau='danger'] { --c-coque: var(--danger); }
+.cockpit-dessin .coque[data-niveau='absent'] { --c-coque: #3a3f46; }
+
+.cockpit-dessin .compas circle.piste { stroke-width: 2; stroke: #2a3038; }
+/* Pas de transition sur la rose : de 359° à 1°, elle ferait le tour à l'envers. */
+.cockpit-dessin .rose[data-niveau='absent'] { opacity: 0.25; }
+.cockpit-dessin .rose path { stroke: #59606a; stroke-width: 2; }
+.cockpit-dessin .rose path.grand { stroke: #c9ced4; stroke-width: 3; }
+.cockpit-dessin .rose text { font-size: 15px; fill: #c9ced4; }
+.cockpit-dessin .rose text.nord { fill: var(--danger); }
+.cockpit-dessin .repere { fill: var(--alerte); }
+.cockpit-dessin .compas .grand { font-size: 38px; }
+
+.cockpit-dessin .tube .piste { stroke: #2a3038; stroke-width: 1.5; fill: #12161a; }
+.cockpit-dessin .tube .plein { stroke: none; transition: none; fill: var(--teinte-tube); filter: drop-shadow(0 0 6px var(--teinte-tube)); }
+.cockpit-dessin .tube.h2 { --teinte-tube: var(--c-h2); }
+.cockpit-dessin .tube.qt { --teinte-tube: var(--c-qt); }
+.cockpit-dessin .tube[data-niveau='alerte'] { --teinte-tube: var(--alerte); }
+.cockpit-dessin .tube[data-niveau='danger'] { --teinte-tube: var(--danger); }
+.cockpit-dessin .tube .nom { fill: var(--teinte-tube); font-weight: 600; }
+.cockpit-dessin .tube .valeur { font-size: 13px; }
+
+.cockpit-dessin .trait { stroke: #23282e; stroke-width: 1; }
+.cockpit-dessin .chiffre text { text-anchor: start; }
+.cockpit-dessin .chiffre .nom { font-size: 10px; }
+.cockpit-dessin .chiffre .valeur { font-size: 19px; }
+.cockpit-dessin .chiffre[data-sens='monte'] .valeur { fill: var(--vert); }
+.cockpit-dessin .chiffre[data-sens='descend'] .valeur { fill: var(--alerte); }
+.cockpit-dessin .chiffre[data-niveau='alerte'] .valeur { fill: var(--alerte); }
+.cockpit-dessin .chiffre[data-niveau='danger'] .valeur { fill: var(--danger); }
+.cockpit-dessin .quantum .valeur { fill: var(--c-qt); }
+.cockpit-dessin .quantum[data-niveau='inactif'] .valeur { fill: var(--texte-doux); }
+.cockpit-dessin .quantum .detail { text-anchor: end; font-size: 11px; font-weight: 400; fill: var(--texte-doux); }

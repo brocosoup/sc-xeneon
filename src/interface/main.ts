@@ -19,10 +19,12 @@ import {
 import { chaineLieux, CHAMPS_PAR_ID, formater, lireChamp } from '../commun/champs';
 import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
-import { cheminTrace, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
+import { cheminTrace, estLarge, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import type { EtatVoyant } from '../commun/voyants';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
+import { htmlCockpit } from './cockpit';
+import { majCockpit } from './cockpit-maj';
 import {
   basculerForcage,
   disponibilite,
@@ -583,6 +585,7 @@ scene.style.setProperty('--ecart-sections', `${GEOMETRIE.ecartSections}px`);
 scene.style.setProperty('--colonnes', String(GEOMETRIE.colonnes));
 scene.style.setProperty('--voyants-rangee', String(GEOMETRIE.voyantsParRangee));
 scene.style.setProperty('--tete-section', `${GEOMETRIE.teteSection}px`);
+scene.style.setProperty('--cockpit-h', `${GEOMETRIE.cockpit}px`);
 scene.style.setProperty('--panneau-h', `${GEOMETRIE.panneau}px`);
 scene.style.setProperty('--panneau-marge', `${GEOMETRIE.margePanneau}px`);
 scene.style.setProperty('--tete-h', `${GEOMETRIE.tete}px`);
@@ -638,6 +641,11 @@ function construireCote(): void {
   $<HTMLElement>('#centre').classList.toggle('masque', actionsMontrees);
 
   const sections = sectionsDe(mode);
+  // Une page à cockpit élargit le panneau (#52), sauf pendant la liste « Actions », dont la
+  // grille de dix colonnes a besoin de toute la largeur du centre.
+  const large = estLarge(sections) && vue !== 'actions';
+  scene.classList.toggle('large', large);
+  scene.style.setProperty('--voyants-rangee', String(large ? GEOMETRIE.voyantsParRangeeLarge : GEOMETRIE.voyantsParRangee));
   const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;
   $<HTMLElement>('#ligne').innerHTML = ligne ? ligne.tuiles.map((t, k) => htmlElementLigne(`tuile/${mode}/0/${k}`, t)).join('<span class="sep">·</span>') : '';
 
@@ -647,6 +655,7 @@ function construireCote(): void {
     infos.innerHTML = `<div class="tableau">${sections
       .map((s, i) => {
         // Une section vide (ses champs inconnus ignorés) ne compte pas dans la hauteur : elle ne se dessine pas.
+        if (s.style === 'cockpit') return `<section class="section cockpit" data-section="${i}">${htmlCockpit()}</section>`;
         if (s.style === 'ligne' || s.tuiles.length === 0) return '';
         const id = (k: number) => `tuile/${mode}/${i}/${k}`;
         const corps =
@@ -791,6 +800,8 @@ function majInfos(): void {
       el.querySelector('.fenetre')!.textContent = s >= 60 ? `${s / 60} min` : `${s} s`;
     }
   });
+  const cockpit = document.querySelector('#infos .cockpit');
+  if (cockpit) majCockpit(cockpit, d);
   // Le titre d'une section prend la couleur de son pire champ : une alerte se voit de loin.
   const sections = sectionsDe(mode);
   document.querySelectorAll<HTMLElement>('#infos .section').forEach((el) => {

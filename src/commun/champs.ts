@@ -20,7 +20,7 @@ export type FormatChamp =
   /** Un `Gauge` { current, max } : la valeur, et une barre si `max` > 0. */
   | 'jauge'
   | 'booleen'
-  /** Un `Availability` { enabled, active } : « N/A » si le système n'est pas installé. */
+  /** Un `Availability` { enabled, active } : ON si `active`, OFF sinon ; `enabled` ne dit pas « installé » (#62). */
   | 'disponibilite'
   /** Une énumération, sans son préfixe. */
   | 'enum'
@@ -550,7 +550,6 @@ export function formater(c: Champ, l: Lecture): Affichage {
       return v === true ? { texte: 'ON', unite: '', niveau: 'actif' } : { texte: 'OFF', unite: '', niveau: 'inactif' };
     case 'disponibilite': {
       const a = (typeof v === 'object' && v !== null ? v : {}) as { enabled?: boolean; active?: boolean };
-      if (a.enabled !== true) return { texte: 'N/A', unite: '', niveau: 'absent' };
       return a.active === true ? { texte: 'ON', unite: '', niveau: 'actif' } : { texte: 'OFF', unite: '', niveau: 'inactif' };
     }
     case 'enum': {

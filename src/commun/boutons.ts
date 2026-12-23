@@ -10,7 +10,9 @@ export const MODES: readonly Mode[] = ['a_pied', 'vol', 'minage', 'recuperation'
 /**
  * Comment un champ de télémétrie allume un voyant (d'après sc-field-catalog/fields.toml) :
  * - `booleen` : le champ vaut vrai ;
- * - `disponibilite` : un `Availability`, allumé si `active`, sans voyant si `enabled` est faux ;
+ * - `disponibilite` : un `Availability`, allumé si `active`, éteint sinon — `enabled` faux n'est
+ *   pas « système absent », le jeu l'envoie pour un réglage coupé (#62) ; sans voyant si le
+ *   message manque ;
  * - `deploiement` : un `VehicleComponentDeploymentState`, allumé si DEPLOYED ;
  * - `egal` : le champ vaut exactement `valeur` (une énumération : porte ouverte, master mode…).
  */

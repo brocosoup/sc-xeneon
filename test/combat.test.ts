@@ -7,7 +7,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MODES, validerBoutons, type ConfigBoutons } from '../src/commun/boutons';
 import { hauteurTableau, GEOMETRIE } from '../src/interface/infos';
-import { groupeMontre } from '../src/commun/voyants';
+import { etatVoyant, groupeMontre } from '../src/commun/voyants';
 
 const BOUTONS = path.resolve(__dirname, '../config/boutons.json');
 const brut = () => JSON.parse(fs.readFileSync(BOUTONS, 'utf8')) as { modes: Record<string, unknown> };
@@ -132,6 +132,19 @@ describe('combat dans la page vol', () => {
     // Ping et Cruise servent dans les deux modes : dans un groupe toujours montré.
     for (const l of ['Master mode', 'Flight mode', 'Cruise', 'Ping', 'Docking']) expect(vol, l).toContain(l);
     expect(g('Flight').visible).toBeUndefined();
+  });
+
+  it('#60 : Decoupled suit « enabled », le seul champ que le jeu bascule', () => {
+    const boutons = [...config().modes.vol.groupes!, ...config().modes.minage.groupes!].flatMap((g) => g.boutons).filter((b) => b.libelle === 'Decoupled');
+    expect(boutons).toHaveLength(2);
+    // Les formes relevées en jeu le 2026-12-23 (F8C, siège pilote), pendant des bascules.
+    const trame = (c: unknown) => ({ vehicle: { state: { flight: { settings: { ifcs_coupled: c } } } } });
+    for (const b of boutons) {
+      expect(etatVoyant(trame({ enabled: true, active: true }), b.voyant!)).toBe(false); // couplé
+      expect(etatVoyant(trame({}), b.voyant!)).toBe(true); // découplé
+      expect(etatVoyant(trame({ active: true }), b.voyant!)).toBe(true); // découplé, autre forme
+      expect(etatVoyant({ vehicle: { state: {} } }, b.voyant!)).toBeNull(); // pas de réglages de vol
+    }
   });
 
   it('#54 : « visible » mal écrit est refusé', () => {

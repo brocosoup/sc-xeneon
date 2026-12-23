@@ -290,18 +290,18 @@ Le jeu tourne sur un PC, le Xeneon est branché sur un autre, sur le même LAN (
    ```json
    { "reseau": { "ecoute": "192.168.1.61", "jeton": "<le jeton>" } }
    ```
-   Puis `npm run pont:reseau`, ou `npm run pont:reseau '--' --simu` pour le faux jeu, ou le raccourci « sc-xeneon (game PC bridge) » de l'installeur : sans fenêtre, une icône de notification dit où il écoute, et son menu l'arrête (« Stop the bridge »). Le pont écoute sur cette adresse, port 2953, et plus sur `127.0.0.1`. La passphrase se règle comme d'habitude sur ce PC.
+   Puis `npm run pont:reseau`, ou `npm run pont:reseau '--' --simu` pour le faux jeu, ou le rôle « Game PC bridge » du lanceur installé : sans fenêtre, une icône de notification dit où il écoute, et son menu l'arrête (« Stop the bridge »). Le pont écoute sur cette adresse, port 2953, et plus sur `127.0.0.1`. La passphrase se règle comme d'habitude sur ce PC.
 3. **PC de l'écran**, `config/config.local.json` : l'IPv4 du PC du jeu et le même jeton.
    ```json
    { "distant": { "hote": "192.168.1.61", "jeton": "<le jeton>" } }
    ```
-   Puis `npm run app '--' --distant`, ou le raccourci « sc-xeneon (remote game) » de l'installeur. L'appli ne lance aucun pont : elle se branche à celui du PC du jeu. Sans `--distant`, elle reste locale même si `distant` est posé : un même PC peut servir dans l'un ou l'autre rôle, pas dans les deux à la fois, car une seule instance de l'appli tourne.
+   Puis `npm run app '--' --distant`, ou le rôle « Remote screen » du lanceur installé. L'appli ne lance aucun pont : elle se branche à celui du PC du jeu. Sans `--distant`, elle reste locale même si `distant` est posé : un même PC peut servir dans l'un ou l'autre rôle, pas dans les deux à la fois, car une seule instance de l'appli tourne.
 
 #### Un téléphone ou une tablette pour écran tactile
 
 Sans Xeneon, la souris ne suffit pas : en vol, le jeu cache le curseur et garde la souris pour piloter. Un téléphone ou une tablette du même WiFi sert alors d'écran tactile (#40).
 
-1. Sur le PC du jeu, lancer « sc-xeneon (game PC bridge) » (ou `npm run app '--' --pont-reseau`). Aucun `config.local.json` n'est nécessaire : sans `reseau`, le pont écoute sur la seule adresse de LAN de la machine (les cartes de WSL, Docker ou Tailscale ne comptent pas) et tire un jeton à chaque lancement.
+1. Sur le PC du jeu, lancer « sc-xeneon » et choisir « Game PC bridge » (ou `npm run app '--' --pont-reseau`). Aucun `config.local.json` n'est nécessaire : sans `reseau`, le pont écoute sur la seule adresse de LAN de la machine (les cartes de WSL, Docker ou Tailscale ne comptent pas) et tire un jeton à chaque lancement.
 2. Une fenêtre montre un QR code, d'elle-même quand le jeton vient d'être tiré ; le menu de l'icône de notification, « Phone or tablet… », la rouvre. Le scanner avec le téléphone : la page s'ouvre dans son navigateur, en paysage.
 
 Le pont sert la page en HTTP sur le port 2953, aux machines du LAN seulement ; le WebSocket exige toujours le jeton, que porte l'adresse du QR code. La fenêtre du QR code est exclue des captures d'écran : elle n'apparaît ni dans OBS ni dans un partage d'écran. Avec un jeton tiré au lancement, le QR code change à chaque démarrage du pont ; un `reseau` posé dans `config.local.json` le rend fixe. Au premier lancement, le pare-feu de Windows demande d'autoriser sc-xeneon sur les réseaux privés. Comme pour tout le mode réseau, rien n'est chiffré : la télémétrie et le jeton passent en clair sur le LAN, et l'adresse, jeton compris, reste dans l'historique du navigateur du téléphone. Un VPN dont la carte porte une IPv4 privée sous un nom que le pont ne reconnaît pas compte comme une carte réelle : seul avec le LAN, il donne l'erreur « plusieurs adresses » ; seul tout court, le pont écouterait dessus, et `reseau.ecoute` tranche. `npm run pont:reseau`, lui, exige toujours `reseau` : il n'a pas de fenêtre pour montrer un QR code.
@@ -331,14 +331,7 @@ npm run dist              # release\sc-xeneon-setup-<version>.exe
 npm run dist:dossier      # release\win-unpacked\sc-xeneon.exe, sans installeur
 ```
 
-L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. Il ne demande rien. Il crée quatre raccourcis, au menu Démarrer et sur le bureau :
-
-| Raccourci | Rôle |
-|---|---|
-| sc-xeneon | la fenêtre de lancement : choisir le rôle et régler le pont (#50) |
-| sc-xeneon (this PC) | le jeu et l'écran sur ce PC (`--local`) |
-| sc-xeneon (remote game) | l'écran de ce PC, branché au pont d'un autre PC (`--distant`) |
-| sc-xeneon (game PC bridge) | le PC du jeu, pont réseau sans fenêtre (`--pont-reseau`) |
+L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. Il ne demande rien. Il crée un seul raccourci, « sc-xeneon », au menu Démarrer et sur le bureau : la fenêtre de lancement, où l'on choisit le rôle et règle le pont (#50). Les trois raccourcis de rôle d'avant #56 ne sont plus créés, et une mise à jour les retire ; les arguments `--local`, `--distant` et `--pont-reseau` de l'exe restent, le lanceur relance par eux.
 
 Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 
@@ -348,7 +341,7 @@ Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 - **Game PC bridge** : « Listen on » liste les adresses de LAN de la machine. Le jeton est fixe, tiré au premier Start, jamais affiché : « Copy URL » met l'adresse complète de la page dans le presse-papiers, pour une source navigateur d'OBS ou pour l'autre PC ; « New » en tire un autre, et les anciennes adresses ne valent plus une fois le pont relancé.
 - **Remote screen** : l'adresse du pont et le jeton. Coller dans « Bridge IP » l'adresse copiée sur le PC du jeu remplit les deux. Un champ de jeton vide garde celui qui est enregistré.
 
-Elle n'écrit que `reseau` et `distant` dans `config.local.json`, garde le reste, refuse d'écraser un fichier illisible, et retient le dernier rôle dans `lanceur.json`, à côté. Start relance l'appli avec l'argument du rôle : les trois rôles démarrent comme par leurs raccourcis. Pendant qu'un rôle tourne, « Launcher… » dans le menu de l'icône de notification, ou le raccourci « sc-xeneon », rouvre la fenêtre ; Start arrête alors le rôle en cours pour lancer le nouveau. Hors de l'exe : `npm run app '--' --lanceur`.
+Elle n'écrit que `reseau` et `distant` dans `config.local.json`, garde le reste, refuse d'écraser un fichier illisible, et retient le dernier rôle dans `lanceur.json`, à côté. Start relance l'appli avec l'argument du rôle : les trois rôles démarrent comme en ligne de commande. Pendant qu'un rôle tourne, « Launcher… » dans le menu de l'icône de notification, ou le raccourci « sc-xeneon », rouvre la fenêtre ; Start arrête alors le rôle en cours pour lancer le nouveau. Hors de l'exe : `npm run app '--' --lanceur`.
 
 La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un formulaire que la coquille intercepte avant toute requête. Les règles du mode réseau y valent telles quelles : IPv4 privées seulement, jamais `0.0.0.0`, aucun jeton affiché ni journalisé. La passphrase du jeu n'y entre pas.
 

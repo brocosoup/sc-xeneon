@@ -62,7 +62,7 @@ describe('le cockpit', () => {
   it('Grav comp a quitté les boutons pour un voyant cliquable de Systems', () => {
     const boutons = config.modes.vol.groupes!.flatMap((g) => g.boutons.map((b) => b.libelle));
     expect(boutons).not.toContain('Grav comp');
-    for (const l of ['Quantum', 'QT mode', 'Light amp', 'Exit seat', 'Jump point']) expect(boutons, l).toContain(l);
+    for (const l of ['Quantum', 'QT mode', 'Exit seat', 'Jump point']) expect(boutons, l).toContain(l);
     const systemes = config.modes.vol.infos.find((s) => s.titre === 'Systems')!;
     expect(systemes.tuiles).toContainEqual({ champ: 'ifcs_compensation_g', action: 'v_ifcs_gravity_compensation_toggle' });
   });

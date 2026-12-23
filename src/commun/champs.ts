@@ -63,6 +63,8 @@ export interface Champ {
   optionnel?: boolean;
   /** Préfixe d'énumération retiré à l'affichage. */
   prefixe?: string;
+  /** Noms courts d'une énumération, à la place du nom du jeu (NAVIGATION → NAV). */
+  noms?: Record<string, string>;
   /** Seuils : sous `bas.alerte`, orange ; sous `bas.danger`, rouge (unité de la valeur lue). */
   bas?: { alerte: number; danger: number };
   haut?: { alerte: number; danger: number };
@@ -166,7 +168,7 @@ export const CHAMPS: readonly Champ[] = [
   booleen('feux', 'Lights', 'vehicle.state.lights_enabled'),
   { id: 'portes', libelle: 'Doors', chemin: 'vehicle.state.doors.open_state', format: 'enum', prefixe: 'DOOR_OPEN_STATE_' },
   { id: 'verrous', libelle: 'Locks', chemin: 'vehicle.state.doors.lock_state', format: 'enum', prefixe: 'DOOR_LOCK_STATE_' },
-  { id: 'mode_maitre', libelle: 'Master mode', chemin: 'vehicle.state.master_mode.mode', format: 'enum', prefixe: 'VEHICLE_MASTER_MODE_' },
+  { id: 'mode_maitre', libelle: 'Master mode', chemin: 'vehicle.state.master_mode.mode', format: 'enum', prefixe: 'VEHICLE_MASTER_MODE_', noms: { NAVIGATION: 'NAV' } },
   booleen('mode_maitre_pret', 'Mode spooled', 'vehicle.state.master_mode.spooled'),
 
   // --- énergie ---
@@ -555,7 +557,7 @@ export function formater(c: Champ, l: Lecture): Affichage {
       const t = libelleEnum(v, c.prefixe);
       if (t === null) return TIRET;
       const actif = c.prefixe === DEPLOIEMENT ? (t === 'DEPLOYED' ? 'actif' : 'inactif') : 'normal';
-      return { texte: t, unite: '', niveau: actif };
+      return { texte: c.noms?.[t] ?? t, unite: '', niveau: actif };
     }
     case 'annonciateur': {
       const t = libelleEnum(v, c.prefixe);

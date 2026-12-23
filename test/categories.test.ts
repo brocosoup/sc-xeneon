@@ -223,7 +223,7 @@ describe('lecture d’une trame', () => {
 
   it('énumérations : sans préfixe, UNSPECIFIED en tiret, une valeur inconnue telle quelle', () => {
     const t = (mode: unknown) => ({ vehicle: { state: { master_mode: { mode } } } });
-    expect(voir('mode_maitre', t('VEHICLE_MASTER_MODE_NAVIGATION')).texte).toBe('NAVIGATION');
+    expect(voir('mode_maitre', t('VEHICLE_MASTER_MODE_NAVIGATION')).texte).toBe('NAV');
     expect(voir('mode_maitre', t('VEHICLE_MASTER_MODE_UNSPECIFIED')).texte).toBe('—');
     expect(voir('mode_maitre', t(99)).texte).toBe('#99');
     expect(voir('train', { vehicle: { state: { flight: { state: { gear: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED' } } } } }).niveau).toBe('actif');

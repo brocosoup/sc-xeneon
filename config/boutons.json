@@ -1,5 +1,5 @@
 {
-  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README) ; avec maintien_ms, la combinaison est tenue ce temps-là (2 s au plus), pour une touche que le jeu veut maintenue, comme R pour ranger l'arme. Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). vue (avec action null) : actions ou journal, ouvre cette vue du panneau de droite sans rien envoyer au jeu ; la page livrée n'en a plus (#32). action null sans raccourci ni vue : aucun correspondant connu, bouton grisé ; la page livrée n'en a plus (#30). a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue.",
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README) ; avec maintien_ms, la combinaison est tenue ce temps-là (2 s au plus), pour une touche que le jeu veut maintenue, comme R pour ranger l'arme. Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). vue (avec action null) : actions ou journal, ouvre cette vue du panneau de droite sans rien envoyer au jeu ; la page livrée n'en a plus (#32). action null sans raccourci ni vue : aucun correspondant connu, bouton grisé ; la page livrée n'en a plus (#30). a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue. Dans un groupe : large (sur un bouton) lui donne les deux colonnes ; visible (sur le groupe) est une condition écrite comme un voyant, le groupe ne se montre que si elle est vraie, et sans donnée elle est fausse (inverse la rend vraie) — Combat en SCM, Quantum à sa place sinon (#54).",
   "categorie_inconnue": "vol",
   "sections": {
     "tete_vaisseau": { "titre": "Ship", "style": "ligne", "tuiles": ["vaisseau", "navigation", "fps"] },
@@ -85,7 +85,8 @@
       "pose",
       "mode_maitre_pret",
       {"champ": "amplification_cockpit", "action": "v_light_amplification_toggle"},
-      {"champ": "ifcs_compensation_g", "action": "v_ifcs_gravity_compensation_toggle"}
+      {"champ": "ifcs_compensation_g", "action": "v_ifcs_gravity_compensation_toggle"},
+      {"champ": "ifcs_proximite", "action": "v_ifcs_proximity_assist_toggle"}
     ] },
     "alertes": { "titre": "Alerts", "style": "voyants", "tuiles": [
       "ann_pwr",
@@ -243,7 +244,7 @@
             { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
             { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "champ": "vtol", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
+            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
             { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "champ": "portes", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
             { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "champ": "verrous", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
             { "libelle": "Exit seat", "icone": "porte", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" },
@@ -251,42 +252,47 @@
           ]
         },
         {
-          "titre": "Nav & quantum",
+          "titre": "Flight",
           "boutons": [
-            { "libelle": "NAV", "icone": "nav", "action": "v_master_mode_set_nav", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_NAVIGATION" } },
-            { "libelle": "SCM", "icone": "scm", "action": "v_master_mode_set_scm", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" } },
-            { "libelle": "Quantum", "icone": "quantum", "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" },
-            { "libelle": "QT mode", "icone": "quantum", "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } },
-            { "libelle": "Jump point", "icone": "quantum", "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" },
-            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
-            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
-            { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } }
-          ]
-        },
-        {
-          "titre": "Assists & power",
-          "boutons": [
+            { "libelle": "Master mode", "icone": "nav", "action": "v_master_mode_cycle", "champ": "mode_maitre", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" }, "note": "une bascule : le jeu n'a que NAV et SCM ; allumé en SCM" },
+            { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
             { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
+            { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } },
             { "libelle": "Speed limiter", "icone": "limiteur", "action": "v_ifcs_speed_limiter_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_speed_limiter", "type": "disponibilite" } },
             { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
             { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
-            { "libelle": "Proximity", "icone": "proximite", "action": "v_ifcs_proximity_assist_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_proximity_assist", "type": "disponibilite" } },
-            { "libelle": "Engines", "icone": "moteur", "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
-            { "libelle": "Shields", "icone": "bouclier", "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" }
+          ]
+        },
+        {
+          "titre": "Power",
+          "boutons": [
+            { "libelle": "Power", "icone": "puissance", "large": true, "action": "v_power_toggle", "champ": "alimentation", "voyant": { "chemin": "vehicle.state.power.powerplants", "type": "booleen" } },
+            { "libelle": "Engines", "icone": "moteur", "large": true, "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
+            { "libelle": "Shields", "icone": "bouclier", "large": true, "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
+            { "libelle": "Weapons", "icone": "arme", "large": true, "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
           ]
         },
         {
           "titre": "Combat",
+          "visible": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" },
           "boutons": [
             { "libelle": "Guns", "icone": "viseur", "action": "v_set_guns_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_COMBAT" } },
-            { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
             { "libelle": "Gimbals", "icone": "cardan", "action": "v_weapon_gimbals_state_toggle", "voyant": { "chemin": "weapons.settings.gimbals_locked", "type": "booleen" } },
             { "libelle": "Decoy", "icone": "leurre", "action": null, "raccourci": "h", "champ": "leurres", "note": "v_weapon_countermeasure_decoy_launch, touche par défaut du jeu (defaultProfile.xml)" },
             { "libelle": "Noise", "icone": "brouillage", "action": null, "raccourci": "j", "champ": "bruit", "note": "v_weapon_countermeasure_noise_launch, touche par défaut du jeu" },
             { "libelle": "Hostile", "icone": "cible", "action": null, "raccourci": "5", "note": "v_target_cycle_hostile_fwd, touche par défaut du jeu" },
             { "libelle": "Attacker", "icone": "cible", "action": null, "raccourci": "4", "note": "v_target_cycle_attacker_fwd, touche par défaut du jeu" },
-            { "libelle": "Unlock", "icone": "deverrouiller", "action": null, "raccourci": "lalt+t", "note": "v_target_unlock, touche par défaut du jeu" }
+            { "libelle": "Unlock", "icone": "deverrouiller", "large": true, "action": null, "raccourci": "lalt+t", "note": "v_target_unlock, touche par défaut du jeu" }
+          ]
+        },
+        {
+          "titre": "Quantum",
+          "visible": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM", "inverse": true },
+          "boutons": [
+            { "libelle": "Quantum", "icone": "quantum", "large": true, "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" },
+            { "libelle": "QT mode", "icone": "quantum", "large": true, "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } },
+            { "libelle": "Jump point", "icone": "quantum", "large": true, "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" }
           ]
         }
       ]

@@ -44,6 +44,9 @@ describe('le cockpit', () => {
     expect(section.tuiles.map((t) => t.champ).sort()).toEqual([...CHAMPS_COCKPIT].sort());
     // Le réservoir quantique est dans le dessin : Stéphane l'a demandé nommément.
     expect(htmlCockpit()).toContain('data-c="carburant_qt"');
+    // #65 : la coque a son pourcentage au centre, les boucliers leur niveau sous l'anneau.
+    expect(htmlCockpit()).toContain('data-c="coque-texte"');
+    expect(htmlCockpit()).toContain('data-c="boucliers-texte"');
     expect(htmlCockpit()).not.toMatch(/<script|on\w+=/i);
   });
 

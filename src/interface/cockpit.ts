@@ -42,13 +42,15 @@ export function couper(texte: string, max: number): string {
 
 // Le cadran de vitesse : 240° ouverts vers le bas.
 const V = { cx: 118, cy: 122, r: 100, a0: 150, a1: 390 };
-// L'anneau des boucliers : quatre arcs de 76°, l'avant en haut.
-const B = { cx: 356, cy: 122, r: 98 };
-export const FACES: ReadonlyArray<{ champ: string; milieu: number; tx: number; ty: number }> = [
-  { champ: 'bouclier_front', milieu: -90, tx: 356, ty: 60 },
-  { champ: 'bouclier_right', milieu: 0, tx: 424, ty: 127 },
-  { champ: 'bouclier_back', milieu: 90, tx: 356, ty: 194 },
-  { champ: 'bouclier_left', milieu: 180, tx: 288, ty: 127 },
+// Le cadran de la coque (#65) : l'anneau épais est son intégrité, son pourcentage est au centre.
+// Les boucliers ne sont qu'un liseré autour, quatre arcs de 76° sans chiffre, l'avant en haut :
+// leur niveau est écrit une fois, sous le cadran. Un chiffre de bouclier ne se lit plus comme la coque.
+const B = { cx: 356, cy: 122, r: 100, coque: 84 };
+export const FACES: ReadonlyArray<{ champ: string; milieu: number }> = [
+  { champ: 'bouclier_front', milieu: -90 },
+  { champ: 'bouclier_right', milieu: 0 },
+  { champ: 'bouclier_back', milieu: 90 },
+  { champ: 'bouclier_left', milieu: 180 },
 ];
 // Le compas : la rose tourne, le repère du haut reste.
 export const C = { cx: 560, cy: 122, r: 84 };
@@ -60,7 +62,7 @@ export const TUBE = { y: 34, h: 166, l: 28 };
 
 /** Les champs que le cockpit lit. La section de boutons.json les nomme tous : un test tient les deux listes égales. */
 export const CHAMPS_COCKPIT = [
-  'vitesse', 'boost_reserve', 'mode_maitre', 'coque', ...FACES.map((f) => f.champ), 'cap',
+  'vitesse', 'boost_reserve', 'mode_maitre', 'coque', 'boucliers', ...FACES.map((f) => f.champ), 'cap',
   ...TUBES.map((t) => t.champ), 'altitude', 'altitude_radar', 'vitesse_verticale', 'g', 'g_max', 'qt_voyage',
 ] as const;
 
@@ -82,7 +84,7 @@ export function htmlCockpit(): string {
   const faces = FACES.map(
     (f) =>
       `<g class="face" data-c="${f.champ}"><path class="piste" d="${arc(B.cx, B.cy, B.r, f.milieu - 38, f.milieu + 38)}"/>` +
-      `<path class="plein" pathLength="100" d="${arc(B.cx, B.cy, B.r, f.milieu - 38, f.milieu + 38)}"/><text x="${f.tx}" y="${f.ty}"></text></g>`,
+      `<path class="plein" pathLength="100" d="${arc(B.cx, B.cy, B.r, f.milieu - 38, f.milieu + 38)}"/></g>`,
   ).join('');
   const tubes = TUBES.map(
     (t) =>
@@ -108,8 +110,11 @@ export function htmlCockpit(): string {
 <text class="pied boost" data-c="boost-texte" x="${V.cx}" y="236"></text>
 </g>
 <g class="boucliers">${faces}
-<path class="coque" data-c="coque" d="M356 90 L370 122 L390 140 L372 146 L366 158 L346 158 L340 146 L322 140 L342 122 Z"/>
-<text class="pied" data-c="coque-texte" x="${B.cx}" y="236"></text>
+<g class="coque-anneau" data-c="coque-anneau"><path class="piste" d="${arc(B.cx, B.cy, B.coque, -90, 269.9)}"/><path class="plein" pathLength="100" d="${arc(B.cx, B.cy, B.coque, -90, 269.9)}"/></g>
+<path class="coque" data-c="coque" d="M356 62 L366 84 L380 96 L368 100 L364 108 L348 108 L344 100 L332 96 L346 84 Z"/>
+<text class="coque-texte" data-c="coque-texte" x="${B.cx}" y="152"></text>
+<text class="coque-nom" x="${B.cx}" y="172">HULL</text>
+<text class="pied bouclier" data-c="boucliers-texte" x="${B.cx}" y="236"></text>
 </g>
 <g class="compas">
 <circle class="piste" cx="${C.cx}" cy="${C.cy}" r="${C.r}"/>

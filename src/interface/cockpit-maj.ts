@@ -45,18 +45,26 @@ export function majCockpit(racine: Element, donnees: unknown): void {
   ecrire('mode_maitre', mode.niveau === 'absent' ? '' : mode.texte);
   el('mode_maitre')?.setAttribute('data-mode', mode.texte);
 
-  for (const f of FACES) {
-    const a = lire(f.champ);
+  const faces = FACES.map((f) => lire(f.champ));
+  // Un bouclier « bulle » (une seule face, relevé sur le F8C) entoure tout le vaisseau :
+  // le liseré entier le montre.
+  const bulle = faces[0]!.niveau !== 'absent' && faces.slice(1).every((a) => a.niveau === 'absent');
+  FACES.forEach((f, i) => {
+    const a = bulle ? faces[0]! : faces[i]!;
     const g = el(f.champ);
-    if (!g) continue;
+    if (!g) return;
     g.setAttribute('data-niveau', a.niveau);
     remplir(g.querySelector('.plein'), a.barre);
-    const t = g.querySelector('text');
-    if (t) t.textContent = a.niveau === 'absent' ? '' : a.texte;
-  }
+  });
+  const boucliers = lire('boucliers');
+  el('boucliers-texte')?.setAttribute('data-niveau', boucliers.niveau);
+  ecrire('boucliers-texte', `SHIELDS ${avecUnite(boucliers)}`);
   const coque = lire('coque');
   el('coque')?.setAttribute('data-niveau', coque.niveau);
-  ecrire('coque-texte', `HULL ${avecUnite(coque)}`);
+  el('coque-texte')?.setAttribute('data-niveau', coque.niveau);
+  el('coque-anneau')?.setAttribute('data-niveau', coque.niveau);
+  remplir(el('coque-anneau')?.querySelector('.plein') ?? null, coque.barre);
+  ecrire('coque-texte', avecUnite(coque));
 
   const cap = lire('cap');
   el('cap')?.setAttribute('transform', `rotate(${(-(cap.nombre ?? 0)).toFixed(1)} ${C.cx} ${C.cy})`);

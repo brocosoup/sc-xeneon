@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { validerBoutons } from '../src/commun/boutons';
 import { CHAMPS_PAR_ID } from '../src/commun/champs';
 import { arc, capAffiche, CHAMPS_COCKPIT, COCKPIT, couper, echelleVitesse, htmlCockpit } from '../src/interface/cockpit';
+import { groupeMontre } from '../src/commun/voyants';
+import { CHAMPS_VITAUX, htmlVitaux, VITAUX } from '../src/interface/vitaux';
 import { estLarge, GEOMETRIE, hauteurSection, hauteurTableau, rangeesSection, voyantsParRangee } from '../src/interface/infos';
 
 const brut = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../config/boutons.json'), 'utf8'));
@@ -52,8 +54,12 @@ describe('le cockpit', () => {
     expect(hauteurSection(s.find((x) => x.style === 'cockpit')!)).toBe(GEOMETRIE.cockpit);
     expect(GEOMETRIE.cockpit).toBe(COCKPIT.h - COCKPIT.haut);
     expect(hauteurTableau(s)).toBeLessThanOrEqual(GEOMETRIE.hauteur - 8);
-    // Les autres pages gardent le panneau étroit et cinq voyants par rangée.
-    for (const m of ['a_pied', 'minage', 'recuperation'] as const) expect(estLarge(config.modes[m].infos), m).toBe(false);
+    // Le minage et la récupération ont le même cockpit depuis #58 ; à pied, le panneau reste étroit.
+    for (const m of ['minage', 'recuperation'] as const) {
+      expect(estLarge(config.modes[m].infos), m).toBe(true);
+      expect(hauteurTableau(config.modes[m].infos), m).toBeLessThanOrEqual(GEOMETRIE.hauteur - 8);
+    }
+    expect(estLarge(config.modes.a_pied.infos)).toBe(false);
     const lampes = { titre: 'x', style: 'voyants' as const, tuiles: Array.from({ length: 7 }, () => ({ champ: 'feux' })) };
     expect(rangeesSection(lampes)).toBe(2);
     expect(rangeesSection(lampes, 7)).toBe(1);
@@ -65,5 +71,55 @@ describe('le cockpit', () => {
     for (const l of ['Quantum', 'QT mode', 'Light amp', 'Exit seat', 'Jump point']) expect(boutons, l).toContain(l);
     const systemes = config.modes.vol.infos.find((s) => s.titre === 'Systems')!;
     expect(systemes.tuiles).toContainEqual({ champ: 'ifcs_compensation_g', action: 'v_ifcs_gravity_compensation_toggle' });
+  });
+
+  // #58 : les trois autres pages dans le style de la page de vol.
+  it('#58 : une page à cockpit ne montre jamais plus de quatre groupes, de huit cases au plus', () => {
+    const trames = [{}, { vehicle: { state: { master_mode: { mode: 'VEHICLE_MASTER_MODE_SCM' } } } }, { vehicle: { state: { master_mode: { mode: 'VEHICLE_MASTER_MODE_NAVIGATION' } } } }];
+    for (const m of ['vol', 'minage', 'recuperation'] as const) {
+      for (const t of trames) expect(config.modes[m].groupes!.filter((g) => groupeMontre(t, g.visible)).length, m).toBeLessThanOrEqual(4);
+      for (const g of config.modes[m].groupes!) {
+        let pris = 0;
+        for (const b of g.boutons) {
+          if (b.large) expect(pris % 2, `${m}/${g.titre}/${b.libelle}`).toBe(0);
+          pris += b.large ? 2 : 1;
+        }
+        expect(pris, `${m}/${g.titre}`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
+  it('#58 : Ship et Power sont écrits une fois, et les trois pages de vaisseau ont l’alimentation', () => {
+    for (const m of ['vol', 'minage', 'recuperation'] as const) {
+      const power = config.modes[m].groupes!.find((g) => g.titre === 'Power')!;
+      expect(power.boutons.map((b) => b.action), m).toEqual(['v_power_toggle', 'v_power_toggle_thrusters', 'v_power_toggle_shields', 'v_power_toggle_weapons']);
+    }
+    for (const m of ['minage', 'recuperation'] as const) {
+      const ship = config.modes[m].groupes!.find((g) => g.titre === 'Ship')!.boutons.map((b) => b.libelle);
+      for (const l of ['Gear', 'Lights', 'Light amp', 'Master mode', 'Flight mode']) expect(ship, `${m}/${l}`).toContain(l);
+    }
+    expect(brut.modes.minage.groupes).toContain('power');
+    const sans = JSON.parse(JSON.stringify(brut));
+    sans.modes.minage.groupes = ['inconnu'];
+    const r = validerBoutons(sans);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erreurs.join(' ')).toContain('groupe partagé « inconnu »');
+  });
+
+  it('#58 : à pied, les constantes vitales dessinées tiennent dans le panneau étroit', () => {
+    for (const c of CHAMPS_VITAUX) expect(CHAMPS_PAR_ID.has(c), c).toBe(true);
+    const s = config.modes.a_pied.infos;
+    const section = s.find((x) => x.style === 'vitaux')!;
+    expect(section.tuiles.map((t) => t.champ).sort()).toEqual([...CHAMPS_VITAUX].sort());
+    expect(hauteurSection(section)).toBe(GEOMETRIE.vitaux);
+    expect(GEOMETRIE.vitaux).toBe(VITAUX.h);
+    expect(hauteurTableau(s)).toBeLessThanOrEqual(GEOMETRIE.hauteur);
+    // Le pouls garde sa courbe, dans Status.
+    expect(s.find((x) => x.titre === 'Status')!.tuiles).toContainEqual({ champ: 'pouls', trace: true });
+    expect(htmlVitaux()).not.toMatch(/<script|on\w+=/i);
+    // Un dessin n'envoie rien.
+    const avec = JSON.parse(JSON.stringify(brut));
+    avec.modes.a_pied.infos[1].tuiles[0] = { champ: 'sante', action: 'mobiglas' };
+    expect(validerBoutons(avec).ok).toBe(false);
   });
 });

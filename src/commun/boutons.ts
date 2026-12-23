@@ -76,9 +76,13 @@ export interface Tuile {
  * - `voyants` : une pastille par champ, allumée ou non, pour les états tout-ou-rien ;
  * - `ligne` : les valeurs à la suite, en tête du tableau (le vaisseau, le joueur) ;
  * - `cockpit` : le dessin de la page de vol (#52), cadrans et anneaux, sans titre ; ses
- *   tuiles nomment les champs que le dessin lit, et le panneau qui le contient s'élargit.
+ *   tuiles nomment les champs que le dessin lit, et le panneau qui le contient s'élargit ;
+ * - `vitaux` : le dessin des constantes vitales de la page à pied (#58), dans le panneau
+ *   étroit ; comme le cockpit, ses tuiles nomment les champs qu'il lit.
  */
-export const STYLES_SECTION = ['tuiles', 'voyants', 'ligne', 'cockpit'] as const;
+export const STYLES_SECTION = ['tuiles', 'voyants', 'ligne', 'cockpit', 'vitaux'] as const;
+/** Les styles dessinés : une image, pas des cases. Ils n'envoient rien et n'ont pas de titre. */
+export const STYLES_DESSIN: readonly StyleSection[] = ['cockpit', 'vitaux'];
 export type StyleSection = (typeof STYLES_SECTION)[number];
 
 /** Les formats qu'un voyant sait montrer : un état, pas une valeur. */
@@ -128,8 +132,14 @@ export const EMPLACEMENTS_MAQUETTE = [
 ] as const;
 export type Emplacement = (typeof EMPLACEMENTS_MAQUETTE)[number];
 
+/** Les couleurs qu'un groupe peut prendre (#58) ; sans couleur, celle de son rang dans la page. */
+export const COULEURS_GROUPE = ['cyan', 'violet', 'ambre', 'rouge', 'vert'] as const;
+export type CouleurGroupe = (typeof COULEURS_GROUPE)[number];
+
 export interface Groupe {
   titre: string;
+  /** Un groupe partagé garde sa couleur d'une page à l'autre : Power est ambre partout. */
+  couleur?: CouleurGroupe;
   boutons: Bouton[];
   /**
    * Le groupe ne se montre que si cette condition est vraie (#54), écrite comme un voyant :
@@ -339,7 +349,7 @@ function validerSections(
       }
       if (x.trace === true && style !== 'tuiles') erreurs.push(`${lieu}.trace : une courbe ne va que dans une section « tuiles »`);
       // La ligne de tête n'a pas de coin d'appui : elle n'envoie rien.
-      if (x.action !== undefined && (style === 'ligne' || style === 'cockpit')) erreurs.push(`${lieu}.action : ${style === 'ligne' ? 'la ligne de tête' : 'le cockpit'} n'envoie pas d'action`);
+      if (x.action !== undefined && (style === 'ligne' || STYLES_DESSIN.includes(style))) erreurs.push(`${lieu}.action : ${style === 'ligne' ? 'la ligne de tête' : 'un dessin'} n'envoie pas d'action`);
       tuiles.push({ champ: x.champ, ...(texte(x.action) ? { action: x.action } : {}), ...(x.trace === true ? { trace: true } : {}) });
     });
     return [{ titre: texte(section.titre) ? section.titre : `Info ${i + 1}`, style, tuiles }];
@@ -358,6 +368,9 @@ export function validerBoutons(brut: unknown): ResultatValidation {
   const dejaRangees = new Map<string, Mode>();
   const brutPartages = (racine as { sections?: unknown }).sections;
   const partages = (typeof brutPartages === 'object' && brutPartages !== null && !Array.isArray(brutPartages) ? brutPartages : {}) as Record<string, unknown>;
+  // Les groupes partagés (#58) : Ship et Power, écrits une fois pour les pages de vaisseau.
+  const brutGroupes = (racine as { groupes?: unknown }).groupes;
+  const groupesPartages = (typeof brutGroupes === 'object' && brutGroupes !== null && !Array.isArray(brutGroupes) ? brutGroupes : {}) as Record<string, unknown>;
   // Une page d'un mode qui n'existe plus (la page combat avant #28) est ignorée, et dite.
   for (const cle of Object.keys(racine.modes)) {
     if (!(MODES as readonly string[]).includes(cle)) avert.push(`modes.${cle} : mode inconnu, page ignorée (modes : ${MODES.join(', ')})`);
@@ -406,10 +419,14 @@ export function validerBoutons(brut: unknown): ResultatValidation {
     } else {
       const g = Array.isArray(p.groupes) ? p.groupes : [];
       page.groupes = g.map((gr, i) => {
-        const o = (gr ?? {}) as Record<string, unknown>;
+        // Un nom : le groupe partagé de la racine (`groupes`).
+        if (texte(gr) && !(gr in groupesPartages)) erreurs.push(`modes.${m}.groupes[${i}] : groupe partagé « ${gr} » absent de « groupes »`);
+        const o = ((texte(gr) ? groupesPartages[gr] : gr) ?? {}) as Record<string, unknown>;
         const visible = o.visible === undefined ? undefined : validerVoyant(o.visible, `modes.${m}.groupes[${i}].visible`, erreurs);
+        if (o.couleur !== undefined && !(COULEURS_GROUPE as readonly unknown[]).includes(o.couleur)) erreurs.push(`modes.${m}.groupes[${i}].couleur : ${COULEURS_GROUPE.join(', ')} attendu`);
         return {
           titre: texte(o.titre) ? o.titre : '',
+          ...((COULEURS_GROUPE as readonly unknown[]).includes(o.couleur) ? { couleur: o.couleur as CouleurGroupe } : {}),
           ...(visible ? { visible } : {}),
           boutons: (Array.isArray(o.boutons) ? o.boutons : [])
             .map((b, j) => validerBouton(b, `modes.${m}.groupes[${i}].boutons[${j}]`, erreurs, avert))

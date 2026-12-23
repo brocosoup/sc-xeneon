@@ -1,5 +1,5 @@
 {
-  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README) ; avec maintien_ms, la combinaison est tenue ce temps-là (2 s au plus), pour une touche que le jeu veut maintenue, comme R pour ranger l'arme. Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). vue (avec action null) : actions ou journal, ouvre cette vue du panneau de droite sans rien envoyer au jeu ; la page livrée n'en a plus (#32). action null sans raccourci ni vue : aucun correspondant connu, bouton grisé ; la page livrée n'en a plus (#30). a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien) ou ligne (valeurs à la suite dans la tête du tableau, première section seulement) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue. Dans un groupe : large (sur un bouton) lui donne les deux colonnes ; visible (sur le groupe) est une condition écrite comme un voyant, le groupe ne se montre que si elle est vraie, et sans donnée elle est fausse (inverse la rend vraie) — Combat en SCM, Quantum à sa place sinon (#54).",
+  "$lisezmoi": "Association bouton → action du jeu, par mode. Les noms viennent de l'instantané actions.toml de cig-oss/sc-stardeck-plugin et des liaisons de sc-field-catalog/fields.toml ; la liste réelle (npm run actions:exporter, jeu lancé) fait foi. champ : un champ de src/commun/champs.ts affiché dans le bouton (valeur et jauge) ; avec action null, le bouton devient un instrument qui affiche sans rien envoyer. raccourci (avec action null) : une combinaison de touches tapée à l'appui, noms de touches de Star Citizen, par exemple « lalt+n » (voir README) ; avec maintien_ms, la combinaison est tenue ce temps-là (2 s au plus), pour une touche que le jeu veut maintenue, comme R pour ranger l'arme. Les raccourcis livrés sont les touches par défaut du jeu, lues dans Data.p4k (Data/Libs/Config/defaultProfile.xml) : une touche changée dans le jeu ne suit pas. Le combat n'a plus de page : il vit dans la page vol, par l'API quand elle offre l'action, par la touche par défaut sinon (#28). vue (avec action null) : actions ou journal, ouvre cette vue du panneau de droite sans rien envoyer au jeu ; la page livrée n'en a plus (#32). action null sans raccourci ni vue : aucun correspondant connu, bouton grisé ; la page livrée n'en a plus (#30). a_verifier : rapprochement de sens supposé, à confirmer. voyant : le champ de télémétrie qui allume le bouton. infos : les sections du tableau de droite, toutes affichées ensemble (tuiles = champs de src/commun/champs.ts ; une section peut être un nom de section partagée sous « sections ») ; style : tuiles (valeur et jauge, par défaut), voyants (pastilles pour les états tout-ou-rien), ligne (valeurs à la suite dans la tête du tableau, première section seulement), cockpit (le dessin des pages de vaisseau) ou vitaux (le dessin des constantes vitales, à pied) ; le tableau doit tenir à l’écran sans défiler (test). groupes_actions : listes nommées d'actions en tête de la liste Actions, en plus des catégories du jeu ; categories : catégories du jeu rangées dans la liste Actions de la page ; une catégorie inconnue va dans categorie_inconnue. Dans un groupe : large (sur un bouton) lui donne les deux colonnes ; visible (sur le groupe) est une condition écrite comme un voyant, le groupe ne se montre que si elle est vraie, et sans donnée elle est fausse (inverse la rend vraie) — Combat en SCM, Quantum à sa place sinon (#54). Un groupe d'une page peut être un nom de groupe partagé sous « groupes », à la racine (#58), et porter couleur (cyan, violet, ambre, rouge, vert) pour la garder d'une page à l'autre ; style vitaux : le dessin des constantes vitales de la page à pied.",
   "categorie_inconnue": "vol",
   "sections": {
     "tete_vaisseau": { "titre": "Ship", "style": "ligne", "tuiles": ["vaisseau", "navigation", "fps"] },
@@ -102,13 +102,39 @@
       "ann_misl"
     ] }
   },
+  "groupes": {
+    "navire_outil": {
+      "titre": "Ship",
+      "couleur": "cyan",
+      "boutons": [
+        { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
+        { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "champ": "vtol", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
+        { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
+        { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
+        { "libelle": "Master mode", "icone": "nav", "action": "v_master_mode_cycle", "champ": "mode_maitre", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" }, "note": "une bascule : le jeu n'a que NAV et SCM ; allumé en SCM" },
+        { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
+        { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled", "type": "disponibilite", "inverse": true } },
+        { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } }
+      ]
+    },
+    "power": {
+      "titre": "Power",
+      "couleur": "ambre",
+      "boutons": [
+        { "libelle": "Power", "icone": "puissance", "large": true, "action": "v_power_toggle", "champ": "alimentation", "voyant": { "chemin": "vehicle.state.power.powerplants", "type": "booleen" } },
+        { "libelle": "Engines", "icone": "moteur", "large": true, "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
+        { "libelle": "Shields", "icone": "bouclier", "large": true, "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
+        { "libelle": "Weapons", "icone": "arme", "large": true, "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+      ]
+    }
+  },
   "modes": {
     "a_pied": {
       "titre": "On foot",
       "disposition": "maquette",
       "infos": [
         { "titre": "Player", "style": "ligne", "tuiles": ["pseudo", "uec", "fps"] },
-        { "titre": "Vitals", "tuiles": [
+        { "titre": "Vitals", "style": "vitaux", "tuiles": [
           "sante",
           "oxygene",
           "faim",
@@ -116,8 +142,7 @@
           "temperature_corps",
           "intoxication",
           "gravite",
-          "pression",
-          {"champ": "pouls", "trace": true}
+          "pression"
         ] },
         { "titre": "Location", "tuiles": [
           "navigation",
@@ -128,7 +153,8 @@
           "temperature_ext",
           "radiation",
           "crimestat",
-          "ping"
+          "ping",
+          {"champ": "pouls", "trace": true}
         ] },
         { "titre": "Safety", "style": "voyants", "tuiles": [
           "respirable",
@@ -265,15 +291,7 @@
             { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" }
           ]
         },
-        {
-          "titre": "Power",
-          "boutons": [
-            { "libelle": "Power", "icone": "puissance", "large": true, "action": "v_power_toggle", "champ": "alimentation", "voyant": { "chemin": "vehicle.state.power.powerplants", "type": "booleen" } },
-            { "libelle": "Engines", "icone": "moteur", "large": true, "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
-            { "libelle": "Shields", "icone": "bouclier", "large": true, "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-            { "libelle": "Weapons", "icone": "arme", "large": true, "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
-          ]
-        },
+        "power",
         {
           "titre": "Combat",
           "visible": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" },
@@ -303,16 +321,9 @@
       "disposition": "grille",
       "infos": [
         "tete_vaisseau",
-        { "titre": "Flight", "tuiles": [
-          "vitesse",
-          "altitude_radar",
-          "vitesse_verticale",
-          "cap"
-        ] },
-        "quantum",
-        "boucliers",
+        "cockpit",
         "energie",
-        "systemes",
+        "systemes_vol",
         "alertes"
       ],
       "categories": ["spaceship_mining", "spaceship_scanning"],
@@ -324,33 +335,27 @@
       "groupes": [
         {
           "titre": "Laser",
+          "couleur": "rouge",
           "boutons": [
-            { "libelle": "Laser type", "icone": "laser", "action": "v_toggle_mining_laser_type" },
+            { "libelle": "Laser type", "icone": "laser", "large": true, "action": "v_toggle_mining_laser_type" },
             { "libelle": "Module 1", "icone": "module", "action": "v_mining_use_consumable1" },
             { "libelle": "Module 2", "icone": "module", "action": "v_mining_use_consumable2" },
             { "libelle": "Module 3", "icone": "module", "action": "v_mining_use_consumable3" },
-            { "libelle": "Modifier", "icone": "module", "action": "v_mining_use_permanent_modifier" }
+            { "libelle": "Modifier", "icone": "module", "action": "v_mining_use_permanent_modifier" },
+            { "libelle": "Jettison volatile", "icone": "cargo", "large": true, "action": "v_jettison_volatile_cargo" }
           ]
         },
         {
           "titre": "Scan",
+          "couleur": "violet",
           "boutons": [
+            { "libelle": "Scan mode", "icone": "scan", "large": true, "action": "v_set_scan_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_SCANNING" } },
             { "libelle": "Focus +", "icone": "haut", "action": "v_inc_scan_focus_level" },
-            { "libelle": "Focus −", "icone": "bas", "action": "v_dec_scan_focus_level" },
-            { "libelle": "Scan mode", "icone": "scan", "action": "v_set_scan_mode" }
+            { "libelle": "Focus −", "icone": "bas", "action": "v_dec_scan_focus_level" }
           ]
         },
-        {
-          "titre": "Ship",
-          "boutons": [
-            { "libelle": "Jettison volatile", "icone": "cargo", "action": "v_jettison_volatile_cargo" },
-            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
-            { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" },
-            { "libelle": "H2 fuel", "action": null, "champ": "hydrogene" },
-            { "libelle": "Hull", "action": null, "champ": "coque" }
-          ]
-        }
+        "navire_outil",
+        "power"
       ]
     },
     "recuperation": {
@@ -358,11 +363,9 @@
       "disposition": "grille",
       "infos": [
         "tete_vaisseau",
-        "vol",
-        "quantum",
-        "boucliers",
+        "cockpit",
         "energie",
-        "systemes",
+        "systemes_vol",
         "alertes"
       ],
       "categories": ["spaceship_salvage"],
@@ -374,44 +377,32 @@
       "groupes": [
         {
           "titre": "Heads",
+          "couleur": "vert",
           "boutons": [
-            { "libelle": "All heads", "icone": "faisceau", "action": "v_salvage_focus_all_heads" },
+            { "libelle": "All heads", "icone": "faisceau", "large": true, "action": "v_salvage_focus_all_heads" },
             { "libelle": "Left head", "icone": "gauche", "action": "v_salvage_focus_left" },
             { "libelle": "Right head", "icone": "droite", "action": "v_salvage_focus_right" },
             { "libelle": "Fracture", "icone": "faisceau", "action": "v_salvage_focus_fracture" },
-            { "libelle": "Disintegrate", "icone": "faisceau", "action": "v_salvage_focus_disintegrate" }
+            { "libelle": "Disintegrate", "icone": "faisceau", "action": "v_salvage_focus_disintegrate" },
+            { "libelle": "Reset gimbal", "icone": "rejouer", "large": true, "action": "v_salvage_reset_gimbal" }
           ]
         },
         {
-          "titre": "Modifiers",
+          "titre": "Modifiers & beams",
+          "couleur": "violet",
           "boutons": [
-            { "libelle": "Focused", "icone": "module", "action": "v_salvage_cycle_modifiers_focused" },
-            { "libelle": "Left", "icone": "module", "action": "v_salvage_cycle_modifiers_left" },
-            { "libelle": "Right", "icone": "module", "action": "v_salvage_cycle_modifiers_right" },
-            { "libelle": "Structural", "icone": "module", "action": "v_salvage_cycle_modifiers_structural" }
-          ]
-        },
-        {
-          "titre": "Beams",
-          "boutons": [
+            { "libelle": "Mod focused", "icone": "module", "action": "v_salvage_cycle_modifiers_focused" },
+            { "libelle": "Mod structural", "icone": "module", "action": "v_salvage_cycle_modifiers_structural" },
+            { "libelle": "Mod left", "icone": "module", "action": "v_salvage_cycle_modifiers_left" },
+            { "libelle": "Mod right", "icone": "module", "action": "v_salvage_cycle_modifiers_right" },
             { "libelle": "Spacing +", "icone": "haut", "action": "v_salvage_increase_beam_spacing" },
             { "libelle": "Spacing −", "icone": "bas", "action": "v_salvage_decrease_beam_spacing" },
             { "libelle": "Spacing axis", "icone": "cardan", "action": "v_salvage_toggle_beam_spacing_axis" },
-            { "libelle": "Gimbal mode", "icone": "cardan", "action": "v_salvage_toggle_gimbal_mode" },
-            { "libelle": "Reset gimbal", "icone": "rejouer", "action": "v_salvage_reset_gimbal" }
+            { "libelle": "Gimbal mode", "icone": "cardan", "action": "v_salvage_toggle_gimbal_mode" }
           ]
         },
-        {
-          "titre": "Ship",
-          "boutons": [
-            { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
-            { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Flight mode", "icone": "nav", "action": "v_set_flight_mode" },
-            { "libelle": "Speed", "action": null, "champ": "vitesse" },
-            { "libelle": "H2 fuel", "action": null, "champ": "hydrogene" },
-            { "libelle": "Hull", "action": null, "champ": "coque" }
-          ]
-        }
+        "navire_outil",
+        "power"
       ]
     }
   }

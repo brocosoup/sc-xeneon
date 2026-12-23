@@ -49,6 +49,8 @@ export const GEOMETRIE = {
   voyantsParRangeeLarge: 7,
   /** Le dessin du cockpit, sans titre de section. */
   cockpit: 278,
+  /** Le dessin des constantes vitales de la page à pied (#58), sans titre de section. */
+  vitaux: 190,
   /** Le titre d'une section, marge comprise. */
   teteSection: 18,
   tuile: 46,
@@ -91,7 +93,7 @@ export function voyantsParRangee(sections: readonly Section[]): number {
 
 /** Rangées d'une section ; une tuile ne se coupe pas en deux. Le cockpit n'en a pas. */
 export function rangeesSection(s: Section, parRangee: number = GEOMETRIE.voyantsParRangee): number {
-  if (s.style === 'ligne' || s.style === 'cockpit' || s.tuiles.length === 0) return 0;
+  if (s.style === 'ligne' || s.style === 'cockpit' || s.style === 'vitaux' || s.tuiles.length === 0) return 0;
   if (s.style === 'voyants') return Math.ceil(s.tuiles.length / parRangee);
   let rangees = 1;
   let rangee = 0;
@@ -109,6 +111,7 @@ export function rangeesSection(s: Section, parRangee: number = GEOMETRIE.voyants
 /** Hauteur d'une section ; la ligne se dessine dans la tête du panneau, elle ne compte pas. */
 export function hauteurSection(s: Section, parRangee: number = GEOMETRIE.voyantsParRangee): number {
   if (s.style === 'cockpit') return GEOMETRIE.cockpit;
+  if (s.style === 'vitaux') return GEOMETRIE.vitaux;
   const r = rangeesSection(s, parRangee);
   if (r === 0) return 0;
   const h = s.style === 'voyants' ? GEOMETRIE.voyant : GEOMETRIE.tuile;

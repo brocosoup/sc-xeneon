@@ -67,9 +67,13 @@ describe('instrument : un champ sans action', () => {
     const r = charger();
     if (!r.ok) throw new Error(r.erreurs.join('\n'));
     const instruments = tousLesBoutons(r.config).filter(({ bouton }) => disponibilite(bouton, []) === 'affichage');
-    // Le vol n'en a plus : son cockpit dessiné les remplace (#52). Restent ceux du minage et de la récupération.
-    expect(instruments.length).toBeGreaterThanOrEqual(5);
-    for (const { bouton } of instruments) expect(bouton.champ).toBeDefined();
+    // Les pages livrées n'en ont plus : le cockpit dessiné les remplace, sur le vol (#52) puis
+    // sur le minage et la récupération (#58). Le format reste, pour un boutons.json modifié.
+    expect(instruments).toEqual([]);
+    const avec = charger((b) => (b.modes.minage!.groupes = [{ boutons: [{ libelle: 'Hull', action: null, champ: 'coque' }] }]));
+    if (!avec.ok) throw new Error(avec.erreurs.join('\n'));
+    const un = tousLesBoutons(avec.config).filter(({ bouton }) => disponibilite(bouton, []) === 'affichage');
+    expect(un.map(({ bouton }) => bouton.champ)).toEqual(['coque']);
   });
 });
 

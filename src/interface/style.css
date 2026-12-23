@@ -780,9 +780,12 @@ html, body {
 .btn[data-id^='a_pied/'] .icone { color: color-mix(in srgb, var(--accent) 75%, #fff); }
 .curseur .milieu .icone { color: #f2b33d; }
 .roue .secteur { stroke: color-mix(in srgb, #38d6ff 45%, #50565e); }
-/* Les états d'un appui passent devant la couleur de la zone : redits ici, après elle. */
-.btn[data-id^='a_pied/'].appuye { border-color: #fff; }
-.btn[data-id^='a_pied/'].maintien { border-color: var(--allume); }
-.btn[data-id^='a_pied/'].reussi { border-color: var(--allume); }
-.btn[data-id^='a_pied/'].refuse { border-color: var(--alerte); }
-.btn[data-id^='a_pied/'].allume { border-color: var(--allume); }
+/* Les états d'un appui passent devant la couleur de la zone : redits ici, après elle et avec
+   le même poids que la règle du liseré, sans quoi le haut du bouton garderait sa teinte. */
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).allume { border-color: var(--allume); }
+.btn[data-id^='a_pied/'].allume .icone { color: var(--allume); }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).appuye { border-color: #fff; }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).maintien { border-color: var(--allume); }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).reussi { border-color: var(--allume); }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).refuse { border-color: var(--alerte); }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).confirmation { border-color: var(--alerte); }

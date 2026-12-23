@@ -13,6 +13,17 @@ export const COCKPIT = { l: 752, h: 290, /** Le haut du dessin est vide : la vue
 const point = (cx: number, cy: number, r: number, a: number): string =>
   `${(cx + r * Math.cos((a * Math.PI) / 180)).toFixed(1)} ${(cy + r * Math.sin((a * Math.PI) / 180)).toFixed(1)}`;
 
+/**
+ * Ce que montre chaque face du liseré. Un bouclier « bulle » (une seule face, relevé sur le F8C)
+ * entoure tout le vaisseau : la face avant, seule présente, vaut pour les quatre.
+ */
+export function facesMontrees<T>(faces: readonly T[], absente: (f: T) => boolean): T[] {
+  const avant = faces[0];
+  if (avant === undefined) return [];
+  const bulle = !absente(avant) && faces.slice(1).every(absente);
+  return faces.map((f) => (bulle ? avant : f));
+}
+
 /** Un arc de cercle de a0 à a1 (degrés, 0 = à droite, sens horaire), parcouru dans ce sens. */
 export function arc(cx: number, cy: number, r: number, a0: number, a1: number): string {
   return `M ${point(cx, cy, r, a0)} A ${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${point(cx, cy, r, a1)}`;

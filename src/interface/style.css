@@ -700,7 +700,6 @@ html, body {
 .cockpit-dessin .face[data-niveau='danger'] { --teinte: var(--danger); }
 .cockpit-dessin .face .piste, .cockpit-dessin .face .plein { stroke-width: 5; stroke-linecap: butt; }
 .cockpit-dessin .face .plein { stroke: var(--teinte); filter: drop-shadow(0 0 5px var(--teinte)); }
-.cockpit-dessin .face text { font-size: 14px; fill: var(--teinte); dominant-baseline: middle; }
 .cockpit-dessin .coque { fill: color-mix(in srgb, var(--c-coque) 30%, #0b0e11); stroke: var(--c-coque); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c-coque) 60%, transparent)); }
 .cockpit-dessin .coque[data-niveau='alerte'] { --c-coque: var(--alerte); }
 .cockpit-dessin .coque[data-niveau='danger'] { --c-coque: var(--danger); }

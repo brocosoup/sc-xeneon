@@ -47,7 +47,6 @@ const TRACES: Record<string, string> = {
   decouple: '<path d="M8 30h12M28 18h12M20 30l8-12"/><circle cx="8" cy="30" r="2"/><circle cx="40" cy="18" r="2"/>',
   croisiere: '<path d="M8 32a16 16 0 0 1 32 0"/><path d="M24 32l8-12"/><path d="M6 38h36"/>',
   limiteur: '<path d="M8 32a16 16 0 0 1 32 0"/><path d="M24 32l-6-10"/><path d="M34 14v-6M30 8h8"/>',
-  gsafe: '<path d="M30 14h-8a8 8 0 0 0 0 16h8v-8h-6"/><path d="M8 38h32"/>',
   esp: '<circle cx="24" cy="24" r="14"/><circle cx="24" cy="24" r="5"/><path d="M36 36l6 6"/>',
   proximite: '<path d="M10 24h10M28 24h10M20 16l-6 8 6 8M28 16l6 8-6 8"/>',
   gravite: '<path d="M24 6v26M14 22l10 10 10-10M8 40h32"/>',

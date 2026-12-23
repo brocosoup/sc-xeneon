@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validerBoutons } from '../src/commun/boutons';
 import { CHAMPS_PAR_ID } from '../src/commun/champs';
-import { arc, capAffiche, CHAMPS_COCKPIT, COCKPIT, couper, echelleVitesse, htmlCockpit } from '../src/interface/cockpit';
+import { arc, capAffiche, CHAMPS_COCKPIT, COCKPIT, couper, echelleVitesse, facesMontrees, htmlCockpit } from '../src/interface/cockpit';
 import { groupeMontre } from '../src/commun/voyants';
 import { CHAMPS_VITAUX, htmlVitaux, VITAUX } from '../src/interface/vitaux';
 import { estLarge, GEOMETRIE, hauteurSection, hauteurTableau, rangeesSection, voyantsParRangee } from '../src/interface/infos';
@@ -44,10 +44,21 @@ describe('le cockpit', () => {
     expect(section.tuiles.map((t) => t.champ).sort()).toEqual([...CHAMPS_COCKPIT].sort());
     // Le réservoir quantique est dans le dessin : Stéphane l'a demandé nommément.
     expect(htmlCockpit()).toContain('data-c="carburant_qt"');
-    // #65 : la coque a son pourcentage au centre, les boucliers leur niveau sous l'anneau.
+    // #65 : le cadran est la coque, son pourcentage au centre ; les boucliers n'ont qu'un
+    // niveau, écrit une fois, et plus aucun chiffre par face.
+    expect(htmlCockpit()).toContain('data-c="coque-anneau"');
     expect(htmlCockpit()).toContain('data-c="coque-texte"');
-    expect(htmlCockpit()).toContain('data-c="boucliers-texte"');
+    expect(htmlCockpit().match(/data-c="boucliers-texte"/g)).toHaveLength(1);
+    expect(htmlCockpit()).not.toMatch(/data-c="bouclier_\w+"(?:(?!<\/g>)[^])*<text/);
     expect(htmlCockpit()).not.toMatch(/<script|on\w+=/i);
+  });
+
+  it('un bouclier à une seule face remplit les quatre arcs, et lui seul (#65)', () => {
+    const absente = (f: number | null): boolean => f === null;
+    expect(facesMontrees([0.4, null, null, null], absente)).toEqual([0.4, 0.4, 0.4, 0.4]);
+    expect(facesMontrees([0.4, 0.9, null, null], absente)).toEqual([0.4, 0.9, null, null]);
+    expect(facesMontrees([0.1, 0.2, 0.3, 0.4], absente)).toEqual([0.1, 0.2, 0.3, 0.4]);
+    expect(facesMontrees([null, null, null, null], absente)).toEqual([null, null, null, null]);
   });
 
   it('la page de vol est large, ses voyants par sept, et son tableau tient avec de la marge', () => {

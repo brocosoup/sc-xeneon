@@ -3,7 +3,7 @@
 // valeur absente se dessine vide, jamais à zéro.
 
 import { CHAMPS_PAR_ID, formater, lireChamp, type Affichage } from '../commun/champs';
-import { C, capAffiche, couper, echelleVitesse, FACES, TUBE, TUBES } from './cockpit';
+import { C, capAffiche, couper, echelleVitesse, FACES, facesMontrees, TUBE, TUBES } from './cockpit';
 
 /** La plus forte vitesse vue, qui redescend lentement : l'échelle suit le vaisseau qu'on pilote. */
 let vitesseHaute = 0;
@@ -45,12 +45,9 @@ export function majCockpit(racine: Element, donnees: unknown): void {
   ecrire('mode_maitre', mode.niveau === 'absent' ? '' : mode.texte);
   el('mode_maitre')?.setAttribute('data-mode', mode.texte);
 
-  const faces = FACES.map((f) => lire(f.champ));
-  // Un bouclier « bulle » (une seule face, relevé sur le F8C) entoure tout le vaisseau :
-  // le liseré entier le montre.
-  const bulle = faces[0]!.niveau !== 'absent' && faces.slice(1).every((a) => a.niveau === 'absent');
+  const faces = facesMontrees(FACES.map((f) => lire(f.champ)), (a) => a.niveau === 'absent');
   FACES.forEach((f, i) => {
-    const a = bulle ? faces[0]! : faces[i]!;
+    const a = faces[i]!;
     const g = el(f.champ);
     if (!g) return;
     g.setAttribute('data-niveau', a.niveau);

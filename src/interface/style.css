@@ -698,13 +698,26 @@ html, body {
 .cockpit-dessin .face { --teinte: var(--c-bouclier); }
 .cockpit-dessin .face[data-niveau='alerte'] { --teinte: var(--alerte); }
 .cockpit-dessin .face[data-niveau='danger'] { --teinte: var(--danger); }
-.cockpit-dessin .face .piste, .cockpit-dessin .face .plein { stroke-width: 12; stroke-linecap: butt; }
+.cockpit-dessin .face .piste, .cockpit-dessin .face .plein { stroke-width: 5; stroke-linecap: butt; }
 .cockpit-dessin .face .plein { stroke: var(--teinte); filter: drop-shadow(0 0 5px var(--teinte)); }
-.cockpit-dessin .face text { font-size: 14px; fill: var(--teinte); dominant-baseline: middle; }
 .cockpit-dessin .coque { fill: color-mix(in srgb, var(--c-coque) 30%, #0b0e11); stroke: var(--c-coque); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c-coque) 60%, transparent)); }
 .cockpit-dessin .coque[data-niveau='alerte'] { --c-coque: var(--alerte); }
 .cockpit-dessin .coque[data-niveau='danger'] { --c-coque: var(--danger); }
 .cockpit-dessin .coque[data-niveau='absent'] { --c-coque: #3a3f46; }
+
+.cockpit-dessin .coque-anneau { --teinte: #5fd68a; }
+.cockpit-dessin .coque-anneau[data-niveau='alerte'] { --teinte: var(--alerte); }
+.cockpit-dessin .coque-anneau[data-niveau='danger'] { --teinte: var(--danger); }
+.cockpit-dessin .coque-anneau .plein { stroke: var(--teinte); filter: drop-shadow(0 0 6px var(--teinte)); }
+.cockpit-dessin .coque-texte { font-size: 38px; letter-spacing: 0.02em; fill: #fff; }
+.cockpit-dessin .coque-texte[data-niveau='alerte'] { fill: var(--alerte); }
+.cockpit-dessin .coque-texte[data-niveau='danger'] { fill: var(--danger); }
+.cockpit-dessin .coque-texte[data-niveau='absent'] { fill: #6c727a; }
+.cockpit-dessin .coque-nom { font-size: 9px; font-weight: 400; letter-spacing: 0.2em; fill: var(--texte-doux); }
+.cockpit-dessin .pied.bouclier { fill: var(--c-bouclier); }
+.cockpit-dessin .pied.bouclier[data-niveau='alerte'] { fill: var(--alerte); }
+.cockpit-dessin .pied.bouclier[data-niveau='danger'] { fill: var(--danger); }
+.cockpit-dessin .pied.bouclier[data-niveau='absent'] { fill: var(--texte-doux); }
 
 .cockpit-dessin .compas circle.piste { stroke-width: 2; stroke: #2a3038; }
 /* Pas de transition sur la rose : de 359° à 1°, elle ferait le tour à l'envers. */

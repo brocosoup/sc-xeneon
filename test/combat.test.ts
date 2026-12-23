@@ -130,7 +130,7 @@ describe('combat dans la page vol', () => {
     expect(actions).not.toContain('v_master_mode_set_scm');
     const vol = g('Flight').boutons.map((b) => b.libelle);
     // Ping et Cruise servent dans les deux modes : dans un groupe toujours montré.
-    for (const l of ['Master mode', 'Flight mode', 'Cruise', 'Ping', 'Docking']) expect(vol, l).toContain(l);
+    for (const l of ['Master mode', 'Flight mode', 'Scan mode', 'Cruise', 'Ping', 'Docking']) expect(vol, l).toContain(l);
     expect(g('Flight').visible).toBeUndefined();
   });
 

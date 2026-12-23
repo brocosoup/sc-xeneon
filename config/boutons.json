@@ -284,13 +284,12 @@
           "titre": "Flight",
           "boutons": [
             { "libelle": "Master mode", "icone": "nav", "action": "v_master_mode_cycle", "champ": "mode_maitre", "voyant": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" }, "note": "une bascule : le jeu n'a que NAV et SCM ; allumé en SCM" },
-            { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
-            { "libelle": "Scan mode", "icone": "scan", "action": "v_set_scan_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_SCANNING" } },
             { "libelle": "Decoupled", "icone": "decouple", "action": "v_ifcs_vector_decoupling_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_coupled.enabled", "type": "booleen", "inverse": true }, "note": "le jeu bascule enabled, pas active (mesuré le 2026-12-23, #60) : découplé, enabled est absent" },
             { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } },
             { "libelle": "Speed limiter", "icone": "limiteur", "action": "v_ifcs_speed_limiter_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_speed_limiter", "type": "disponibilite" } },
             { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
-            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" }
+            { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" },
+            { "libelle": "Unlock", "icone": "deverrouiller", "large": true, "action": null, "raccourci": "lalt+t", "note": "v_target_unlock, touche par défaut du jeu" }
           ]
         },
         "power",
@@ -299,21 +298,24 @@
           "visible": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM" },
           "boutons": [
             { "libelle": "Guns", "icone": "viseur", "action": "v_set_guns_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_COMBAT" } },
+            { "libelle": "MSL", "icone": "viseur", "action": "v_operator_mode_cycle_forward", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_MISSILE" }, "note": "le mode suivant : l'API ne publie ni v_set_missile_mode ni v_toggle_missile_mode (#69)" },
+            { "libelle": "Scan", "icone": "scan", "action": null, "raccourci": "v", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_SCANNING" }, "note": "v_toggle_scan_mode, touche par défaut du jeu : la bascule, qui entre et sort (#69) ; v_set_scan_mode ne sort pas" },
             { "libelle": "Gimbals", "icone": "cardan", "action": "v_weapon_gimbals_state_toggle", "voyant": { "chemin": "weapons.settings.gimbals_locked", "type": "booleen" } },
             { "libelle": "Decoy", "icone": "leurre", "action": null, "raccourci": "h", "champ": "leurres", "note": "v_weapon_countermeasure_decoy_launch, touche par défaut du jeu (defaultProfile.xml)" },
             { "libelle": "Noise", "icone": "brouillage", "action": null, "raccourci": "j", "champ": "bruit", "note": "v_weapon_countermeasure_noise_launch, touche par défaut du jeu" },
             { "libelle": "Hostile", "icone": "cible", "action": null, "raccourci": "5", "note": "v_target_cycle_hostile_fwd, touche par défaut du jeu" },
-            { "libelle": "Attacker", "icone": "cible", "action": null, "raccourci": "4", "note": "v_target_cycle_attacker_fwd, touche par défaut du jeu" },
-            { "libelle": "Unlock", "icone": "deverrouiller", "large": true, "action": null, "raccourci": "lalt+t", "note": "v_target_unlock, touche par défaut du jeu" }
+            { "libelle": "Attacker", "icone": "cible", "action": null, "raccourci": "4", "note": "v_target_cycle_attacker_fwd, touche par défaut du jeu" }
           ]
         },
         {
-          "titre": "Quantum",
+          "titre": "Nav",
           "visible": { "chemin": "vehicle.state.master_mode.mode", "type": "egal", "valeur": "VEHICLE_MASTER_MODE_SCM", "inverse": true },
           "boutons": [
-            { "libelle": "Quantum", "icone": "quantum", "large": true, "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" },
-            { "libelle": "QT mode", "icone": "quantum", "large": true, "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } },
-            { "libelle": "Jump point", "icone": "quantum", "large": true, "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" }
+            { "libelle": "QT mode", "icone": "quantum", "action": "v_set_quantum_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" } },
+            { "libelle": "Flight mode", "icone": "vol", "action": "v_set_flight_mode", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_FLIGHT" } },
+            { "libelle": "Scan", "icone": "scan", "action": null, "raccourci": "v", "voyant": { "chemin": "actor.state.operator_mode", "type": "egal", "valeur": "ACTOR_OPERATOR_MODE_SCANNING" }, "note": "v_toggle_scan_mode, touche par défaut du jeu : la bascule, qui entre et sort (#69) ; v_set_scan_mode ne sort pas" },
+            { "libelle": "Jump point", "icone": "quantum", "action": null, "raccourci": "ralt+j", "note": "v_toggle_jump_request : absent de l'API, souris et joystick par défaut ; AltGr droit+J est à lier dans le jeu (libre dans le profil par défaut), sans quoi le bouton ne fait rien" },
+            { "libelle": "Quantum", "icone": "quantum", "large": true, "action": "v_toggle_qdrive_engagement", "champ": "qt_voyage" }
           ]
         }
       ]

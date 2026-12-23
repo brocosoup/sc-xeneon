@@ -28,7 +28,7 @@ const DEFAUTS: Record<string, string> = {
   Noise: 'j', // v_weapon_countermeasure_noise_launch
   Hostile: '5', // v_target_cycle_hostile_fwd
   Attacker: '4', // v_target_cycle_attacker_fwd
-  Unlock: 'lalt+t', // v_target_unlock
+  Scan: 'v', // v_toggle_scan_mode
 };
 
 describe('combat dans la page vol', () => {
@@ -43,7 +43,7 @@ describe('combat dans la page vol', () => {
 
   it('le groupe Combat : l’API pour les canons et les cardans, les touches du jeu pour le reste', () => {
     const g = config().modes.vol.groupes!.find((x) => x.titre === 'Combat')!;
-    expect(g.boutons.filter((b) => b.action).map((b) => b.action)).toEqual(['v_set_guns_mode', 'v_weapon_gimbals_state_toggle']);
+    expect(g.boutons.filter((b) => b.action).map((b) => b.action)).toEqual(['v_set_guns_mode', 'v_operator_mode_cycle_forward', 'v_weapon_gimbals_state_toggle']);
     const touches = Object.fromEntries(g.boutons.filter((b) => b.raccourci).map((b) => [b.libelle, b.raccourci]));
     expect(touches).toEqual(DEFAUTS);
     // Les contre-mesures montrent leurs charges.
@@ -97,13 +97,13 @@ describe('combat dans la page vol', () => {
   const mode = (m?: string) => (m ? { vehicle: { state: { master_mode: { mode: m } } } } : {});
   const montres = (trame: unknown) => config().modes.vol.groupes!.filter((g) => groupeMontre(trame, g.visible));
 
-  it('#54 : Combat en SCM seulement, Quantum à sa place sinon, jamais plus de quatre groupes', () => {
+  it('#54 : Combat en SCM seulement, Nav à sa place sinon, jamais plus de quatre groupes', () => {
     const titres = (t: unknown) => montres(t).map((g) => g.titre);
     expect(titres(mode('VEHICLE_MASTER_MODE_SCM'))).toEqual(['Ship', 'Flight', 'Power', 'Combat']);
-    expect(titres(mode('VEHICLE_MASTER_MODE_NAVIGATION'))).toEqual(['Ship', 'Flight', 'Power', 'Quantum']);
-    // Pas de véhicule, ou un mode que proto3 n'a pas mis sur le fil : Quantum, pas un trou.
-    expect(titres(mode())).toEqual(['Ship', 'Flight', 'Power', 'Quantum']);
-    expect(titres({ vehicle: { state: { master_mode: {} } } })).toEqual(['Ship', 'Flight', 'Power', 'Quantum']);
+    expect(titres(mode('VEHICLE_MASTER_MODE_NAVIGATION'))).toEqual(['Ship', 'Flight', 'Power', 'Nav']);
+    // Pas de véhicule, ou un mode que proto3 n'a pas mis sur le fil : Nav, pas un trou.
+    expect(titres(mode())).toEqual(['Ship', 'Flight', 'Power', 'Nav']);
+    expect(titres({ vehicle: { state: { master_mode: {} } } })).toEqual(['Ship', 'Flight', 'Power', 'Nav']);
     for (const g of config().modes.vol.groupes!) {
       const cases = g.boutons.reduce((n, b) => n + (b.large ? 2 : 1), 0);
       expect(cases, g.titre).toBeLessThanOrEqual(8);
@@ -130,8 +130,26 @@ describe('combat dans la page vol', () => {
     expect(actions).not.toContain('v_master_mode_set_scm');
     const vol = g('Flight').boutons.map((b) => b.libelle);
     // Ping et Cruise servent dans les deux modes : dans un groupe toujours montré.
-    for (const l of ['Master mode', 'Flight mode', 'Scan mode', 'Cruise', 'Ping', 'Docking']) expect(vol, l).toContain(l);
+    for (const l of ['Master mode', 'Cruise', 'Ping', 'Docking', 'Unlock']) expect(vol, l).toContain(l);
     expect(g('Flight').visible).toBeUndefined();
+    expect(g('Flight').boutons.find((b) => b.libelle === 'Unlock')?.raccourci).toBe('lalt+t'); // v_target_unlock
+  });
+
+  it('#69 : les modes d’opérateur suivent le master mode, et Scan est la bascule du jeu', () => {
+    const g = (titre: string) => config().modes.vol.groupes!.find((x) => x.titre === titre)!;
+    // Relevé en jeu le 2026-12-23 : v_set_flight_mode ne fait rien en SCM, et v_set_scan_mode
+    // ne sort pas du scan. Chaque master mode a donc ses trois modes, en tête de son groupe.
+    expect(g('Combat').boutons.slice(0, 3).map((b) => b.libelle)).toEqual(['Guns', 'MSL', 'Scan']);
+    expect(g('Nav').boutons.slice(0, 3).map((b) => b.libelle)).toEqual(['QT mode', 'Flight mode', 'Scan']);
+    for (const titre of ['Combat', 'Nav']) {
+      const scan = g(titre).boutons.find((b) => b.libelle === 'Scan')!;
+      expect([scan.action, scan.raccourci], titre).toEqual([null, 'v']); // v_toggle_scan_mode
+      expect(scan.voyant, titre).toMatchObject({ valeur: 'ACTOR_OPERATOR_MODE_SCANNING' });
+    }
+    const actions = config().modes.vol.groupes!.flatMap((x) => x.boutons.map((b) => b.action));
+    expect(actions).not.toContain('v_set_scan_mode');
+    // Un groupe toujours montré ne porte aucun mode que la moitié du temps le jeu refuse.
+    expect(g('Flight').boutons.map((b) => b.action)).not.toContain('v_set_flight_mode');
   });
 
   it('#60 : Decoupled suit « enabled », le seul champ que le jeu bascule', () => {

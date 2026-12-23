@@ -25,6 +25,8 @@ import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import { htmlCockpit } from './cockpit';
 import { majCockpit } from './cockpit-maj';
+import { htmlVitaux } from './vitaux';
+import { majVitaux } from './vitaux-maj';
 import {
   basculerForcage,
   disponibilite,
@@ -251,7 +253,7 @@ function construireGrille(page: PageMode, mode: Mode): string {
   const groupes = (page.groupes ?? [])
     .map(
       (g, i) =>
-        `<section class="groupe" data-groupe="${i}"><h2>${echapper(g.titre)}</h2><div class="grille">${g.boutons
+        `<section class="groupe" data-groupe="${i}"${g.couleur ? ` data-couleur="${g.couleur}"` : ''}><h2>${echapper(g.titre)}</h2><div class="grille">${g.boutons
           .map((bt, j) => htmlBouton(`${mode}/g${i}/${j}`, bt, bt.large ? 'large' : ''))
           .join('')}</div></section>`,
     )
@@ -597,6 +599,7 @@ scene.style.setProperty('--colonnes', String(GEOMETRIE.colonnes));
 scene.style.setProperty('--voyants-rangee', String(GEOMETRIE.voyantsParRangee));
 scene.style.setProperty('--tete-section', `${GEOMETRIE.teteSection}px`);
 scene.style.setProperty('--cockpit-h', `${GEOMETRIE.cockpit}px`);
+scene.style.setProperty('--vitaux-h', `${GEOMETRIE.vitaux}px`);
 scene.style.setProperty('--panneau-h', `${GEOMETRIE.panneau}px`);
 scene.style.setProperty('--panneau-marge', `${GEOMETRIE.margePanneau}px`);
 scene.style.setProperty('--tete-h', `${GEOMETRIE.tete}px`);
@@ -667,6 +670,7 @@ function construireCote(): void {
       .map((s, i) => {
         // Une section vide (ses champs inconnus ignorés) ne compte pas dans la hauteur : elle ne se dessine pas.
         if (s.style === 'cockpit') return `<section class="section cockpit" data-section="${i}">${htmlCockpit()}</section>`;
+        if (s.style === 'vitaux') return `<section class="section vitaux" data-section="${i}">${htmlVitaux()}</section>`;
         if (s.style === 'ligne' || s.tuiles.length === 0) return '';
         const id = (k: number) => `tuile/${mode}/${i}/${k}`;
         const corps =
@@ -813,6 +817,8 @@ function majInfos(): void {
   });
   const cockpit = document.querySelector('#infos .cockpit');
   if (cockpit) majCockpit(cockpit, d);
+  const vitaux = document.querySelector('#infos .vitaux');
+  if (vitaux) majVitaux(vitaux, d);
   // Le titre d'une section prend la couleur de son pire champ : une alerte se voit de loin.
   const sections = sectionsDe(mode);
   document.querySelectorAll<HTMLElement>('#infos .section').forEach((el) => {

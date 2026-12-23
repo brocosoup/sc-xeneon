@@ -655,6 +655,12 @@ html, body {
 .groupe:nth-child(3) { --accent: #f2b33d; }
 .groupe:nth-child(4) { --accent: #ff6b5e; }
 .groupe:nth-child(5) { --accent: #5fd68a; }
+/* Une couleur nommée dans boutons.json l'emporte sur le rang (#58) : Power est ambre sur chaque page. */
+.groupe[data-couleur='cyan'] { --accent: #38d6ff; }
+.groupe[data-couleur='violet'] { --accent: #b78bff; }
+.groupe[data-couleur='ambre'] { --accent: #f2b33d; }
+.groupe[data-couleur='rouge'] { --accent: #ff6b5e; }
+.groupe[data-couleur='vert'] { --accent: #5fd68a; }
 .groupe h2 { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
 .groupe h2::before { content: ''; width: 18px; height: 4px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 /* Un instrument (minage, récupération) garde son fond de carte. */
@@ -739,3 +745,44 @@ html, body {
 .grille .btn.large.avec-mesure { flex-wrap: wrap; align-content: center; }
 .grille .btn.large.avec-mesure .mesure { flex-basis: 100%; }
 .grille .btn.large.avec-mesure .mesure .valeur b { font-size: 24px; }
+
+/* --- page à pied (#58) : les constantes vitales dessinées, une couleur par zone --- */
+
+.section.vitaux { height: var(--vitaux-h); }
+.vitaux-dessin { --c-sante: #5fd68a; --c-o2: #38d6ff; }
+.vitaux-dessin .sante { --teinte: var(--c-sante); }
+.vitaux-dessin .sante[data-niveau='alerte'] { --teinte: var(--alerte); }
+.vitaux-dessin .sante[data-niveau='danger'] { --teinte: var(--danger); }
+.vitaux-dessin .sante .plein { stroke: var(--teinte); filter: drop-shadow(0 0 6px var(--teinte)); }
+.vitaux-dessin .sante .grand { font-size: 46px; }
+.vitaux-dessin .oxygene { --teinte: var(--c-o2); }
+.vitaux-dessin .oxygene[data-niveau='alerte'] { --teinte: var(--alerte); }
+.vitaux-dessin .oxygene[data-niveau='danger'] { --teinte: var(--danger); }
+.vitaux-dessin .oxygene .plein { stroke: var(--teinte); }
+.vitaux-dessin .oxygene .pied { fill: var(--teinte); }
+.vitaux-dessin .tube.faim { --teinte-tube: #f2a23d; }
+.vitaux-dessin .tube.soif { --teinte-tube: #4fa8ff; }
+.vitaux-dessin .tube[data-niveau='alerte'] { --teinte-tube: var(--alerte); }
+.vitaux-dessin .tube[data-niveau='danger'] { --teinte-tube: var(--danger); }
+.vitaux-dessin .chiffre .valeur { font-size: 18px; }
+.vitaux-dessin .chiffre[data-niveau='alerte'] .valeur { fill: var(--alerte); }
+.vitaux-dessin .chiffre[data-niveau='danger'] .valeur { fill: var(--danger); }
+.vitaux-dessin .chiffre[data-niveau='absent'] .valeur { fill: #6c727a; }
+
+/* Les zones de la maquette : messages en vert, armes en ambre, outils en cyan, signaux en violet. */
+.btn[data-id^='a_pied/'] { --accent: #38d6ff; }
+.btn[data-id='a_pied/chat'], .btn[data-id='a_pied/accept'] { --accent: #5fd68a; }
+.btn[data-id='a_pied/decline'] { --accent: #ff6b5e; }
+.btn[data-id='a_pied/repool'], .btn[data-id='a_pied/underbarrel'], .btn[data-id='a_pied/holster'], .btn[data-id='a_pied/reload_ub'],
+.btn[data-id='a_pied/lower'], .btn[data-id='a_pied/mode_tir'], .btn[data-id^='a_pied/zero_'], .btn[data-id^='a_pied/tractor_'] { --accent: #f2b33d; }
+.btn[data-id^='a_pied/signal_'] { --accent: #b78bff; }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins) { border-top-color: color-mix(in srgb, var(--accent) 60%, var(--bord)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--panneau-haut)), var(--panneau-bas)); }
+.btn[data-id^='a_pied/'] .icone { color: color-mix(in srgb, var(--accent) 75%, #fff); }
+.curseur .milieu .icone { color: #f2b33d; }
+.roue .secteur { stroke: color-mix(in srgb, #38d6ff 45%, #50565e); }
+/* Les états d'un appui passent devant la couleur de la zone : redits ici, après elle. */
+.btn[data-id^='a_pied/'].appuye { border-color: #fff; }
+.btn[data-id^='a_pied/'].maintien { border-color: var(--allume); }
+.btn[data-id^='a_pied/'].reussi { border-color: var(--allume); }
+.btn[data-id^='a_pied/'].refuse { border-color: var(--alerte); }
+.btn[data-id^='a_pied/'].allume { border-color: var(--allume); }

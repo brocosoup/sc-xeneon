@@ -3,7 +3,7 @@
 // valeur absente se dessine vide, jamais à zéro.
 
 import { CHAMPS_PAR_ID, formater, lireChamp, type Affichage } from '../commun/champs';
-import { C, couper, echelleVitesse, FACES, TUBE, TUBES } from './cockpit';
+import { C, capAffiche, couper, echelleVitesse, FACES, TUBE, TUBES } from './cockpit';
 
 /** La plus forte vitesse vue, qui redescend lentement : l'échelle suit le vaisseau qu'on pilote. */
 let vitesseHaute = 0;
@@ -20,14 +20,19 @@ export function majCockpit(racine: Element, donnees: unknown): void {
     if (e && e.textContent !== texte) e.textContent = texte;
   };
   // Par le style, pas par l'attribut : la feuille de style pose « 0 100 » et l'emporte sur un attribut de présentation.
+  // À zéro ou sans valeur, l'arc se cache : un trait nul à bout rond se dessinerait comme un point.
   const remplir = (e: Element | null, part: number | undefined) => {
-    if (e) (e as SVGElement).style.strokeDasharray = `${(100 * Math.min(1, Math.max(0, part ?? 0))).toFixed(1)} 100`;
+    if (!e) return;
+    const p = Math.min(1, Math.max(0, part ?? 0));
+    (e as SVGElement).style.strokeDasharray = `${(100 * p).toFixed(1)} 100`;
+    (e as SVGElement).style.visibility = p > 0 ? 'visible' : 'hidden';
   };
   const avecUnite = (a: Affichage) => (a.unite && a.niveau !== 'absent' ? `${a.texte} ${a.unite}` : a.texte);
 
   const vitesse = lire('vitesse');
   const v = vitesse.nombre;
-  vitesseHaute = Math.max(v ?? 0, vitesseHaute * 0.9995);
+  // Sans vitesse (à pied, jeu fermé, autre vaisseau à venir), l'échelle repart de zéro.
+  vitesseHaute = v === undefined ? 0 : Math.max(v, vitesseHaute * 0.9995);
   const haut = echelleVitesse(vitesseHaute);
   remplir(el('vitesse'), v === undefined ? 0 : v / haut);
   ecrire('vitesse-texte', vitesse.texte);
@@ -55,7 +60,9 @@ export function majCockpit(racine: Element, donnees: unknown): void {
 
   const cap = lire('cap');
   el('cap')?.setAttribute('transform', `rotate(${(-(cap.nombre ?? 0)).toFixed(1)} ${C.cx} ${C.cy})`);
-  ecrire('cap-texte', cap.niveau === 'absent' ? '—' : `${String(Math.round(cap.nombre ?? 0) % 360).padStart(3, '0')}°`);
+  // Sans cap, la rose s'efface : nord en haut, elle se lirait comme un cap de 0°.
+  el('cap')?.setAttribute('data-niveau', cap.nombre === undefined ? 'absent' : 'normal');
+  ecrire('cap-texte', cap.nombre === undefined ? '—' : `${String(capAffiche(cap.nombre)).padStart(3, '0')}°`);
 
   for (const t of TUBES) {
     const a = lire(t.champ);
@@ -88,6 +95,6 @@ export function majCockpit(racine: Element, donnees: unknown): void {
   if (q) {
     q.setAttribute('data-niveau', qt.niveau);
     q.querySelector('.valeur')!.textContent = qt.unite ? `${qt.texte} · ${qt.unite}` : qt.texte;
-    q.querySelector('.detail')!.textContent = couper(qt.detail ?? '', 26);
+    q.querySelector('.detail')!.textContent = couper(qt.detail ?? '', 22);
   }
 }

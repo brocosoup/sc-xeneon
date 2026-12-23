@@ -30,6 +30,11 @@ export function echelleVitesse(max: number): number {
   return Math.ceil(max / 5000) * 5000;
 }
 
+/** Le cap en degrés entiers de 0 à 359 : un cap négatif ou de 360° y revient. */
+export function capAffiche(cap: number): number {
+  return ((Math.round(cap) % 360) + 360) % 360;
+}
+
 /** Un texte qui doit tenir dans le dessin : coupé avec des points de suspension. */
 export function couper(texte: string, max: number): string {
   return texte.length > max ? `${texte.slice(0, max - 1).trimEnd()}…` : texte;
@@ -53,7 +58,7 @@ export const TUBES: ReadonlyArray<{ champ: string; classe: string; nom: string; 
 ];
 export const TUBE = { y: 34, h: 166, l: 28 };
 
-/** Les champs que le cockpit lit : la section les nomme, pour que son titre porte leurs alertes. */
+/** Les champs que le cockpit lit. La section de boutons.json les nomme tous : un test tient les deux listes égales. */
 export const CHAMPS_COCKPIT = [
   'vitesse', 'boost_reserve', 'mode_maitre', 'coque', ...FACES.map((f) => f.champ), 'cap',
   ...TUBES.map((t) => t.champ), 'altitude', 'altitude_radar', 'vitesse_verticale', 'g', 'g_max', 'qt_voyage',

@@ -657,11 +657,19 @@ html, body {
 .groupe:nth-child(5) { --accent: #5fd68a; }
 .groupe h2 { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
 .groupe h2::before { content: ''; width: 18px; height: 4px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-.groupe .btn { border-top-color: color-mix(in srgb, var(--accent) 60%, var(--bord)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--panneau-haut)), var(--panneau-bas)); }
-.groupe .btn .icone { color: color-mix(in srgb, var(--accent) 75%, #fff); opacity: 1; }
+/* Un instrument (minage, récupération) garde son fond de carte. */
+.groupe .btn:not(.instrument) { border-top-color: color-mix(in srgb, var(--accent) 60%, var(--bord)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--panneau-haut)), var(--panneau-bas)); }
+.groupe .btn .icone { color: color-mix(in srgb, var(--accent) 75%, #fff); }
 .groupe .btn.allume { border-color: var(--accent); box-shadow: inset 0 0 24px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent); }
 .groupe .btn.allume .icone { color: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
 .groupe .btn.avec-mesure.allume .jauge .plein { background: var(--accent); }
+/* Les états d'un appui passent devant la couleur du groupe, même sur un bouton allumé :
+   redits ici, après elle et avec le même poids, sans quoi un refus ne se verrait plus. */
+.groupe .btn.appuye { border-color: #fff; }
+.groupe .btn.maintien { border-color: var(--allume); box-shadow: inset 0 0 30px rgba(127, 214, 255, 0.35); }
+.groupe .btn.reussi { border-color: var(--allume); box-shadow: 0 0 18px rgba(127, 214, 255, 0.55); }
+.groupe .btn.refuse { border-color: var(--alerte); box-shadow: 0 0 14px rgba(242, 179, 61, 0.45); }
+.groupe .btn.confirmation { border-color: var(--alerte); }
 
 .section.cockpit { height: var(--cockpit-h); }
 .cockpit-dessin { display: block; width: 100%; height: 100%; --c-vitesse: #2bd4c0; --c-boost: #f2b33d; --c-bouclier: #4fa8ff; --c-coque: #5fd68a; --c-h2: #38d6ff; --c-qt: #b78bff; }
@@ -693,7 +701,8 @@ html, body {
 .cockpit-dessin .coque[data-niveau='absent'] { --c-coque: #3a3f46; }
 
 .cockpit-dessin .compas circle.piste { stroke-width: 2; stroke: #2a3038; }
-.cockpit-dessin .rose { transition: transform 200ms linear; }
+/* Pas de transition sur la rose : de 359° à 1°, elle ferait le tour à l'envers. */
+.cockpit-dessin .rose[data-niveau='absent'] { opacity: 0.25; }
 .cockpit-dessin .rose path { stroke: #59606a; stroke-width: 2; }
 .cockpit-dessin .rose path.grand { stroke: #c9ced4; stroke-width: 3; }
 .cockpit-dessin .rose text { font-size: 15px; fill: #c9ced4; }

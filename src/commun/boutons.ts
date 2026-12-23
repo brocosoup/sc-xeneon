@@ -73,8 +73,8 @@ export interface Tuile {
  * - `tuiles` : une case par champ, valeur et jauge ;
  * - `voyants` : une pastille par champ, allumée ou non, pour les états tout-ou-rien ;
  * - `ligne` : les valeurs à la suite, en tête du tableau (le vaisseau, le joueur) ;
- * - `cockpit` : le dessin de la page de vol (#52), cadrans et anneaux ; ses champs ne font
- *   que porter leurs alertes au titre, et le panneau qui le contient s'élargit.
+ * - `cockpit` : le dessin de la page de vol (#52), cadrans et anneaux, sans titre ; ses
+ *   tuiles nomment les champs que le dessin lit, et le panneau qui le contient s'élargit.
  */
 export const STYLES_SECTION = ['tuiles', 'voyants', 'ligne', 'cockpit'] as const;
 export type StyleSection = (typeof STYLES_SECTION)[number];

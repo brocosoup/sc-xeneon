@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validerBoutons } from '../src/commun/boutons';
 import { CHAMPS_PAR_ID } from '../src/commun/champs';
-import { arc, CHAMPS_COCKPIT, COCKPIT, couper, echelleVitesse, htmlCockpit } from '../src/interface/cockpit';
+import { arc, capAffiche, CHAMPS_COCKPIT, COCKPIT, couper, echelleVitesse, htmlCockpit } from '../src/interface/cockpit';
 import { estLarge, GEOMETRIE, hauteurSection, hauteurTableau, rangeesSection, voyantsParRangee } from '../src/interface/infos';
 
 const brut = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../config/boutons.json'), 'utf8'));
@@ -25,6 +25,10 @@ describe('le cockpit', () => {
   it('un arc va de son départ à son arrivée dans le sens horaire, par le grand côté au-delà de 180°', () => {
     expect(arc(0, 0, 10, 0, 90)).toBe('M 10.0 0.0 A 10 10 0 0 1 0.0 10.0');
     expect(arc(0, 0, 10, 150, 390)).toMatch(/A 10 10 0 1 1 /);
+  });
+
+  it('le cap affiché reste entre 0 et 359, même négatif ou à 360', () => {
+    expect([0, 359.6, 360, -5, -0.2, 725].map(capAffiche)).toEqual([0, 0, 0, 355, 0, 5]);
   });
 
   it('un texte trop long se coupe', () => {

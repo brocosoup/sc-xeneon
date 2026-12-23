@@ -16,6 +16,8 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 
 ## Installation
 
+**Pour s'en servir, sans rien construire** : télécharger `sc-xeneon-setup-<version>.exe` dans les [releases](https://github.com/brocosoup/sc-xeneon/releases) et le lancer — voir « L'installeur » plus bas. Ce qui suit est pour travailler dans le dépôt.
+
 Prérequis : Node.js (une version LTS récente) et npm, sous Windows.
 
 ```powershell
@@ -335,6 +337,8 @@ npm run dist:dossier      # release\win-unpacked\sc-xeneon.exe, sans installeur
 
 L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. Il ne demande rien. Il crée un seul raccourci, « sc-xeneon », au menu Démarrer et sur le bureau : la fenêtre de lancement, où l'on choisit le rôle et règle le pont (#50). Les trois raccourcis de rôle d'avant #56 ne sont plus créés, et une mise à jour les retire ; les arguments `--local`, `--distant` et `--pont-reseau` de l'exe restent, le lanceur relance par eux.
 
+**Publication** (#67) : pousser un tag `v<version>`, la version de `package.json`, lance `.github/workflows/release.yml` — typecheck, tests, `npm run dist` sur Windows — et dépose l'installeur dans la release du tag. Un tag qui ne vaut pas la version échoue avant de construire. `--publish never` est dans le script : sur un tag, electron-builder publierait de lui-même, sans jeton.
+
 Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 
 **La fenêtre de lancement** (#50) évite d'écrire `config.local.json` à la main. On y choisit un rôle, puis Start :
@@ -436,3 +440,7 @@ Les attentes (1 s à 30 s, ±20 %) et le refus de réessayer une passphrase reje
 ## Contact
 
 Support et confidentialité : les issues de ce dépôt.
+
+## Licence
+
+MIT, voir `LICENSE`. Les fichiers de `proto/` sont des copies du Star Citizen SDK et gardent la leur, `proto/LICENSE`.

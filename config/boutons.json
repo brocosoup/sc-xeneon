@@ -86,7 +86,8 @@
       "mode_maitre_pret",
       {"champ": "amplification_cockpit", "action": "v_light_amplification_toggle"},
       {"champ": "ifcs_compensation_g", "action": "v_ifcs_gravity_compensation_toggle"},
-      {"champ": "ifcs_proximite", "action": "v_ifcs_proximity_assist_toggle"}
+      {"champ": "ifcs_proximite", "action": "v_ifcs_proximity_assist_toggle"},
+      {"champ": "ifcs_esp", "action": "v_ifcs_toggle_esp"}
     ] },
     "alertes": { "titre": "Alerts", "style": "voyants", "tuiles": [
       "ann_pwr",
@@ -244,7 +245,7 @@
             { "libelle": "Gear", "icone": "train", "action": "v_toggle_landing_system", "champ": "train", "voyant": { "chemin": "vehicle.state.flight.state.gear", "type": "deploiement" } },
             { "libelle": "VTOL", "icone": "vtol", "action": "v_vtol_toggle", "champ": "vtol", "voyant": { "chemin": "vehicle.state.flight.state.vtol", "type": "deploiement" } },
             { "libelle": "Lights", "icone": "feux", "action": "v_lights", "voyant": { "chemin": "vehicle.state.lights_enabled", "type": "booleen" } },
-            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
+            { "libelle": "Light amp", "icone": "amplification", "action": "v_light_amplification_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.flight_light_amplification", "type": "booleen" } },
             { "libelle": "Doors", "icone": "porte", "action": "v_toggle_all_doors", "champ": "portes", "voyant": { "chemin": "vehicle.state.doors.open_state", "type": "egal", "valeur": "DOOR_OPEN_STATE_OPENED" } },
             { "libelle": "Locks", "icone": "verrou", "action": "v_toggle_all_doorlocks", "champ": "verrous", "voyant": { "chemin": "vehicle.state.doors.lock_state", "type": "egal", "valeur": "DOOR_LOCK_STATE_LOCKED" } },
             { "libelle": "Exit seat", "icone": "porte", "action": null, "raccourci": "y", "maintien_ms": 1000, "note": "pl_exit : Y maintenu (onPress et onHold), touche par défaut du jeu ; l'API n'offre que v_eject et v_emergency_exit" },
@@ -260,7 +261,7 @@
             { "libelle": "Cruise", "icone": "croisiere", "action": "v_ifcs_throttle_swap_mode", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_cruise_mode", "type": "disponibilite" } },
             { "libelle": "Speed limiter", "icone": "limiteur", "action": "v_ifcs_speed_limiter_toggle", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_speed_limiter", "type": "disponibilite" } },
             { "libelle": "G-Safe", "icone": "gsafe", "action": "v_ifcs_toggle_gforce_safety", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_g_safe", "type": "disponibilite" } },
-            { "libelle": "ESP", "icone": "esp", "action": "v_ifcs_toggle_esp", "voyant": { "chemin": "vehicle.state.flight.settings.ifcs_esp", "type": "disponibilite" } },
+            { "libelle": "Docking", "icone": "amarrage", "action": "v_toggle_docking_request" },
             { "libelle": "Ping", "icone": "ping", "action": "v_invoke_ping" }
           ]
         },

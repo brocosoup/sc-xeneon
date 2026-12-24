@@ -21,6 +21,7 @@ import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, estLarge, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import { groupeMontre, type EtatVoyant } from '../commun/voyants';
+import { MAINTIEN_QUITTER_MS, urlQuitter } from '../commun/quitter';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import { htmlCockpit } from './cockpit';
@@ -497,6 +498,29 @@ function majRail(mode: Mode): void {
   });
 }
 
+/**
+ * Maintenir la pastille d'état quitte l'appli (#73) : elle se remplit pendant l'appui, et
+ * relâcher avant la fin annule. Dans la fenêtre de l'appli seulement.
+ */
+function armerQuitter(): void {
+  const demande = urlQuitter(location.href);
+  if (!demande) return;
+  const el = $<HTMLElement>('#pastille');
+  el.classList.add('quittable');
+  let minuterie: number | undefined;
+  const lacher = (): void => {
+    window.clearTimeout(minuterie);
+    minuterie = undefined;
+    el.classList.remove('quitte');
+  };
+  el.addEventListener('pointerdown', () => {
+    lacher();
+    el.classList.add('quitte');
+    minuterie = window.setTimeout(() => location.assign(demande), MAINTIEN_QUITTER_MS);
+  });
+  for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(fin, lacher);
+}
+
 function majPastille(): void {
   const p = pastille(erreurDemarrage ? 'erreur' : etat.pontJoint ? (etat.synthese?.etat.code ?? 'demarrage') : null);
   const el = $<HTMLElement>('#pastille');
@@ -848,6 +872,8 @@ function indexerVoyantsParAction(): void {
 }
 
 // --- lien avec le pont ---
+
+armerQuitter();
 
 const parametres = new URLSearchParams(location.search);
 /**

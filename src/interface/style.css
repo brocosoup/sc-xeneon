@@ -132,6 +132,19 @@ html, body {
   white-space: nowrap;
   color: var(--alerte);
 }
+/* #73 : maintenue, la pastille se remplit ; pleine, l'appli quitte. */
+.pastille.quittable { overflow: hidden; touch-action: none; }
+.pastille.quittable::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.35;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.pastille.quitte::after { transform: scaleX(1); transition: transform 2s linear; }
 .pastille .point { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
 .pastille .texte { overflow: hidden; text-overflow: ellipsis; }
 .pastille[data-ton='bon'] { color: var(--vert); }

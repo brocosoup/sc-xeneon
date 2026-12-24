@@ -1,6 +1,6 @@
 {
   "name": "sc-xeneon",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Tableau de bord tactile local (non officiel) pour la télémétrie de Star Citizen, sur Corsair Xeneon Edge",
   "scripts": {
     "postinstall": "npm run proto:types",

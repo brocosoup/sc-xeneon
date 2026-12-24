@@ -507,6 +507,11 @@ function armerQuitter(): void {
   if (!demande) return;
   const el = $<HTMLElement>('#pastille');
   el.classList.add('quittable');
+  // L'indice (#78) : sans lui, rien ne dit que la pastille se maintient.
+  const indice = document.createElement('div');
+  indice.className = 'indice-quitter';
+  indice.textContent = 'HOLD TO QUIT';
+  el.after(indice);
   let minuterie: number | undefined;
   const lacher = (): void => {
     window.clearTimeout(minuterie);

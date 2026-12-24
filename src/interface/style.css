@@ -145,6 +145,16 @@ html, body {
   pointer-events: none;
 }
 .pastille.quitte::after { transform: scaleX(1); transition: transform 2s linear; }
+.indice-quitter {
+  position: absolute;
+  left: 20px;
+  top: 684px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #8a95a1;
+  pointer-events: none;
+}
+.pastille.quitte + .indice-quitter { color: #fff; }
 .pastille .point { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
 .pastille .texte { overflow: hidden; text-overflow: ellipsis; }
 .pastille[data-ton='bon'] { color: var(--vert); }

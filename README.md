@@ -358,7 +358,7 @@ La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un f
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Venir d'une 0.1.1 ou antérieure** : la désinstaller d'abord. L'identifiant de l'application a changé en 0.1.2 (`com.brocosoup.sc-xeneon`, #71), et l'installeur en tire la clé de désinstallation de Windows : sans cela, deux entrées « sc-xeneon » cohabitent.
 - **Mise à jour** (#76) : à l'ouverture de la fenêtre de lancement, l'appli installée demande à l'API publique de GitHub quelle est la dernière release du dépôt. Si elle est plus récente, une boîte le dit : « Download » ouvre sa page dans le navigateur, « Later » ferme. Rien n'est téléchargé ni installé seul, et sans réseau rien ne s'affiche. C'est la seule connexion de l'outil hors du PC et du LAN ; elle n'envoie rien que la requête elle-même.
-- **Quitter** (#73) : maintenir deux secondes la pastille d'état, en bas à gauche de l'écran. Elle se remplit pendant l'appui ; relâcher avant annule. Dans la fenêtre de l'appli seulement : la page servie à un téléphone ou à OBS ne quitte rien. L'icône de la zone de notification le fait aussi.
+- **Quitter** (#73) : maintenir deux secondes la pastille d'état, en bas à gauche de l'écran. « HOLD TO QUIT » est écrit dessous, en petit (#78). Elle se remplit pendant l'appui ; relâcher avant annule. Dans la fenêtre de l'appli seulement : la page servie à un téléphone ou à OBS ne quitte rien. L'icône de la zone de notification le fait aussi.
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.
 
 ## Développer sans le jeu : la simulation

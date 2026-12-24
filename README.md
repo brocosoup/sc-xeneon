@@ -356,6 +356,7 @@ La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un f
 - **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois. S'il demandait la fenêtre de lancement (le raccourci « sc-xeneon », ou `--lanceur`), c'est l'instance qui tourne qui l'ouvre (#50).
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
+- **Venir d'une 0.1.1 ou antérieure** : la désinstaller d'abord. L'identifiant de l'application a changé en 0.1.2 (`com.brocosoup.sc-xeneon`, #71), et l'installeur en tire la clé de désinstallation de Windows : sans cela, deux entrées « sc-xeneon » cohabitent.
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.
 
 ## Développer sans le jeu : la simulation

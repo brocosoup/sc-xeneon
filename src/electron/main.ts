@@ -35,12 +35,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lireArguments } from '../pont/arguments';
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, screen, session, Tray, type Display } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, screen, session, shell, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
 import { adressesLan, chargerConfig, dossierLocal, fichierLocal, type ConfigPont } from '../pont/config';
 import { appliquer, argumentsRelance, construireVue, dernierRole, htmlLanceur, lireDemande, retenirRole, veutLanceur, type Role, type Vue } from '../pont/lanceur';
 import { PORT_RESEAU } from '../commun/reseau';
 import { estDemandeQuitter } from '../commun/quitter';
+import { miseAJourDepuis, URL_DERNIERE_RELEASE } from '../commun/maj';
 import { bitmapIcone } from '../commun/icone-appli';
 import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
@@ -297,6 +298,37 @@ function relancer(role: Role): void {
  * adresse qui n'existe pas, interceptée ici avant toute requête. Le jeton n'y est jamais
  * affiché : « Copy URL » le met au presse-papiers, rien n'en va au journal.
  */
+/**
+ * Une version plus récente est-elle publiée (#76) ? Une requête à l'API publique de GitHub,
+ * une fois par lancement de l'appli installée, quand s'ouvre la fenêtre de lancement — pas
+ * par-dessus le jeu. Elle ne télécharge rien : « Download » ouvre la page de la release.
+ * Sans réseau, ou si l'API refuse, rien ne s'affiche.
+ */
+let majVerifiee = false;
+async function prevenirMiseAJour(parent: BrowserWindow, version = app.getVersion()): Promise<void> {
+  if (majVerifiee) return;
+  majVerifiee = true;
+  try {
+    const r = await fetch(URL_DERNIERE_RELEASE, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'sc-xeneon' }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return;
+    const maj = miseAJourDepuis(await r.json(), version);
+    if (!maj || parent.isDestroyed()) return;
+    console.log(`mise à jour disponible : ${maj.version} (installée : ${version})`);
+    const { response } = await dialog.showMessageBox(parent, {
+      type: 'info',
+      title: 'sc-xeneon',
+      message: `sc-xeneon ${maj.version} is available`,
+      detail: `You have ${version}.`,
+      buttons: ['Download', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) void shell.openExternal(maj.page);
+  } catch {
+    // Pas de réseau, délai dépassé, réponse illisible : l'appli démarre sans rien dire.
+  }
+}
+
 function ouvrirLanceur(): void {
   if (fenetreLanceur && !fenetreLanceur.isDestroyed()) {
     fenetreLanceur.show();
@@ -318,6 +350,9 @@ function ouvrirLanceur(): void {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false, partition: 'lanceur' },
   });
   fenetreLanceur = f;
+  // SC_XENEON_VERSION_BANC : au banc seulement, la version à comparer, pour voir la boîte.
+  const banc = app.isPackaged ? undefined : process.env.SC_XENEON_VERSION_BANC;
+  if (app.isPackaged || banc) f.webContents.once('did-finish-load', () => void prevenirMiseAJour(f, banc));
   const montrer = (vue: Vue) => void f.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlLanceur(vue))}`);
   f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   f.webContents.on('will-navigate', (e, url) => {

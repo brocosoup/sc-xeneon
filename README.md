@@ -6,7 +6,7 @@ Tableau de bord tactile pour Star Citizen sur un écran Corsair Xeneon Edge (256
 
 ## Ce que fait l'outil, et ce qu'il ne fait pas
 
-- Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Par défaut, tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse de jeu hors de la boucle locale. Seul le mode réseau, à activer soi-même, envoie la télémétrie au PC de l'écran, sur le LAN : voir « Le jeu sur un autre PC ». Seule `npm run proto:maj`, lancée à la main, sort sur Internet : elle télécharge le SDK depuis GitHub.
+- Il lit la télémétrie que le jeu publie sur `127.0.0.1:2942` et l'affiche. Par défaut, tout reste sur ce PC : aucun service distant, aucun compte, aucune télémétrie sortante. Le pont refuse toute adresse de jeu hors de la boucle locale. Seul le mode réseau, à activer soi-même, envoie la télémétrie au PC de l'écran, sur le LAN : voir « Le jeu sur un autre PC ». Deux choses sortent sur Internet, et aucune n'emporte de télémétrie : `npm run proto:maj`, lancée à la main, télécharge le SDK depuis GitHub ; et l'appli installée demande à GitHub, à l'ouverture de sa fenêtre de lancement, si une version plus récente est publiée (#76).
 - Il ne déclenche une action de jeu que sur un appui du joueur, jamais en boucle, sur minuterie ou en réaction à la télémétrie. Le changement automatique de mode ne modifie que l'affichage.
 - Un bouton peut aussi taper un raccourci clavier, comme une touche StarDeck : une seule combinaison par appui, jamais une séquence, et seulement si Star Citizen est la fenêtre active. Ce chemin passe hors de l'API : voir « Les raccourcis clavier ».
 - Il ne garde rien, sauf si on le demande : `npm run enregistrer` écrit une capture dans `enregistrements/`. Une capture contient le pseudo, le solde, la position et le contrat du joueur. Elle reste sur le poste (dossier ignoré par git) et s'efface en supprimant le fichier.
@@ -336,7 +336,7 @@ npm run dist              # release\sc-xeneon-setup-<version>.exe
 npm run dist:dossier      # release\win-unpacked\sc-xeneon.exe, sans installeur
 ```
 
-L'installeur pose l'appli pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. Il ne demande rien. Il crée un seul raccourci, « sc-xeneon », au menu Démarrer et sur le bureau : la fenêtre de lancement, où l'on choisit le rôle et règle le pont (#50). Les trois raccourcis de rôle d'avant #56 ne sont plus créés, et une mise à jour les retire ; les arguments `--local`, `--distant` et `--pont-reseau` de l'exe restent, le lanceur relance par eux.
+L'installeur est un assistant (#75) : il demande pour qui installer, puis où — par défaut pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. En silence : `sc-xeneon-setup-<version>.exe /S`, avec `/D=<dossier>` en dernier pour choisir le dossier. Il crée un seul raccourci, « sc-xeneon », au menu Démarrer et sur le bureau : la fenêtre de lancement, où l'on choisit le rôle et règle le pont (#50). Les trois raccourcis de rôle d'avant #56 ne sont plus créés, et une mise à jour les retire ; les arguments `--local`, `--distant` et `--pont-reseau` de l'exe restent, le lanceur relance par eux.
 
 **Publication** (#67) : pousser un tag `v<version>`, la version de `package.json`, lance `.github/workflows/release.yml` — typecheck, tests, `npm run dist` sur Windows — et dépose l'installeur dans la release du tag. Un tag qui ne vaut pas la version échoue avant de construire. `--publish never` est dans le script : sur un tag, electron-builder publierait de lui-même, sans jeton.
 
@@ -357,6 +357,7 @@ La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un f
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Venir d'une 0.1.1 ou antérieure** : la désinstaller d'abord. L'identifiant de l'application a changé en 0.1.2 (`com.brocosoup.sc-xeneon`, #71), et l'installeur en tire la clé de désinstallation de Windows : sans cela, deux entrées « sc-xeneon » cohabitent.
+- **Mise à jour** (#76) : à l'ouverture de la fenêtre de lancement, l'appli installée demande à l'API publique de GitHub quelle est la dernière release du dépôt. Si elle est plus récente, une boîte le dit : « Download » ouvre sa page dans le navigateur, « Later » ferme. Rien n'est téléchargé ni installé seul, et sans réseau rien ne s'affiche. C'est la seule connexion de l'outil hors du PC et du LAN ; elle n'envoie rien que la requête elle-même.
 - **Quitter** (#73) : maintenir deux secondes la pastille d'état, en bas à gauche de l'écran. Elle se remplit pendant l'appui ; relâcher avant annule. Dans la fenêtre de l'appli seulement : la page servie à un téléphone ou à OBS ne quitte rien. L'icône de la zone de notification le fait aussi.
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.
 

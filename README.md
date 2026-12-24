@@ -357,6 +357,7 @@ La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un f
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Venir d'une 0.1.1 ou antérieure** : la désinstaller d'abord. L'identifiant de l'application a changé en 0.1.2 (`com.brocosoup.sc-xeneon`, #71), et l'installeur en tire la clé de désinstallation de Windows : sans cela, deux entrées « sc-xeneon » cohabitent.
+- **Quitter** (#73) : maintenir deux secondes la pastille d'état, en bas à gauche de l'écran. Elle se remplit pendant l'appui ; relâcher avant annule. Dans la fenêtre de l'appli seulement : la page servie à un téléphone ou à OBS ne quitte rien. L'icône de la zone de notification le fait aussi.
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.
 
 ## Développer sans le jeu : la simulation

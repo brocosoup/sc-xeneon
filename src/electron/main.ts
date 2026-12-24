@@ -40,6 +40,7 @@ import { lancerPont, type PontLance } from '../pont/lancement';
 import { adressesLan, chargerConfig, dossierLocal, fichierLocal, type ConfigPont } from '../pont/config';
 import { appliquer, argumentsRelance, construireVue, dernierRole, htmlLanceur, lireDemande, retenirRole, veutLanceur, type Role, type Vue } from '../pont/lanceur';
 import { PORT_RESEAU } from '../commun/reseau';
+import { estDemandeQuitter } from '../commun/quitter';
 import { bitmapIcone } from '../commun/icone-appli';
 import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
@@ -414,8 +415,14 @@ async function demarrer(): Promise<void> {
   // Au-dessus sans prendre le focus : le jeu garde le clavier et les raccourcis (#8) partent.
   if (toujoursDessus) fenetre.setAlwaysOnTop(true);
   if (!pleinEcran) permettreGlisser(fenetre);
-  // La page ne navigue nulle part et n'ouvre aucune fenêtre.
-  fenetre.webContents.on('will-navigate', (e) => e.preventDefault());
+  // La page ne navigue nulle part et n'ouvre aucune fenêtre. Une seule navigation est lue
+  // avant d'être refusée : celle par laquelle la page demande de quitter (#73).
+  fenetre.webContents.on('will-navigate', (e, url) => {
+    e.preventDefault();
+    if (!estDemandeQuitter(url, fenetre.webContents.getURL())) return;
+    console.log("arrêt demandé depuis l'écran");
+    app.quit();
+  });
   fenetre.webContents.on('will-redirect', (e) => e.preventDefault());
   fenetre.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 

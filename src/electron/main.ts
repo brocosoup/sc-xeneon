@@ -42,7 +42,7 @@ import { appliquer, argumentsRelance, construireVue, dernierRole, dossierAfficha
 import { essayerConnexion } from '../pont/essai';
 import { PORT_RESEAU } from '../commun/reseau';
 import { estDemandeQuitter } from '../commun/quitter';
-import { miseAJourDepuis, URL_DERNIERE_RELEASE } from '../commun/maj';
+import { miseAJourDepuis, URL_DERNIERE_RELEASE, versionAffichee } from '../commun/maj';
 import { bitmapIcone } from '../commun/icone-appli';
 import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
@@ -318,8 +318,8 @@ async function prevenirMiseAJour(parent: BrowserWindow, version = app.getVersion
     const { response } = await dialog.showMessageBox(parent, {
       type: 'info',
       title: 'sc-xeneon',
-      message: `sc-xeneon ${maj.version} is available`,
-      detail: `You have ${version}.`,
+      message: `sc-xeneon ${versionAffichee(maj.version)} is available`,
+      detail: `You have ${versionAffichee(version)}.`,
       buttons: ['Download', 'Later'],
       defaultId: 0,
       cancelId: 1,

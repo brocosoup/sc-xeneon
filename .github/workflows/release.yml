@@ -45,4 +45,4 @@ jobs:
         run: |
           exe="release/sc-xeneon-setup-$VERSION.exe"
           test -f "$exe"
-          gh release create "$GITHUB_REF_NAME" "$exe" --verify-tag --generate-notes --title "sc-xeneon $VERSION"
+          gh release create "$GITHUB_REF_NAME" "$exe" --verify-tag --generate-notes --title "sc-xeneon Alpha $VERSION"

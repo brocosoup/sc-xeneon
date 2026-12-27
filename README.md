@@ -344,6 +344,8 @@ L'installeur est un assistant (#75) : il demande pour qui installer, puis où �
 
 Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 
+**Démarrage direct** (#85) : une fois un premier Start fait, le raccourci relance le dernier rôle sans repasser par la fenêtre de lancement. Elle ne s'ouvre d'elle-même que si un réglage manque : aucune passphrase trouvée, PC du jeu sans adresse ni jeton, adresse de LAN que la machine n'a plus, fichier de réglages illisible, ou pont qui ne démarre pas. Pour la rouvrir : maintenir « Settings » à gauche de l'écran (0,8 s, pour qu'un effleurement ne prenne pas le focus au jeu), « Launcher… » dans le menu de l'icône de notification, ou le raccourci « sc-xeneon » pendant que l'appli tourne. « Settings » n'existe que dans la fenêtre de l'appli, pas sur la page servie à un téléphone.
+
 **La fenêtre de lancement** (#50) évite d'écrire `config.local.json` à la main. On y choisit un rôle, puis Start :
 
 - **This PC** : rien à régler.
@@ -365,7 +367,7 @@ La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un f
 - **Échec du pont réseau au démarrage** (`reseau` absent, adresse que la machine ne porte pas…) : une boîte de dialogue le dit.
 - **Signature** : l'exe n'est pas signé. Au premier lancement, SmartScreen le signale (« Informations complémentaires », puis « Exécuter quand même »).
 - **Venir d'une 0.1.1 ou antérieure** : la désinstaller d'abord. L'identifiant de l'application a changé en 0.1.2 (`com.brocosoup.sc-xeneon`, #71), et l'installeur en tire la clé de désinstallation de Windows : sans cela, deux entrées « sc-xeneon » cohabitent.
-- **Mise à jour** (#76) : à l'ouverture de la fenêtre de lancement, l'appli installée demande à l'API publique de GitHub quelle est la dernière release du dépôt. Si elle est plus récente, une boîte le dit : « Download » ouvre sa page dans le navigateur, « Later » ferme. Rien n'est téléchargé ni installé seul, et sans réseau rien ne s'affiche. C'est la seule connexion de l'outil hors du PC et du LAN ; elle n'envoie rien que la requête elle-même.
+- **Mise à jour** (#76) : une fois par lancement, l'appli installée demande à l'API publique de GitHub quelle est la dernière release du dépôt. Si elle est plus récente, une boîte le dit sur la fenêtre de lancement : « Download » ouvre sa page dans le navigateur, « Later » ferme. Au démarrage direct (#85), c'est une notification de Windows, qui ne prend pas le focus au jeu ; la toucher ouvre la même page. Rien n'est téléchargé ni installé seul, et sans réseau rien ne s'affiche. C'est la seule connexion de l'outil hors du PC et du LAN ; elle n'envoie rien que la requête elle-même.
 - **Quitter** (#73) : maintenir deux secondes la pastille d'état, en bas à gauche de l'écran. « HOLD TO QUIT » est écrit dessous, en petit (#78). Elle se remplit pendant l'appui ; relâcher avant annule. Dans la fenêtre de l'appli seulement : la page servie à un téléphone ou à OBS ne quitte rien. L'icône de la zone de notification le fait aussi.
 - **Désinstallation** : par « Applications installées » de Windows. `%APPDATA%\sc-xeneon` reste.
 

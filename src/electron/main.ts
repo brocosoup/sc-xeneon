@@ -9,8 +9,9 @@
 //   npm run app -- --pont-reseau     PC du jeu : le pont réseau, sans fenêtre (#36)
 //   npm run app -- --lanceur         la fenêtre de lancement : choisir le rôle, régler le pont (#50)
 //
-// L'exe installé ouvre la fenêtre de lancement quand aucun argument ne nomme un rôle ;
-// `--local` y lance le tout-local sans passer par elle. Le lanceur écrit `reseau` et `distant`
+// L'exe installé, sans argument qui nomme un rôle, relance le dernier rôle si ses réglages
+// tiennent encore (#85), sinon ouvre la fenêtre de lancement. `--lanceur` l'ouvre toujours ;
+// `--local` lance le tout-local sans passer par elle. Le lanceur écrit `reseau` et `distant`
 // dans config.local.json, puis relance l'appli avec l'argument du rôle choisi.
 //
 // --distant lit `distant` de config.local.json et ne lance aucun pont. --pont-reseau lance
@@ -35,14 +36,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lireArguments } from '../pont/arguments';
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, screen, session, shell, Tray, type Display } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, Notification, screen, session, shell, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
 import { adressesLan, chargerConfig, dossierLocal, fichierLocal, type ConfigPont } from '../pont/config';
-import { appliquer, argumentsRelance, construireVue, dernierRole, dossierAffichable, htmlLanceur, lireDemande, retenirRole, veutLanceur, type Demande, type Role, type Vue } from '../pont/lanceur';
+import { appliquer, argumentsRelance, construireVue, dernierRole, dossierAffichable, htmlLanceur, lireDemande, retenirRole, roleDirect, veutLanceur, type Demande, type Role, type Vue } from '../pont/lanceur';
 import { essayerConnexion } from '../pont/essai';
 import { PORT_RESEAU } from '../commun/reseau';
-import { estDemandeQuitter } from '../commun/quitter';
-import { miseAJourDepuis, URL_DERNIERE_RELEASE, versionAffichee } from '../commun/maj';
+import { lireDemandeCoquille } from '../commun/quitter';
+import { miseAJourDepuis, type MiseAJour, URL_DERNIERE_RELEASE, versionAffichee } from '../commun/maj';
 import { bitmapIcone } from '../commun/icone-appli';
 import { racineProjet } from '../pont/racine';
 import qrcode from 'qrcode-generator';
@@ -253,9 +254,11 @@ ${qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true })}
 
 /**
  * PC du jeu, en mode réseau (#36) : le pont seul, sans fenêtre. L'icône de notification dit
- * où il écoute ; un échec de démarrage s'affiche dans une boîte, faute de console.
+ * où il écoute ; un échec de démarrage s'affiche dans une boîte, faute de console. Démarré
+ * directement, la fenêtre de lancement suit la boîte : sans elle, le raccourci retomberait
+ * chaque fois sur le même échec, sans moyen de changer un réglage.
  */
-async function demarrerPontReseau(): Promise<void> {
+async function demarrerPontReseau(direct: boolean): Promise<void> {
   try {
     // Les deux à la fois n'ont pas de sens : ce PC serait le jeu et l'écran d'un autre jeu.
     if (values.distant === true) throw new Error('--distant et --pont-reseau ne vont pas ensemble : un raccourci, un rôle');
@@ -264,7 +267,8 @@ async function demarrerPontReseau(): Promise<void> {
     const message = (e as Error).message;
     console.error(`Démarrage impossible : ${message}`);
     dialog.showErrorBox('sc-xeneon — game PC bridge', message);
-    app.quit();
+    if (direct) ouvrirLanceur();
+    else app.quit();
     return;
   }
   for (const ligne of lance.journal) console.log(ligne);
@@ -301,33 +305,60 @@ function relancer(role: Role): void {
  */
 /**
  * Une version plus récente est-elle publiée (#76) ? Une requête à l'API publique de GitHub,
- * une fois par lancement de l'appli installée, quand s'ouvre la fenêtre de lancement — pas
- * par-dessus le jeu. Elle ne télécharge rien : « Download » ouvre la page de la release.
- * Sans réseau, ou si l'API refuse, rien ne s'affiche.
+ * une fois par lancement de l'appli installée. Elle ne télécharge rien : « Download » ouvre la
+ * page de la release. Sans réseau, ou si l'API refuse, rien ne s'affiche.
+ *
+ * SC_XENEON_VERSION_BANC : au banc seulement, la version à comparer, pour voir l'annonce.
  */
-let majVerifiee = false;
-async function prevenirMiseAJour(parent: BrowserWindow, version = app.getVersion()): Promise<void> {
-  if (majVerifiee) return;
-  majVerifiee = true;
-  try {
-    const r = await fetch(URL_DERNIERE_RELEASE, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'sc-xeneon' }, signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return;
-    const maj = miseAJourDepuis(await r.json(), version);
-    if (!maj || parent.isDestroyed()) return;
-    console.log(`mise à jour disponible : ${maj.version} (installée : ${version})`);
-    const { response } = await dialog.showMessageBox(parent, {
-      type: 'info',
-      title: 'sc-xeneon',
-      message: `sc-xeneon ${versionAffichee(maj.version)} is available`,
-      detail: `You have ${versionAffichee(version)}.`,
-      buttons: ['Download', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) void shell.openExternal(maj.page);
-  } catch {
-    // Pas de réseau, délai dépassé, réponse illisible : l'appli démarre sans rien dire.
-  }
+const versionInstallee = (): string => (app.isPackaged ? undefined : process.env.SC_XENEON_VERSION_BANC) ?? app.getVersion();
+let majCherchee: Promise<MiseAJour | null> | undefined;
+function chercherMiseAJour(): Promise<MiseAJour | null> {
+  if (!app.isPackaged && !process.env.SC_XENEON_VERSION_BANC) return Promise.resolve(null);
+  majCherchee ??= (async () => {
+    try {
+      const r = await fetch(URL_DERNIERE_RELEASE, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'sc-xeneon' }, signal: AbortSignal.timeout(5000) });
+      if (!r.ok) return null;
+      const maj = miseAJourDepuis(await r.json(), versionInstallee()) ?? null;
+      if (maj) console.log(`mise à jour disponible : ${maj.version} (installée : ${versionInstallee()})`);
+      return maj;
+    } catch {
+      // Pas de réseau, délai dépassé, réponse illisible : l'appli démarre sans rien dire.
+      return null;
+    }
+  })();
+  return majCherchee;
+}
+
+/** Sur la fenêtre de lancement : une boîte, une fois. */
+let majDemandee = false;
+async function prevenirMiseAJour(parent: BrowserWindow): Promise<void> {
+  const maj = await chercherMiseAJour();
+  if (!maj || majDemandee || parent.isDestroyed()) return;
+  majDemandee = true;
+  const { response } = await dialog.showMessageBox(parent, {
+    type: 'info',
+    title: 'sc-xeneon',
+    message: `sc-xeneon ${versionAffichee(maj.version)} is available`,
+    detail: `You have ${versionAffichee(versionInstallee())}.`,
+    buttons: ['Download', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) void shell.openExternal(maj.page);
+}
+
+/**
+ * Démarrage direct (#85) : la fenêtre de lancement ne s'ouvre pas, et une boîte prendrait le
+ * focus au jeu. Une notification de Windows l'annonce ; la toucher ouvre la page de la release.
+ */
+let notificationMaj: Notification | undefined;
+async function notifierMiseAJour(): Promise<void> {
+  const maj = await chercherMiseAJour();
+  if (!maj || !Notification.isSupported()) return;
+  // Gardée ici : ramassée par le ramasse-miettes, elle ne répondrait plus au clic.
+  notificationMaj = new Notification({ title: `sc-xeneon ${versionAffichee(maj.version)} is available`, body: `You have ${versionAffichee(versionInstallee())}. Click to download.` });
+  notificationMaj.on('click', () => void shell.openExternal(maj.page));
+  notificationMaj.show();
 }
 
 function ouvrirLanceur(): void {
@@ -351,9 +382,7 @@ function ouvrirLanceur(): void {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false, partition: 'lanceur' },
   });
   fenetreLanceur = f;
-  // SC_XENEON_VERSION_BANC : au banc seulement, la version à comparer, pour voir la boîte.
-  const banc = app.isPackaged ? undefined : process.env.SC_XENEON_VERSION_BANC;
-  if (app.isPackaged || banc) f.webContents.once('did-finish-load', () => void prevenirMiseAJour(f, banc));
+  f.webContents.once('did-finish-load', () => void prevenirMiseAJour(f));
   const montrer = (vue: Vue) => void f.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlLanceur(vue))}`);
   f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   const traiter = async (demande: Demande): Promise<void> => {
@@ -414,8 +443,17 @@ function ouvrirLanceur(): void {
 }
 
 async function demarrer(): Promise<void> {
-  if (veutLanceur(ARGUMENTS, app.isPackaged)) return ouvrirLanceur();
-  if (values['pont-reseau'] === true) return demarrerPontReseau();
+  let direct = false;
+  if (veutLanceur(ARGUMENTS, app.isPackaged)) {
+    const role = values.lanceur === true ? undefined : roleDirect(dossierLocal(), fichierLocal(), adressesLan());
+    if (!role) return ouvrirLanceur();
+    console.log(`démarrage direct : rôle ${role}`);
+    direct = true;
+    values['pont-reseau'] = role === 'pont';
+    values.distant = role === 'distant';
+    void notifierMiseAJour();
+  }
+  if (values['pont-reseau'] === true) return demarrerPontReseau(direct);
   // Aucune permission pour la page : ni micro, ni caméra, ni notifications, ni rien d'autre.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, rappel) => rappel(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
@@ -477,10 +515,13 @@ async function demarrer(): Promise<void> {
   if (toujoursDessus) fenetre.setAlwaysOnTop(true);
   if (!pleinEcran) permettreGlisser(fenetre);
   // La page ne navigue nulle part et n'ouvre aucune fenêtre. Une seule navigation est lue
-  // avant d'être refusée : celle par laquelle la page demande de quitter (#73).
+  // avant d'être refusée : celle par laquelle la page demande de quitter (#73) ou de rouvrir
+  // la fenêtre de lancement (#85).
   fenetre.webContents.on('will-navigate', (e, url) => {
     e.preventDefault();
-    if (!estDemandeQuitter(url, fenetre.webContents.getURL())) return;
+    const demande = lireDemandeCoquille(url, fenetre.webContents.getURL());
+    if (demande === 'reglages') return ouvrirLanceur();
+    if (demande !== 'quitter') return;
     console.log("arrêt demandé depuis l'écran");
     app.quit();
   });
@@ -519,6 +560,8 @@ if (!app.requestSingleInstanceLock()) {
   console.error('sc-xeneon tourne déjà.');
   app.quit();
 } else {
+  // L'identité du raccourci posé par l'installeur : sans elle, Windows n'affiche pas les notifications.
+  if (app.isPackaged) app.setAppUserModelId('com.brocosoup.sc-xeneon');
   ouvrirJournal();
   app.whenReady().then(demarrer).catch((e: unknown) => {
     console.error(`Démarrage impossible : ${(e as Error).message}`);

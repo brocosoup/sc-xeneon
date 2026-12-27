@@ -86,14 +86,18 @@ const jetonValide = (v: unknown): v is string => verifierJeton(v) === undefined;
 
 const fichierRole = (dossier: string) => path.join(dossier, 'lanceur.json');
 
-/** Le rôle du dernier Start, pour le présélectionner. Rien de secret dans ce fichier. */
-export function dernierRole(dossier: string): Role {
+function roleRetenu(dossier: string): Role | undefined {
   try {
     const r = objet(JSON.parse(fs.readFileSync(fichierRole(dossier), 'utf8'))).role;
-    return ROLES.includes(r as Role) ? (r as Role) : 'local';
+    return ROLES.find((x) => x === r);
   } catch {
-    return 'local';
+    return undefined;
   }
+}
+
+/** Le rôle du dernier Start, pour le présélectionner. Rien de secret dans ce fichier. */
+export function dernierRole(dossier: string): Role {
+  return roleRetenu(dossier) ?? 'local';
 }
 
 export function retenirRole(dossier: string, role: Role): void {
@@ -118,6 +122,33 @@ function sourcePasscode(local: Local, attributsDefaut: string, env: NodeJS.Proce
   if (env.SC_TELEMETRY_PASSPHRASE?.trim()) return 'environnement';
   if (typeof local.passphrase === 'string' && local.passphrase.trim()) return 'enregistre';
   return lirePassphraseJeu(attributsEnregistres(local) || attributsDefaut) ? 'jeu' : 'aucun';
+}
+
+/**
+ * Le rôle à lancer sans passer par la fenêtre (#85) : celui du dernier Start, si ses réglages
+ * tiennent encore. Passphrase introuvable, PC du jeu sans adresse ou sans jeton, adresse de
+ * LAN qui a changé, fichier illisible : `undefined`, et la fenêtre s'ouvre.
+ */
+export function roleDirect(
+  dossier: string,
+  fichier: string,
+  adresses: readonly string[],
+  attributsDefaut = ATTRIBUTS_LIVE,
+  env: NodeJS.ProcessEnv = process.env,
+): Role | undefined {
+  const role = roleRetenu(dossier);
+  const lu = lireLocal(fichier);
+  if (!role || 'erreur' in lu) return undefined;
+  const { local } = lu;
+  if (role === 'distant') {
+    const d = objet(local.distant);
+    return typeof d.hote === 'string' && estIPv4Privee(d.hote) && jetonValide(d.jeton) ? role : undefined;
+  }
+  if (role === 'pont') {
+    const r = objet(local.reseau);
+    if (typeof r.ecoute !== 'string' || !adresses.includes(r.ecoute) || !jetonValide(r.jeton)) return undefined;
+  }
+  return sourcePasscode(local, attributsDefaut, env) === 'aucun' ? undefined : role;
 }
 
 /** Ce qui peut revenir dans « Game folder » après un refus : un chemin, jamais un passcode collé là par erreur. */

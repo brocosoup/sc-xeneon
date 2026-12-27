@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chargerConfig } from '../src/pont/config';
-import { appliquer, argumentsRelance, construireVue, saisieAffichable, dernierRole, htmlLanceur, lireCollage, lireDemande, ORIGINE_LANCEUR, retenirRole, veutLanceur, type Demande } from '../src/pont/lanceur';
+import { appliquer, argumentsRelance, construireVue, saisieAffichable, dernierRole, htmlLanceur, lireCollage, lireDemande, ORIGINE_LANCEUR, retenirRole, roleDirect, veutLanceur, type Demande } from '../src/pont/lanceur';
 
 const JETON = 'a'.repeat(40);
 const AUTRE = 'b'.repeat(40);
@@ -37,6 +37,55 @@ describe('qui ouvre le lanceur', () => {
     expect(argumentsRelance('distant', ['--lanceur', '--user-data-dir=x', '--capture', 'f.png'])).toEqual(['--distant', '--user-data-dir=x']);
     expect(argumentsRelance('local', ['--lanceur', '--simu'], '.')).toEqual(['.', '--local', '--simu']);
     for (const role of ['local', 'pont', 'distant'] as const) expect(veutLanceur(argumentsRelance(role, []), true), role).toBe(false);
+  });
+});
+
+describe('le démarrage direct (#85)', () => {
+  const absent = () => path.join(dossier, 'absent.xml');
+  const direct = (adresses = LAN, env = {}) => roleDirect(dossier, fichier, adresses, absent(), env);
+  const poser = (local: unknown) => fs.writeFileSync(fichier, JSON.stringify(local));
+
+  it('premier lancement : la fenêtre, même avec une passphrase', () => {
+    poser({ passphrase: 'code' });
+    expect(direct()).toBeUndefined();
+  });
+
+  it('ce PC : dès que la passphrase est connue, d’où qu’elle vienne', () => {
+    retenirRole(dossier, 'local');
+    expect(direct()).toBeUndefined();
+    expect(direct(LAN, { SC_TELEMETRY_PASSPHRASE: 'code' })).toBe('local');
+    poser({ passphrase: 'code' });
+    expect(direct()).toBe('local');
+    fs.rmSync(fichier);
+    fs.writeFileSync(absent(), '<Attributes><Attr name="GameTelemetryPassphrase" value="code"/></Attributes>');
+    expect(direct()).toBe('local');
+  });
+
+  it('pont : une adresse que la machine porte encore, un jeton et une passphrase', () => {
+    retenirRole(dossier, 'pont');
+    poser({ passphrase: 'code', reseau: { ecoute: LAN[0], jeton: JETON } });
+    expect(direct()).toBe('pont');
+    expect(direct(['192.168.1.99'])).toBeUndefined();
+    poser({ reseau: { ecoute: LAN[0], jeton: JETON } });
+    expect(direct()).toBeUndefined();
+    poser({ passphrase: 'code', reseau: { ecoute: LAN[0], jeton: 'court' } });
+    expect(direct()).toBeUndefined();
+  });
+
+  it('écran distant : le PC du jeu et son jeton suffisent, la passphrase est ailleurs', () => {
+    retenirRole(dossier, 'distant');
+    poser({ distant: { hote: '192.168.1.20', jeton: JETON } });
+    expect(direct()).toBe('distant');
+    poser({ distant: { hote: '8.8.8.8', jeton: JETON } });
+    expect(direct()).toBeUndefined();
+    poser({ distant: { hote: '192.168.1.20' } });
+    expect(direct()).toBeUndefined();
+  });
+
+  it('un fichier illisible ouvre la fenêtre, qui le dit', () => {
+    retenirRole(dossier, 'local');
+    fs.writeFileSync(fichier, '{ pas du JSON');
+    expect(direct(LAN, { SC_TELEMETRY_PASSPHRASE: 'code' })).toBeUndefined();
   });
 });
 

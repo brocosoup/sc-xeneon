@@ -21,7 +21,7 @@ import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, estLarge, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import { groupeMontre, type EtatVoyant } from '../commun/voyants';
-import { MAINTIEN_QUITTER_MS, urlQuitter } from '../commun/quitter';
+import { MAINTIEN_QUITTER_MS, MAINTIEN_REGLAGES_MS, urlDemande } from '../commun/quitter';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import { htmlCockpit } from './cockpit';
@@ -498,32 +498,46 @@ function majRail(mode: Mode): void {
   });
 }
 
-/**
- * Maintenir la pastille d'état quitte l'appli (#73) : elle se remplit pendant l'appui, et
- * relâcher avant la fin annule. Dans la fenêtre de l'appli seulement.
- */
-function armerQuitter(): void {
-  const demande = urlQuitter(location.href);
-  if (!demande) return;
-  const el = $<HTMLElement>('#pastille');
-  el.classList.add('quittable');
-  // L'indice (#78) : sans lui, rien ne dit que la pastille se maintient.
-  const indice = document.createElement('div');
-  indice.className = 'indice-quitter';
-  indice.textContent = 'HOLD TO QUIT';
-  el.after(indice);
+/** Un appui tenu `ms` sur `el` demande `adresse` à la coquille ; relâcher avant annule. */
+function armerMaintien(el: HTMLElement, classe: string, ms: number, adresse: string): void {
   let minuterie: number | undefined;
   const lacher = (): void => {
     window.clearTimeout(minuterie);
     minuterie = undefined;
-    el.classList.remove('quitte');
+    el.classList.remove(classe);
   };
   el.addEventListener('pointerdown', () => {
     lacher();
-    el.classList.add('quitte');
-    minuterie = window.setTimeout(() => location.assign(demande), MAINTIEN_QUITTER_MS);
+    el.classList.add(classe);
+    minuterie = window.setTimeout(() => {
+      lacher();
+      location.assign(adresse);
+    }, ms);
   });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(fin, lacher);
+}
+
+/**
+ * Ce que l'écran demande à la coquille, dans la fenêtre de l'appli seulement : maintenir la
+ * pastille d'état quitte (#73), maintenir « Settings » rouvre la fenêtre de lancement (#85).
+ */
+function armerCoquille(): void {
+  const quitter = urlDemande(location.href, 'quitter');
+  const reglages = urlDemande(location.href, 'reglages');
+  if (!quitter || !reglages) return;
+  const pastille = $<HTMLElement>('#pastille');
+  pastille.classList.add('quittable');
+  // L'indice (#78) : sans lui, rien ne dit que la pastille se maintient.
+  const indice = document.createElement('div');
+  indice.className = 'indice-quitter';
+  indice.textContent = 'HOLD TO QUIT';
+  pastille.after(indice);
+  armerMaintien(pastille, 'quitte', MAINTIEN_QUITTER_MS, quitter);
+  const bouton = document.createElement('button');
+  bouton.id = 'reglages';
+  bouton.innerHTML = `${icone('reglages')}<span>Settings</span><small>Hold</small>`;
+  scene.appendChild(bouton);
+  armerMaintien(bouton, 'tenu', MAINTIEN_REGLAGES_MS, reglages);
 }
 
 function majPastille(): void {
@@ -878,7 +892,7 @@ function indexerVoyantsParAction(): void {
 
 // --- lien avec le pont ---
 
-armerQuitter();
+armerCoquille();
 
 const parametres = new URLSearchParams(location.search);
 /**

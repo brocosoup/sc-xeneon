@@ -342,6 +342,9 @@ function construirePage(mode: Mode): void {
     affiches.set(id, { bouton, elements });
     for (const el of elements) el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
   }
+  // La page ouverte par « More » se ferme avec le mode qui l'ouvre : sortir du siège ne laisse
+  // pas les touches de puissance sous les doigts d'un joueur à pied.
+  if (!tous.some(([, b]) => b.volet === etat.volet)) etat.volet = null;
   etat.derniereEmote = null;
   construireTableau(mode);
 }
@@ -453,6 +456,8 @@ function tenirVolet(id: string, volet: string, el: Element, e: PointerEvent): vo
   };
   const minuterie = setTimeout(() => {
     fin();
+    // La page a changé sous le doigt : le bouton tenu n'est plus là.
+    if (!el.isConnected) return;
     etat.vue = 'tableau';
     etat.volet = volet;
     construireCote();

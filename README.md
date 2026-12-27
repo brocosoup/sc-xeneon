@@ -222,13 +222,19 @@ Pour ce que l'API n'offre pas, un bouton peut taper une combinaison de touches, 
 
 - **Écriture** : les noms de touches de Star Citizen (ceux d'`actionmaps.xml`, sans `kb1_`), joints par `+`. Des modificateurs (`lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`) puis une seule touche : `f1`, `n`, `np_5`, `np_enter`, `pgup`, `up`, `insert`, `space`… À la place de la touche, `mwheel_up` ou `mwheel_down` envoie un cran de molette : le rayon tracteur à pied n'a que la molette. Les boutons de la souris (`mouse1`…) n'ont pas de nom : un raccourci ne tire pas. La liste complète est dans [src/commun/raccourcis.ts](src/commun/raccourcis.ts). Une erreur d'écriture est signalée au chargement du fichier.
 - **Position, pas lettre** : une touche se nomme par sa place sur un clavier QWERTY américain, puisque c'est son code de balayage qui part. Sur un clavier AZERTY, la touche marquée A s'écrit `q`, et Z s'écrit `w`. Pas vérifié dans le jeu : que Star Citizen nomme ses touches de la même façon.
-- **Les touches viennent du fichier** : l'écran envoie au pont l'identifiant du bouton, et le pont lit la combinaison dans `boutons.json`. Une page ne peut donc taper que ce que le fichier prévoit.
+- **Les touches viennent des fichiers du PC du jeu** : l'écran envoie au pont l'identifiant du bouton, et le pont lit la combinaison dans `boutons.json`, ou dans `touches.local.json` si le joueur l'a changée (#84). Une page ne peut donc taper que ce que le fichier prévoit.
 - **Seulement dans le jeu** : juste avant d'envoyer, le pont vérifie que la fenêtre active appartient à `StarCitizen`. Sinon, rien n'est tapé et le bouton affiche « Game not focused », ou « Game offline » quand rien n'écoute non plus sur le port de télémétrie : jeu fermé le plus souvent, ou télémétrie coupée, comme le dit la pastille. C'est ce qui empêche une combinaison d'atterrir dans OBS ou dans une discussion.
 - **Freins** : ceux des actions, comptés avec elles. La combinaison est tenue 50 ms, puis relâchée. Pas de maintien ni de confirmation, et rien n'est répété.
 - **Envoi** : `SendInput` de Windows, en codes de balayage, par un processus PowerShell auxiliaire. Il démarre avec l'appli, seulement si un bouton a un raccourci, et compile un petit appel à `user32` (Add-Type). Aucun module natif n'est ajouté. Si Star Citizen tournait en administrateur, Windows bloquerait ces touches sans le dire.
 - **Simulation** : rien n'est tapé, l'appui réussit, et le pont l'écrit en console.
 
-Les touches par défaut du jeu sont dans ses archives, pas dans `actionmaps.xml`, qui ne garde que les changements du joueur : `boutons.json` n'en invente aucune. Celles du fichier livré ont été lues le 2026-12-20 dans `Data.p4k`, fichier `Data/Libs/Config/defaultProfile.xml`, en lecture seule. **Une touche changée dans le jeu ne suit pas** : il faut alors changer le raccourci du bouton.
+Les touches par défaut du jeu sont dans ses archives, pas dans `actionmaps.xml`, qui ne garde que les changements du joueur : `boutons.json` n'en invente aucune. Celles du fichier livré ont été lues le 2026-12-20 dans `Data.p4k`, fichier `Data/Libs/Config/defaultProfile.xml`, en lecture seule. **Une touche changée dans le jeu ne suit pas** : il faut alors la changer aussi dans la page « Keys ».
+
+**Page « Keys »** (#84), à côté de Log et Actions : tous les boutons qui tapent une touche. En toucher un ouvre la grille des touches ; Save enregistre, Default rend la touche livrée. Le choix se fait au doigt, parce que la fenêtre ne prend jamais le focus au jeu et ne reçoit donc aucun clavier.
+
+- Le choix est rangé dans `touches.local.json`, à côté de `config.local.json`, sous le nom de l'action du jeu (`touche` dans `boutons.json`) : il vaut sur toutes les pages et survit aux mises à jour.
+- Il ne change que sur le PC du jeu, dans le rôle « This PC ». En mode réseau, la page montre les touches sans les modifier : une page du LAN ne tape que ce que ce PC a prévu. Le pont réseau lit le même fichier.
+- Refusés : Alt+F4, Alt+Tab, Alt+Échap, Alt+Espace, Ctrl+Échap, et la molette pour une touche tenue.
 
 ### Le combat
 

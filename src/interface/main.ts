@@ -25,6 +25,8 @@ import { MAINTIEN_QUITTER_MS, MAINTIEN_REGLAGES_MS, urlDemande } from '../commun
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import { choisirScene, grilleActions, type Scene } from './forme';
+import { combinaison, commencerSaisie, htmlGrilleCles, htmlListeTouches, htmlPanneauTouches, toucherCle, type SaisieTouche } from './page-touches';
+import { boutonsReglables } from '../commun/touches';
 import { htmlCockpit } from './cockpit';
 import { majCockpit } from './cockpit-maj';
 import { htmlVitaux } from './vitaux';
@@ -61,7 +63,10 @@ const etat = {
   /** La dernière trame (sans en-tête ni événements) ; null hors jeu. */
   donnees: null as Donnees | null,
   /** Ce que montre le panneau de droite : le tableau, ou à sa place le journal ou les actions (#26). */
-  vue: 'tableau' as 'tableau' | 'journal' | 'actions',
+  vue: 'tableau' as 'tableau' | 'journal' | 'actions' | 'touches',
+  /** Page « Keys » (#84) : la touche en cours de choix, null pour la liste. */
+  saisie: null as SaisieTouche | null,
+  touchesModifiables: false,
   /** Catégorie affichée par la liste « Actions », par page de mode, et sa page. */
   categorie: {} as Partial<Record<Mode, string>>,
   pageCategorie: 0,
@@ -304,6 +309,8 @@ function construirePage(mode: Mode): void {
     colonne.innerHTML = '';
     centre.innerHTML = '';
     affiches = new Map();
+    // Un calque ouvert (actions, touches) ne survit pas à la configuration qui l'a dessiné.
+    construireTableau(mode);
     return;
   }
   colonne.innerHTML = page.colonne
@@ -483,6 +490,7 @@ function abandonnerAttentes(): void {
     attentes.delete(demande);
     verrouilles.delete(a.id);
   }
+  for (const demande of [...demandesTouche.keys()]) conclureTouche(demande, 'Bridge offline');
 }
 
 // --- mises à jour ---
@@ -722,7 +730,7 @@ function construireCote(): void {
   // Les actions prennent la place des boutons de la page seulement quand il y en a à montrer :
   // jeu fermé, la liste est inconnue, et masquer la page laissait l'écran vide (#32). Le calque
   // des actions reste alors caché : vide mais posé sur la page, il avalait ses appuis (#32).
-  const actionsMontrees = vue === 'actions' && etat.actions.liste !== null;
+  const actionsMontrees = (vue === 'actions' && etat.actions.liste !== null) || (vue === 'touches' && etat.boutons !== null);
   toutes.hidden = !actionsMontrees;
   $<HTMLElement>('#centre').classList.toggle('masque', actionsMontrees);
 
@@ -730,7 +738,7 @@ function construireCote(): void {
   // Une page à cockpit élargit le panneau (#52), sauf pendant la liste « Actions », dont la
   // grille de dix colonnes a besoin de toute la largeur du centre.
   // Sur une tablette, le panneau est toujours large : la grille des actions est ailleurs.
-  const large = forme.forme !== 'bande' || (estLarge(sections) && vue !== 'actions');
+  const large = forme.forme !== 'bande' || (estLarge(sections) && vue !== 'actions' && vue !== 'touches');
   scene.classList.toggle('large', large);
   scene.style.setProperty('--voyants-rangee', String(large ? GEOMETRIE.voyantsParRangeeLarge : GEOMETRIE.voyantsParRangee));
   const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;
@@ -738,6 +746,8 @@ function construireCote(): void {
 
   if (vue === 'actions') {
     construireActions(mode);
+  } else if (vue === 'touches') {
+    construireTouches();
   } else if (vue === 'tableau') {
     infos.innerHTML = `<div class="tableau">${sections
       .map((s, i) => {
@@ -783,6 +793,51 @@ function toucherTuile(champ: string, trace: boolean): void {
   }
   majInfos();
 }
+
+/** La page « Keys » (#84) : la liste au centre, ou la grille des touches pour le bouton choisi. */
+function construireTouches(): void {
+  const boutons = etat.boutons ? boutonsReglables(etat.boutons) : [];
+  const b = etat.touchesModifiables ? boutons.find((x) => x.touche === etat.saisie?.touche) : undefined;
+  if (!b) etat.saisie = null;
+  $<HTMLElement>('#infos').innerHTML = htmlPanneauTouches(etat.saisie, b, etat.touchesModifiables);
+  $<HTMLElement>('#toutes').innerHTML = etat.saisie ? htmlGrilleCles(etat.saisie) : htmlListeTouches(boutons, (n) => icone(n));
+}
+
+/** Un appui dans la page « Keys », au centre ou dans le panneau. */
+function toucherPageTouches(e: Event): void {
+  if (etat.vue !== 'touches') return;
+  const el = (e.target as Element).closest<HTMLElement>('[data-touche],[data-cle],[data-geste]');
+  if (!el || el.matches(':disabled')) return;
+  const { touche, cle, geste } = el.dataset;
+  if (geste === 'fermer') return ouvrirVue('touches');
+  if (touche && etat.touchesModifiables && etat.boutons) {
+    const b = boutonsReglables(etat.boutons).find((x) => x.touche === touche);
+    if (b) etat.saisie = commencerSaisie(b);
+  } else if (etat.saisie && cle) etat.saisie = toucherCle(etat.saisie, cle);
+  else if (geste === 'annuler') etat.saisie = null;
+  else if (etat.saisie && (geste === 'enregistrer' || geste === 'defaut')) {
+    const raccourci = geste === 'defaut' ? null : combinaison(etat.saisie);
+    if (geste === 'enregistrer' && raccourci === null) return;
+    const demande = prochaineDemande++;
+    demandesTouche.set(demande, setTimeout(() => conclureTouche(demande, 'No answer'), ATTENTE_MAX_MS));
+    if (!envoyer({ type: 'touche', touche: etat.saisie.touche, raccourci, demande })) conclureTouche(demande, 'Bridge offline');
+    return;
+  }
+  construireCote();
+}
+const demandesTouche = new Map<number, ReturnType<typeof setTimeout>>();
+
+/** `refus` nul : enregistrée, retour à la liste, qui montre la touche. Sinon la raison, sans rien perdre. */
+function conclureTouche(demande: number, refus: string | null): boolean {
+  if (!demandesTouche.has(demande)) return false;
+  clearTimeout(demandesTouche.get(demande));
+  demandesTouche.delete(demande);
+  if (refus === null) etat.saisie = null;
+  else if (etat.saisie) etat.saisie.message = refus;
+  if (etat.vue === 'touches') construireCote();
+  return true;
+}
+for (const zone of ['#toutes', '#infos']) $<HTMLElement>(zone).addEventListener('pointerdown', toucherPageTouches);
 
 function construireActions(mode: Mode): void {
   const panneau = $<HTMLElement>('#infos');
@@ -902,12 +957,13 @@ function majInfos(): void {
 
 $<HTMLElement>('#vues').addEventListener('pointerdown', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('.onglet');
-  const vue = el?.dataset.vue as 'journal' | 'actions' | undefined;
+  const vue = el?.dataset.vue as 'journal' | 'actions' | 'touches' | undefined;
   if (vue) ouvrirVue(vue);
 });
 
 /** Un second appui sur la vue ouverte rend le tableau. */
-function ouvrirVue(vue: 'journal' | 'actions'): void {
+function ouvrirVue(vue: 'journal' | 'actions' | 'touches'): void {
+  etat.saisie = null;
   etat.vue = etat.vue === vue ? 'tableau' : vue;
   construireCote();
 }
@@ -978,11 +1034,14 @@ function brancher(): void {
     recevoir(msg);
   });
   envoyer = (msg) => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(msg));
+    return true;
   };
 }
 
-let envoyer: (msg: MessageInterface) => void = () => {};
+/** Faux : le pont n'est pas joint, rien n'est parti. */
+let envoyer: (msg: MessageInterface) => boolean = () => false;
 
 let construireRailFait = false;
 function recevoir(msg: MessagePont): void {
@@ -991,6 +1050,7 @@ function recevoir(msg: MessagePont): void {
       etat.simulation = msg.simulation;
       etat.boutons = msg.boutons;
       etat.erreursBoutons = msg.erreursBoutons;
+      etat.touchesModifiables = msg.touchesModifiables;
       etat.synthese = msg.synthese;
       etat.journal = msg.journal;
       etat.actions = msg.actions;
@@ -1022,6 +1082,7 @@ function recevoir(msg: MessagePont): void {
       etat.voyants = msg.voyants;
       break;
     case 'resultat_action':
+      if (conclureTouche(msg.demande, msg.statut === 'OK' ? null : msg.message || libelleStatut(msg.statut))) return;
       conclure(msg.demande, msg.statut);
       return;
     case 'boutons':

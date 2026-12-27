@@ -13,6 +13,8 @@ export type Disponibilite =
   | 'affichage'
   /** Un raccourci clavier à la place d'une action : ne dépend pas de la liste du jeu. */
   | 'raccourci'
+  /** Le jeu n'a pas de touche par défaut et le joueur n'en a pas encore choisi (#84). */
+  | 'sans-touche'
   /** Ouvre une vue de l'appli (#30) : rien ne part au jeu, jamais grisé. */
   | 'vue'
   /** L'action n'est pas dans la liste que le jeu a rendue. */
@@ -22,6 +24,7 @@ export type Disponibilite =
 
 export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disponibilite {
   if (b.raccourci) return 'raccourci';
+  if (b.touche) return 'sans-touche';
   if (b.vue) return 'vue';
   if (!b.action) return b.champ ? 'affichage' : 'sans-action';
   if (liste === null) return 'hors-ligne';
@@ -33,6 +36,7 @@ export const LEGENDES: Record<Disponibilite, string> = {
   'sans-action': 'no action',
   affichage: '',
   raccourci: '',
+  'sans-touche': 'set a key',
   vue: 'in app',
   absente: 'unavailable',
   'hors-ligne': '',
@@ -151,6 +155,7 @@ const STATUTS: Record<string, string> = {
   PAS_DE_FOCUS: 'Game not focused',
   CLAVIER_INDISPONIBLE: 'No keyboard',
   NON_CONFIGURE: 'No shortcut',
+  TOUCHE_REFUSEE: 'Key refused',
 };
 
 /** La légende d'un bouton à raccourci : la combinaison, comme sur un clavier. */

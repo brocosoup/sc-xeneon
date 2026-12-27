@@ -3,6 +3,7 @@
 import { adressesLocales, chargerConfig, choisirAdresseLan, fichierLocal, verifierPassphrase, type ConfigPont } from './config';
 import { PORT_RESEAU } from '../commun/reseau';
 import { Pont } from './pont';
+import { fichierTouches } from './touches';
 import { HOTE_INTERFACE, nouveauJeton } from './serveur-interface';
 import { surveillerPassphrase } from './surveillance-config';
 import { lancerSimulation, PASSPHRASE_SIMULATION, portPris } from '../simu/demarrer';
@@ -75,7 +76,7 @@ export async function lancerPont(o: { simulation: boolean; portInterface?: numbe
 
   const jeton = lan ? lan.jeton : nouveauJeton();
   const hote = lan ? lan.ecoute : HOTE_INTERFACE;
-  const pont = new Pont({ connexion: { ...config, adresse, passphrase }, jeton, hote, simulation, actionsExclues: config.actionsExclues });
+  const pont = new Pont({ connexion: { ...config, adresse, passphrase }, jeton, hote, simulation, fichierTouches: fichierTouches(), actionsExclues: config.actionsExclues });
   const port = await pont.demarrer(lan ? PORT_RESEAU : (o.portInterface ?? config.interface.port));
   journal.push(...pont.avertissementsBoutons.map((a) => `boutons.json : ${a}`));
 

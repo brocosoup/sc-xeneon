@@ -1,4 +1,5 @@
-/* Scène fixe de 2560×720 (Xeneon Edge), mise à l'échelle de la fenêtre par main.ts.
+/* Scène fixe de 2560×720 (Xeneon Edge), mise à l'échelle de la fenêtre par main.ts ; les
+   formes de tablette (#87) sont à la fin du fichier.
    Tactile : aucun état de survol, zones d'appui d'au moins 110 px, pas de sélection de texte.
    Exception nommée : le tableau de droite (boutons de tête 40 px, tuiles 46 px, voyants 24 px)
    et la grille « Actions » (100 px), qui doivent tenir toute la télémétrie ou soixante actions à l'écran. */
@@ -688,7 +689,7 @@ html, body {
 #toutes .pages { margin-left: auto; display: flex; gap: 12px; align-items: center; }
 #toutes .page { width: 64px; height: 40px; border: 1px solid var(--bord); border-radius: 8px; background: #121519; color: var(--texte); font-size: 22px; }
 #toutes .retour { width: 120px; height: 40px; border: 1px solid var(--bord-fort); border-radius: 8px; background: #121519; color: var(--texte); font: inherit; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; }
-.grille-actions { display: grid; grid-template-columns: repeat(10, 140px); grid-auto-rows: 92px; gap: 10px 9px; }
+.grille-actions { display: grid; grid-template-columns: repeat(var(--colonnes-actions, 10), 140px); grid-auto-rows: 92px; gap: 10px 9px; }
 .grille-actions .btn { position: relative; width: 140px; height: 92px; padding: 6px 8px; font-size: 13px; letter-spacing: 0.06em; text-align: center; }
 .grille-actions .btn.maintenable::before { content: 'HOLD'; position: absolute; left: 8px; top: 6px; font-size: 9px; color: var(--texte-doux); }
 .grille-actions .btn.a-confirmer { border-color: #6b5222; }
@@ -853,3 +854,69 @@ html, body {
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).reussi { border-color: var(--allume); }
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).refuse { border-color: var(--alerte); }
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).confirmation { border-color: var(--alerte); }
+
+/* --- tablette (#87) : paysage 1800 × 1010–1450, portrait 1150 × 1500–2100 (forme.ts) ---
+   Mêmes blocs que sur la bande, rangés autrement. Le panneau garde ses 780 × 630 px. */
+
+#scene:not([data-forme='bande']) {
+  #centre, #toutes { left: 0; top: 0; width: auto; height: auto; }
+  .groupes { --carte-l: 1fr; inset: 0; height: auto; display: grid; gap: 18px 22px; }
+  .groupe { min-width: 0; min-height: 0; }
+  .grille { flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  .grille .btn { width: auto; height: auto; min-width: 0; min-height: 0; }
+  .grille .btn { gap: 6px; }
+  .grille .btn .legende:not(:empty) { bottom: 6px; }
+  /* Deux lignes, icône et nom puis la mesure : à la plus petite hauteur, elles tiennent. */
+  .grille .btn.large.avec-mesure { gap: 4px 14px; padding: 6px 14px; }
+  .grille .btn.large.avec-mesure .icone { width: 40px; height: 40px; }
+  #contrat .objectif { max-height: none; }
+  .grille-actions { grid-template-columns: repeat(var(--colonnes-actions), minmax(0, 1fr)); }
+  .grille-actions .btn { width: auto; }
+
+  /* La page à pied : la roue et ses réponses, puis une grille. */
+  .tour { position: relative; }
+  .roue { top: 50%; transform: translateY(-50%); }
+  .colonne-b { position: absolute; inset: 0 0 0 365px; display: flex; flex-direction: column; gap: 18px; }
+  .colonne-b .btn { position: relative; left: 0; width: auto; flex: 1; }
+  .cases { display: grid; gap: 12px; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  .cases .btn { position: relative; min-width: 0; min-height: 0; padding: 6px; font-size: 14px; letter-spacing: 0.06em; }
+  .cases .btn .icone { width: 40px; height: 40px; }
+
+  #alerte { left: 10%; width: 80%; top: 300px; }
+}
+
+#scene[data-forme='paysage'] {
+  #rail { height: 100%; }
+  #centre, #toutes { left: 185px; top: 25px; bottom: 25px; width: 800px; }
+  #cote { left: 1003px; width: 780px; }
+  #colonne { left: 1003px; top: 673px; width: 380px; height: auto; bottom: 25px; display: grid; grid-template: 1.3fr 1fr / 1fr 1fr; gap: 14px; }
+  #contrat { left: 1403px; top: 673px; width: 380px; height: auto; bottom: 25px; }
+  .groupes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  #centre { display: grid; grid-template-rows: minmax(520px, 1.3fr) minmax(0, 1fr); gap: 18px; }
+  .cases { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
+#scene[data-forme='portrait'] {
+  /* Le rail devient une barre en haut. */
+  #rail { width: 100%; height: 118px; padding: 0 0 0 20px; display: flex; gap: 8px; border-right: 0; border-bottom: 2px solid #23272d; border-radius: 0 0 40px 40px; background: none; }
+  .mode { width: 150px; height: 110px; margin: 0; border-bottom: 0; }
+  .mode .etiquette { top: 8px; right: 6px; }
+  .mode.actif::after { right: 20px; left: 20px; top: auto; bottom: 0; width: auto; height: 6px; }
+  #reglages { left: 836px; top: 6px; height: 104px; }
+  .pastille { left: 964px; top: 22px; }
+  .indice-quitter { left: 974px; top: 62px; }
+  .simulation { left: 974px; top: 84px; }
+  #cote { left: 350px; width: 780px; top: auto; bottom: 25px; }
+  #colonne { left: 20px; top: auto; bottom: 188px; width: 312px; height: 467px; display: grid; grid-template: 2fr 1fr / 1fr 1fr; gap: 18px; }
+  #contrat { left: 20px; top: auto; bottom: 25px; width: 312px; }
+  #centre, #toutes { left: 20px; top: 136px; bottom: 673px; width: 1110px; }
+  .groupes { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  #centre { display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: 18px; }
+  .cases { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Les trois boutons de la colonne : le premier sur toute la largeur. */
+#scene:not([data-forme='bande']) #colonne .btn { position: relative; left: 0; top: 0; width: auto; height: auto; min-width: 0; min-height: 0; }
+#scene:not([data-forme='bande']) #colonne .btn:nth-child(1) { grid-column: span 2; }
+#scene:not([data-forme='bande']) #colonne .btn:not(:nth-child(1)) { gap: 4px; padding: 6px 12px; }
+#scene:not([data-forme='bande']) #colonne .btn.avec-mesure:not(:nth-child(1)) .icone { width: 28px; height: 28px; }

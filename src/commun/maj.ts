@@ -1,6 +1,6 @@
 // Prévenir qu'une version plus récente est publiée (#76). Sans dépendance.
 //
-// Une seule requête, à l'ouverture de la fenêtre de lancement de l'appli installée : la
+// Une seule requête par lancement de l'appli installée : la
 // dernière release du dépôt, par l'API publique de GitHub. Rien n'est téléchargé ni installé :
 // l'appli le dit, et ouvre la page de la release si on le demande.
 

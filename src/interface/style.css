@@ -155,6 +155,34 @@ html, body {
   pointer-events: none;
 }
 .pastille.quitte + .indice-quitter { color: #fff; }
+/* #85 : rouvre la fenêtre de lancement. Entre les modes et la pastille ; se remplit pendant l'appui. */
+#reglages {
+  position: absolute;
+  left: 8px;
+  top: 494px;
+  width: 110px;
+  height: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  overflow: hidden;
+  touch-action: none;
+  border: 1.5px solid var(--bord);
+  border-radius: 14px;
+  background: #0b0d10;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#reglages .icone { width: 34px; height: 34px; }
+#reglages small { font-size: 10px; letter-spacing: 0.14em; }
+#reglages::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0.3; transform: scaleX(0); transform-origin: left; pointer-events: none; }
+#reglages.tenu { color: #fff; }
+#reglages.tenu::after { transform: scaleX(1); transition: transform 0.8s linear; }
 .pastille .point { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
 .pastille .texte { overflow: hidden; text-overflow: ellipsis; }
 .pastille[data-ton='bon'] { color: var(--vert); }

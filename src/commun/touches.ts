@@ -35,15 +35,18 @@ export function boutonsReglables(c: ConfigBoutons): Bouton[] {
 /**
  * Pose les touches du joueur sur une configuration déjà validée, en place. Une entrée
  * inconnue ou refusée est laissée de côté : la touche livrée reste. `raccourci_livre` garde
- * celle-ci pour la rendre.
+ * celle-ci pour la rendre. Rend un avertissement par entrée refusée.
  */
-export function appliquerTouches(c: ConfigBoutons, touches: Touches): void {
+export function appliquerTouches(c: ConfigBoutons, touches: Touches): string[] {
+  const refusees = new Set<string>();
   // Un groupe partagé se valide une fois par page : ses boutons sont des objets distincts.
   for (const { bouton } of tousLesBoutons(c)) {
     if (!bouton.touche || !Object.hasOwn(touches, bouton.touche)) continue;
     const r = verifierTouche(touches[bouton.touche], bouton);
+    if ('erreur' in r) refusees.add(`touche du joueur ignorée pour ${bouton.touche} : ${r.erreur}`);
     if ('erreur' in r || r.texte === bouton.raccourci) continue;
     bouton.raccourci_livre = bouton.raccourci ?? '';
     bouton.raccourci = r.texte;
   }
+  return [...refusees];
 }

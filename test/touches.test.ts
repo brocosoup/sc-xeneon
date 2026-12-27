@@ -54,6 +54,15 @@ describe('les touches par-dessus boutons.json', () => {
     expect(charger()).toEqual(chargerBoutons().config);
   });
 
+  it('ce qui est ignoré se signale : fichier illisible, entrée refusée', () => {
+    fs.writeFileSync(fichier, '{ "toggle_chat": "k", }');
+    expect(chargerBoutons(undefined, fichier).avertissements).toEqual([expect.stringContaining('touches.local.json')]);
+    fs.writeFileSync(fichier, JSON.stringify({ toggle_chat: 'lalt+f4' }));
+    expect(chargerBoutons(undefined, fichier).avertissements).toEqual([expect.stringContaining('toggle_chat')]);
+    fs.rmSync(fichier);
+    expect(chargerBoutons(undefined, fichier).avertissements).toEqual([]);
+  });
+
   it('refuse les combinaisons de Windows, et la molette pour une touche tenue', () => {
     for (const r of ['lalt+f4', 'ralt+tab', 'lalt+lshift+escape', 'lctrl+escape', 'lctrl+lshift+escape', 'mouse1', '', null, 'a+b']) expect(verifierTouche(r, {}), String(r)).toHaveProperty('erreur');
     expect(verifierTouche('mwheel_up', { maintien_ms: 700 })).toHaveProperty('erreur');
@@ -116,16 +125,24 @@ describe('le pont', () => {
     avecPont({ fichierTouches: fichier }, async (demander, bonjour) => {
       expect(bonjour.touchesModifiables).toBe(true);
       expect(await demander({ touche: 'toggle_chat', raccourci: 'lalt+k' })).toMatchObject({ statut: 'OK' });
-      expect(lireTouches(fichier)).toEqual({ toggle_chat: 'lalt+k' });
+      expect(lireTouches(fichier)).toEqual({ touches: { toggle_chat: 'lalt+k' } });
       expect(await demander({ touche: 'toggle_chat', raccourci: 'lalt+f4' })).toMatchObject({ statut: 'TOUCHE_REFUSEE' });
       expect(await demander({ touche: 'v_self_destruct', raccourci: 'k' })).toMatchObject({ statut: 'TOUCHE_REFUSEE' });
-      expect(lireTouches(fichier)).toEqual({ toggle_chat: 'lalt+k' });
+      expect(lireTouches(fichier)).toEqual({ touches: { toggle_chat: 'lalt+k' } });
       // La touche livrée choisie à la main n'est pas un changement.
       expect(await demander({ touche: 'toggle_chat', raccourci: 'f12' })).toMatchObject({ statut: 'OK' });
-      expect(lireTouches(fichier)).toEqual({});
+      expect(lireTouches(fichier)).toEqual({ touches: {} });
       await demander({ touche: 'toggle_chat', raccourci: 'k' });
       expect(await demander({ touche: 'toggle_chat', raccourci: null })).toMatchObject({ statut: 'OK' });
-      expect(lireTouches(fichier)).toEqual({});
+      expect(lireTouches(fichier)).toEqual({ touches: {} });
+    }));
+
+  it('un fichier illisible : la demande est refusée et rien ne s’écrit par-dessus', () =>
+    avecPont({ fichierTouches: fichier }, async (demander) => {
+      const casse = '{ "camera": "k", }';
+      fs.writeFileSync(fichier, casse);
+      expect(await demander({ touche: 'toggle_chat', raccourci: 'k' })).toMatchObject({ statut: 'ERREUR', message: expect.stringContaining('touches.local.json') });
+      expect(fs.readFileSync(fichier, 'utf8')).toBe(casse);
     }));
 
   it('en mode réseau, une page du LAN ne change aucune touche', () => {

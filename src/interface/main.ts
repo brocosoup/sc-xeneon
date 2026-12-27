@@ -309,6 +309,8 @@ function construirePage(mode: Mode): void {
     colonne.innerHTML = '';
     centre.innerHTML = '';
     affiches = new Map();
+    // Un calque ouvert (actions, touches) ne survit pas à la configuration qui l'a dessiné.
+    construireTableau(mode);
     return;
   }
   colonne.innerHTML = page.colonne
@@ -488,6 +490,7 @@ function abandonnerAttentes(): void {
     attentes.delete(demande);
     verrouilles.delete(a.id);
   }
+  for (const demande of [...demandesTouche.keys()]) conclureTouche(demande, 'Bridge offline');
 }
 
 // --- mises à jour ---
@@ -816,13 +819,24 @@ function toucherPageTouches(e: Event): void {
     const raccourci = geste === 'defaut' ? null : combinaison(etat.saisie);
     if (geste === 'enregistrer' && raccourci === null) return;
     const demande = prochaineDemande++;
-    demandesTouche.add(demande);
-    envoyer({ type: 'touche', touche: etat.saisie.touche, raccourci, demande });
+    demandesTouche.set(demande, setTimeout(() => conclureTouche(demande, 'No answer'), ATTENTE_MAX_MS));
+    if (!envoyer({ type: 'touche', touche: etat.saisie.touche, raccourci, demande })) conclureTouche(demande, 'Bridge offline');
     return;
   }
   construireCote();
 }
-const demandesTouche = new Set<number>();
+const demandesTouche = new Map<number, ReturnType<typeof setTimeout>>();
+
+/** `refus` nul : enregistrée, retour à la liste, qui montre la touche. Sinon la raison, sans rien perdre. */
+function conclureTouche(demande: number, refus: string | null): boolean {
+  if (!demandesTouche.has(demande)) return false;
+  clearTimeout(demandesTouche.get(demande));
+  demandesTouche.delete(demande);
+  if (refus === null) etat.saisie = null;
+  else if (etat.saisie) etat.saisie.message = refus;
+  if (etat.vue === 'touches') construireCote();
+  return true;
+}
 for (const zone of ['#toutes', '#infos']) $<HTMLElement>(zone).addEventListener('pointerdown', toucherPageTouches);
 
 function construireActions(mode: Mode): void {
@@ -1020,11 +1034,14 @@ function brancher(): void {
     recevoir(msg);
   });
   envoyer = (msg) => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(msg));
+    return true;
   };
 }
 
-let envoyer: (msg: MessageInterface) => void = () => {};
+/** Faux : le pont n'est pas joint, rien n'est parti. */
+let envoyer: (msg: MessageInterface) => boolean = () => false;
 
 let construireRailFait = false;
 function recevoir(msg: MessagePont): void {
@@ -1065,13 +1082,7 @@ function recevoir(msg: MessagePont): void {
       etat.voyants = msg.voyants;
       break;
     case 'resultat_action':
-      if (demandesTouche.delete(msg.demande)) {
-        // Enregistrée : retour à la liste, qui montre la touche. Refusée : la raison, sans rien perdre.
-        if (msg.statut === 'OK') etat.saisie = null;
-        else if (etat.saisie) etat.saisie.message = msg.message || libelleStatut(msg.statut);
-        if (etat.vue === 'touches') construireCote();
-        return;
-      }
+      if (conclureTouche(msg.demande, msg.statut === 'OK' ? null : msg.message || libelleStatut(msg.statut))) return;
       conclure(msg.demande, msg.statut);
       return;
     case 'boutons':

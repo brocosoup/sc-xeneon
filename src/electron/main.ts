@@ -382,6 +382,8 @@ function ouvrirLanceur(): void {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false, partition: 'lanceur' },
   });
   fenetreLanceur = f;
+  // Sans Xeneon, le tableau de bord reste au-dessus de tout : il couvrirait le haut de celle-ci (#85).
+  if (toujoursDessus) f.setAlwaysOnTop(true);
   f.webContents.once('did-finish-load', () => void prevenirMiseAJour(f));
   const montrer = (vue: Vue) => void f.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlLanceur(vue))}`);
   f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

@@ -1,4 +1,4 @@
-// L'interface du Xeneon Edge : rendu de la scène 2560×720 et lien WebSocket avec le pont.
+// L'interface : rendu de la scène (2560×720 sur le Xeneon Edge, ou une forme de tablette, #87) et lien WebSocket avec le pont.
 //
 // Le DOM d'une page est construit une fois par changement de mode ou de boutons.json ;
 // chaque message du pont ne fait ensuite que changer des classes et des textes.
@@ -24,6 +24,7 @@ import { groupeMontre, type EtatVoyant } from '../commun/voyants';
 import { MAINTIEN_QUITTER_MS, MAINTIEN_REGLAGES_MS, urlDemande } from '../commun/quitter';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
+import { choisirScene, grilleActions, type Scene } from './forme';
 import { htmlCockpit } from './cockpit';
 import { majCockpit } from './cockpit-maj';
 import { htmlVitaux } from './vitaux';
@@ -85,11 +86,29 @@ const scene = $<HTMLDivElement>('#scene');
 
 // --- mise à l'échelle ---
 
+let forme: Scene = choisirScene(window.innerWidth, window.innerHeight);
+
 function ajuster(): void {
-  const k = Math.min(window.innerWidth / 2560, window.innerHeight / 720);
-  scene.style.transform = `translate(${(window.innerWidth - 2560 * k) / 2}px, ${(window.innerHeight - 720 * k) / 2}px) scale(${k})`;
+  const avant = forme.forme;
+  forme = choisirScene(window.innerWidth, window.innerHeight);
+  const { largeur, hauteur } = forme;
+  scene.dataset.forme = forme.forme;
+  scene.style.width = `${largeur}px`;
+  scene.style.height = `${hauteur}px`;
+  scene.style.setProperty('--colonnes-actions', String(grilleActions(forme).colonnes));
+  const k = Math.min(window.innerWidth / largeur, window.innerHeight / hauteur);
+  scene.style.transform = `translate(${(window.innerWidth - largeur * k) / 2}px, ${(window.innerHeight - hauteur * k) / 2}px) scale(${k})`;
+  if (avant === forme.forme) return;
+  // Tablette tournée : la page à pied change de structure. Un appui tenu pendant la rotation
+  // est abandonné sans rien envoyer.
+  for (const annuler of [...appuisEnCours.values()]) annuler();
+  etat.pageRendue = null;
+  rendre();
 }
-window.addEventListener('resize', ajuster);
+window.addEventListener('resize', () => {
+  ajuster();
+  if (etat.vue === 'actions') construireCote();
+});
 ajuster();
 
 // Pas de menu contextuel ni de zoom au doigt sur un écran de commande.
@@ -219,6 +238,17 @@ function construireMaquette(page: PageMode, mode: Mode): string {
   };
   const curseur = (gauche: number, plus: Emplacement, moins: Emplacement, libelle: string, nomIcone: string) =>
     `<div class="curseur" style="left:${gauche}px">${b(plus, 'plus', '')}<div class="milieu">${icone(nomIcone)}<span>${libelle}</span></div>${b(moins, 'moins', '')}</div>`;
+  if (forme.forme !== 'bande') {
+    // Tablette (#87) : la roue et ses réponses d'un côté, les autres boutons en grille.
+    const cases: Emplacement[] = [
+      'repool', 'underbarrel', 'holster', 'reload_ub', 'tractor_plus', 'zero_plus', 'mode_tir',
+      'lower', 'lampe', 'customise', 'camera', 'tractor_moins', 'zero_moins', 'starmap',
+      'signal_oui', 'signal_non', 'signal_avant', 'signal_stop', 'signal_gauche', 'signal_droite',
+    ];
+    return `<div class="tour">${construireRoue(page, mode)}<div class="colonne-b">${(['chat', 'accept', 'decline'] as const)
+      .map((c) => b(c, '', ''))
+      .join('')}</div></div><div class="cases">${cases.map((c) => b(c, '', '')).join('')}</div>`;
+  }
   return [
     construireRoue(page, mode),
     `<div class="colonne-b">`,
@@ -627,7 +657,6 @@ function rendre(): void {
 // action, ou une tuile spéciale, fait quelque chose à l'appui.
 
 let modeAffiche_: Mode = 'a_pied';
-const PAR_PAGE_ACTIONS = 60;
 
 function sectionsDe(mode: Mode): Section[] {
   return etat.boutons?.modes[mode].infos ?? [];
@@ -700,7 +729,8 @@ function construireCote(): void {
   const sections = sectionsDe(mode);
   // Une page à cockpit élargit le panneau (#52), sauf pendant la liste « Actions », dont la
   // grille de dix colonnes a besoin de toute la largeur du centre.
-  const large = estLarge(sections) && vue !== 'actions';
+  // Sur une tablette, le panneau est toujours large : la grille des actions est ailleurs.
+  const large = forme.forme !== 'bande' || (estLarge(sections) && vue !== 'actions');
   scene.classList.toggle('large', large);
   scene.style.setProperty('--voyants-rangee', String(large ? GEOMETRIE.voyantsParRangeeLarge : GEOMETRIE.voyantsParRangee));
   const ligne = sections[0]?.style === 'ligne' ? sections[0] : undefined;
@@ -786,7 +816,7 @@ function construireActions(mode: Mode): void {
     toutes.innerHTML = '';
     return;
   }
-  const p = pageActions(active.actions, etat.pageCategorie, PAR_PAGE_ACTIONS);
+  const p = pageActions(active.actions, etat.pageCategorie, grilleActions(forme).parPage);
   etat.pageCategorie = p.page;
   const pages = p.pages > 1 ? `<button class="page" data-sens="-1">‹</button><span>${p.page + 1}/${p.pages}</span><button class="page" data-sens="1">›</button>` : '';
   // « Back » rend la page, comme l'onglet Actions, mais sous la main, près de la liste (#32).

@@ -118,7 +118,7 @@ Au démarrage, la liste des écrans s'affiche en console. L'appli prend celui do
 - `npm run app '--' --ecran 1` : l'écran d'index 1 de la liste ;
 - ou `"ecran": { "forcer": 1 }` dans `config/config.local.json`.
 
-`--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre.
+`--fenetre` ouvre une fenêtre 2560×720 au lieu du plein écran. La page se met à l'échelle de la fenêtre et prend la forme qui lui va (#87).
 
 La fenêtre ne prend jamais le focus : toucher l'écran laisse Star Citizen au premier plan. Elle n'apparaît donc pas dans la barre des tâches et ne reçoit pas Alt+F4. On la quitte par son icône orange dans la zone de notification, clic droit, « Quit sc-xeneon ». Sans Xeneon, elle s'ouvre en fenêtre sur l'écran principal et reste au-dessus des autres fenêtres, toujours sans prendre le focus : rien ne peut la recouvrir, et on la déplace par sa barre de titre (#38).
 
@@ -308,6 +308,8 @@ Sans Xeneon, la souris ne suffit pas : en vol, le jeu cache le curseur et garde 
 
 1. Sur le PC du jeu, lancer « sc-xeneon » et choisir « Game PC bridge » (ou `npm run app '--' --pont-reseau`). Aucun `config.local.json` n'est nécessaire : sans `reseau`, le pont écoute sur la seule adresse de LAN de la machine (les cartes de WSL, Docker ou Tailscale ne comptent pas) et tire un jeton à chaque lancement.
 2. Une fenêtre montre un QR code, d'elle-même quand le jeton vient d'être tiré ; le menu de l'icône de notification, « Phone or tablet… », la rouvre. Le scanner avec le téléphone : la page s'ouvre dans son navigateur, en paysage.
+
+**Format tablette** (#87) : la page choisit sa disposition d'après la forme de la fenêtre, et suit la rotation. Une bande (deux fois plus large que haute, ou plus : Xeneon, téléphone couché) garde la scène de 2560×720. Une tablette couchée a les boutons à gauche et le tableau à droite ; debout, le rail en haut, les boutons, puis le tableau. Mêmes boutons, même `boutons.json`. La fenêtre de l'appli suit la même règle : redimensionnée, ou forcée sur un écran ordinaire, elle prend la forme tablette. Les tailles sont dans `src/interface/forme.ts`.
 
 Le pont sert la page en HTTP sur le port 2953, aux machines du LAN seulement ; le WebSocket exige toujours le jeton, que porte l'adresse du QR code. La fenêtre du QR code est exclue des captures d'écran : elle n'apparaît ni dans OBS ni dans un partage d'écran. Avec un jeton tiré au lancement, le QR code change à chaque démarrage du pont ; un `reseau` posé dans `config.local.json` le rend fixe. Au premier lancement, le pare-feu de Windows demande d'autoriser sc-xeneon sur les réseaux privés. Comme pour tout le mode réseau, rien n'est chiffré : la télémétrie et le jeton passent en clair sur le LAN, et l'adresse, jeton compris, reste dans l'historique du navigateur du téléphone. Un VPN dont la carte porte une IPv4 privée sous un nom que le pont ne reconnaît pas compte comme une carte réelle : seul avec le LAN, il donne l'erreur « plusieurs adresses » ; seul tout court, le pont écouterait dessus, et `reseau.ecoute` tranche. `npm run pont:reseau`, lui, exige toujours `reseau` : il n'a pas de fenêtre pour montrer un QR code.
 

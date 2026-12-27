@@ -34,6 +34,8 @@ const TRACES: Record<string, string> = {
   gauche: '<path d="M42 24H8M20 12L8 24l12 12"/>',
   droite: '<path d="M6 24h34M28 12l12 12-12 12"/>',
   carte: '<path d="M24 4l4 14 14 6-14 6-4 14-4-14-14-6 14-6z"/><circle cx="38" cy="10" r="2"/>',
+  moins: '<path d="M10 24h28"/>',
+  plus: '<path d="M24 10v28M10 24h28"/>',
   reglages: '<path d="M8 14h18M36 14h4M8 24h4M22 24h18M8 34h16M34 34h6"/><circle cx="31" cy="14" r="5"/><circle cx="17" cy="24" r="5"/><circle cx="29" cy="34" r="5"/>',
   // véhicule
   puissance: '<path d="M24 6v16"/><path d="M14 12a16 16 0 1 0 20 0"/>',

@@ -11,6 +11,9 @@ export const MAINTIEN_QUITTER_MS = 2000;
 /** Rouvrir les réglages (#85) : un appui plus court, mais pas un effleurement, qui prendrait le focus au jeu. */
 export const MAINTIEN_REGLAGES_MS = 800;
 
+/** Ouvrir un volet (#86) : tenu aussi, mais plus court, il ne prend le focus à personne. */
+export const MAINTIEN_VOLET_MS = 500;
+
 export type DemandeCoquille = 'quitter' | 'reglages';
 const DEMANDES: readonly DemandeCoquille[] = ['quitter', 'reglages'];
 

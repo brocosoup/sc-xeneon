@@ -1,6 +1,8 @@
 // Prévenir qu'une mise à jour est disponible (#76).
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { miseAJourDepuis, plusRecente, URL_DERNIERE_RELEASE } from '../src/commun/maj';
+import { miseAJourDepuis, plusRecente, URL_DERNIERE_RELEASE, versionAffichee } from '../src/commun/maj';
 
 const release = (tag: string, plus: Record<string, unknown> = {}) => ({
   tag_name: tag,
@@ -19,6 +21,13 @@ describe('mise à jour disponible', () => {
     expect(plusRecente('v0.1.3', '0.1.3')).toBe(false);
     expect(plusRecente('v0.1.2', '0.1.3')).toBe(false);
     expect(plusRecente('v0.1.9', '0.1.10')).toBe(false);
+  });
+
+  it('Alpha 5.0.<build> : les 0.1.x installées la voient, et package.json reste comparable (#82)', () => {
+    const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')) as { version: string };
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(plusRecente(`v${version}`, '0.1.6')).toBe(true);
+    expect(versionAffichee('5.0.7')).toBe('Alpha 5.0.7');
   });
 
   it('une version qui ne se lit pas n’annonce rien', () => {

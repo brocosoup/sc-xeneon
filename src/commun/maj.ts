@@ -8,6 +8,14 @@ const DEPOT = 'brocosoup/sc-xeneon';
 export const URL_DERNIERE_RELEASE = `https://api.github.com/repos/${DEPOT}/releases/latest`;
 const PAGE_RELEASES = `https://github.com/${DEPOT}/releases/`;
 
+/**
+ * La version telle qu'elle se montre, à la façon de Star Citizen (#82) : « Alpha 5.0.7 ».
+ * Le tag et package.json gardent trois nombres, les seuls que lireVersion compare.
+ */
+export function versionAffichee(version: string): string {
+  return `Alpha ${version}`;
+}
+
 /** « v1.2.3 » ou « 1.2.3 » en trois nombres ; null pour tout le reste, pré-versions comprises. */
 function lireVersion(texte: string): [number, number, number] | null {
   const m = /^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/.exec(texte.trim());

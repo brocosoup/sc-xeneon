@@ -338,6 +338,8 @@ npm run dist:dossier      # release\win-unpacked\sc-xeneon.exe, sans installeur
 
 L'installeur est un assistant (#75) : il demande pour qui installer, puis où — par défaut pour l'utilisateur, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\sc-xeneon`. En silence : `sc-xeneon-setup-<version>.exe /S`, avec `/D=<dossier>` en dernier pour choisir le dossier. Il crée un seul raccourci, « sc-xeneon », au menu Démarrer et sur le bureau : la fenêtre de lancement, où l'on choisit le rôle et règle le pont (#50). Les trois raccourcis de rôle d'avant #56 ne sont plus créés, et une mise à jour les retire ; les arguments `--local`, `--distant` et `--pont-reseau` de l'exe restent, le lanceur relance par eux.
 
+**Numéro de version** (#82) : « Alpha 5.0.<build> ». Les deux premiers nombres sont ceux de la version de Star Citizen visée, le troisième monte d'un à chaque publication, sans repartir de zéro. « Alpha » ne s'écrit que là où la version se lit (titre de la release, boîte de mise à jour) : `package.json` et le tag n'ont que les trois nombres, sinon les versions installées ne verraient plus les mises à jour.
+
 **Publication** (#67) : pousser un tag `v<version>`, la version de `package.json`, lance `.github/workflows/release.yml` — typecheck, tests, `npm run dist` sur Windows — et dépose l'installeur dans la release du tag. Un tag qui ne vaut pas la version échoue avant de construire. `--publish never` est dans le script : sur un tag, electron-builder publierait de lui-même, sans jeton.
 
 Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.

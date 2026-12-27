@@ -8,9 +8,11 @@
 import * as grpc from '@grpc/grpc-js';
 import type { WebSocket } from 'ws';
 import { ConnexionTelemetrie, type OptionsConnexion, type Trame } from './connexion';
-import { ServeurInterface } from './serveur-interface';
+import { HOTE_INTERFACE, ServeurInterface } from './serveur-interface';
 import { cleRaccourci, Declencheur } from './declencheur';
 import { clavierParDefaut, type Clavier } from './clavier';
+import { boutonsReglables, verifierTouche } from '../commun/touches';
+import { ecrireTouches, lireTouches, touchesModifiables } from './touches';
 import { analyserRaccourci } from '../commun/raccourcis';
 import { chargerBoutons, surveillerBoutons, type BoutonsCharges } from './charger-boutons';
 import { actionsDeGroupeAbsentes, tousLesBoutons, type Voyant } from '../commun/boutons';
@@ -36,6 +38,8 @@ export interface OptionsPont {
   simulation: boolean;
   /** Pour les tests : un autre fichier de boutons, sans surveillance. */
   fichierBoutons?: string;
+  /** Où vivent les touches du joueur (#84). Absent (tests) : ni lues ni modifiables. */
+  fichierTouches?: string;
   /** Actions jamais envoyées, même listées par le jeu (config `actionsExclues`). */
   actionsExclues?: string[];
   /** Pour les tests : un autre clavier. Par défaut, l'auxiliaire Windows ; simulé en simulation. */
@@ -80,7 +84,7 @@ export class Pont {
     this.serveur = new ServeurInterface(options.jeton, options.hote);
     this.declencheur = new Declencheur({ exclues: options.actionsExclues });
     this.clavier = options.clavier ?? clavierParDefaut(options.simulation);
-    this.boutons = chargerBoutons(options.fichierBoutons);
+    this.boutons = chargerBoutons(options.fichierBoutons, options.fichierTouches);
     this.indexerVoyants();
   }
 
@@ -102,12 +106,7 @@ export class Pont {
     });
 
     if (!this.options.fichierBoutons) {
-      this.arreterSurveillance = surveillerBoutons((b) => {
-        this.boutons = b;
-        this.indexerVoyants();
-        this.preparerClavier();
-        this.serveur.diffuser({ type: 'boutons', boutons: b.config, erreursBoutons: b.erreurs });
-      });
+      this.arreterSurveillance = surveillerBoutons((b) => this.changerBoutons(b), undefined, this.options.fichierTouches);
     }
     this.preparerClavier();
     this.connexion.demarrer();
@@ -129,12 +128,24 @@ export class Pont {
 
   // --- interne ---
 
+  private changerBoutons(b: BoutonsCharges): void {
+    this.boutons = b;
+    this.indexerVoyants();
+    this.preparerClavier();
+    this.serveur.diffuser({ type: 'boutons', boutons: b.config, erreursBoutons: b.erreurs });
+  }
+
+  private get touchesModifiables(): boolean {
+    return touchesModifiables(this.options.hote ?? HOTE_INTERFACE, this.options.fichierTouches);
+  }
+
   private accueillir(ws: WebSocket): void {
     this.serveur.envoyer(ws, {
       type: 'bonjour',
       simulation: this.options.simulation,
       boutons: this.boutons.config,
       erreursBoutons: this.boutons.erreurs,
+      touchesModifiables: this.touchesModifiables,
       synthese: this.connexion.synthese(),
       journal: this.journal,
       actions: this.actions,
@@ -158,6 +169,7 @@ export class Pont {
     if (m.type === 'action') return this.declencher(m, ws);
     if (m.type === 'appui') return this.noterAppui(m, ws);
     if (m.type === 'raccourci') return this.taper(m, ws);
+    if (m.type === 'touche') return this.changerTouche(m, ws);
     if (m.type === 'reconnecter') {
       // Comme la touche « status » de StarDeck : relancer la connexion tout de suite.
       if (Date.now() - this.derniereReconnexion < INTERVALLE_DEMANDE_MS) return;
@@ -334,6 +346,35 @@ export class Pont {
         repondre(r.texte, 'ERREUR', (e as Error)?.name ?? '');
       },
     );
+  }
+
+  /** Enregistre la touche d'une action du jeu, ou la rend à celle du fichier livré (#84). N'envoie rien au jeu. */
+  private changerTouche(m: Extract<MessageInterface, { type: 'touche' }>, ws: WebSocket): void {
+    if (typeof m.touche !== 'string' || !NOM_ACTION.test(m.touche) || !Number.isFinite(m.demande)) return;
+    const repondre = (statut: StatutAction, message = '') => {
+      console.log(`touche ${m.touche} : ${statut}`);
+      this.serveur.envoyer(ws, { type: 'resultat_action', demande: m.demande, action: m.touche, statut, message });
+    };
+    const fichier = this.options.fichierTouches;
+    if (!fichier || !this.touchesModifiables) return repondre('TOUCHE_REFUSEE', 'Change keys on the game PC');
+    const bouton = this.boutons.config ? boutonsReglables(this.boutons.config).find((b) => b.touche === m.touche) : undefined;
+    if (!bouton) return repondre('TOUCHE_REFUSEE', 'Unknown button');
+    const touches = lireTouches(fichier);
+    if (m.raccourci === null) delete touches[m.touche];
+    else {
+      const r = verifierTouche(m.raccourci, bouton);
+      if ('erreur' in r) return repondre('TOUCHE_REFUSEE', r.erreur);
+      // Revenir à la touche livrée ne laisse rien au fichier.
+      if (r.texte === (bouton.raccourci_livre ?? bouton.raccourci)) delete touches[m.touche];
+      else touches[m.touche] = r.texte;
+    }
+    try {
+      ecrireTouches(fichier, touches);
+    } catch {
+      return repondre('ERREUR', 'The key file cannot be written');
+    }
+    this.changerBoutons(chargerBoutons(this.options.fichierBoutons, fichier));
+    repondre('OK');
   }
 
   /** L'auxiliaire clavier ne démarre que si un bouton a un raccourci. */

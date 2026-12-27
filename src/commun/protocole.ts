@@ -25,6 +25,8 @@ export type MessagePont =
       /** null : boutons.json illisible ; `erreursBoutons` dit pourquoi. */
       boutons: ConfigBoutons | null;
       erreursBoutons: string[];
+      /** Cette interface peut-elle changer les touches (#84) ? Sur le PC du jeu seulement. */
+      touchesModifiables: boolean;
       synthese: Synthese;
       journal: EvenementJeu[];
       actions: EtatActions;
@@ -54,7 +56,9 @@ export type MessagePont =
  *   active : rien n'est tapé), HORS_LIGNE (le même refus quand rien n'écoute non plus sur le
  *   port de télémétrie, #32), CLAVIER_INDISPONIBLE (pas de Windows, ou auxiliaire
  *   impossible à lancer), NON_CONFIGURE (ce bouton n'a pas de raccourci dans boutons.json),
- *   FREINEE, EN_COURS, ERREUR.
+ *   FREINEE, EN_COURS, ERREUR ;
+ * - ceux d'un changement de touche (#84) : OK, TOUCHE_REFUSEE (mode réseau, action sans
+ *   touche réglable, combinaison refusée ; `message` dit laquelle), ERREUR (fichier non écrit).
  * Une valeur inconnue d'une version future du jeu arrive telle quelle.
  */
 export type StatutAction = string;
@@ -81,7 +85,12 @@ export type MessageInterface =
    * du joueur. L'interface ne nomme pas les touches : le pont les lit dans boutons.json,
    * si bien qu'une page ne peut taper que ce que le fichier prévoit.
    */
-  | { type: 'raccourci'; bouton: string; demande: number };
+  | { type: 'raccourci'; bouton: string; demande: number }
+  /**
+   * Changer la touche d'une action du jeu (#84) ; `raccourci` null rend la touche livrée. Le
+   * pont l'écrit dans touches.local.json et rediffuse les boutons. Refusé en mode réseau.
+   */
+  | { type: 'touche'; touche: string; raccourci: string | null; demande: number };
 
 /**
  * Les parties d'une trame (TelemetryStreamResponse) que l'écran lit par les chemins de

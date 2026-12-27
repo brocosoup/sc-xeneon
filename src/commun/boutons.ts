@@ -46,6 +46,14 @@ export interface Bouton {
    */
   raccourci?: string;
   /**
+   * L'action du jeu que la touche déclenche (nom de defaultProfile.xml) : le joueur peut alors
+   * changer la touche depuis l'écran (#84). Avec `raccourci` vide ou absent, le jeu n'a pas de
+   * touche par défaut et le bouton attend la sienne.
+   */
+  touche?: string;
+  /** La touche livrée, quand le joueur en a choisi une autre ; '' : le jeu n'en a pas. */
+  raccourci_livre?: string;
+  /**
    * Un champ de champs.ts affiché dans le bouton : valeur, unité et jauge (#26). Sans
    * action ni raccourci, le bouton n'envoie rien : c'est un instrument, pas un bouton grisé.
    */
@@ -200,6 +208,9 @@ function texte(x: unknown): x is string {
   return typeof x === 'string';
 }
 
+/** Un nom d'action raisonnable, comme le pont l'exige à l'envoi. */
+const NOM_ACTION = /^[A-Za-z0-9_.-]{1,128}$/;
+
 function validerVoyant(brut: unknown, ou: string, erreurs: string[]): Voyant | undefined {
   const v = brut as Record<string, unknown>;
   const types = ['booleen', 'disponibilite', 'deploiement', 'egal'];
@@ -236,7 +247,14 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     else maintien = Math.min(10_000, Math.round(o.maintien_ms));
   }
   let raccourci: string | undefined;
-  if (o.raccourci !== undefined) {
+  let touche: string | undefined;
+  if (o.touche !== undefined) {
+    if (!texte(o.touche) || !NOM_ACTION.test(o.touche)) erreurs.push(`${ou}.touche : nom d'action du jeu attendu`);
+    else if (action !== null) erreurs.push(`${ou} : une action de l'API n'a pas de touche à régler`);
+    else touche = o.touche;
+  }
+  // Vide avec `touche` : le jeu n'a pas de touche par défaut, le joueur choisira la sienne.
+  if (o.raccourci !== undefined && !(o.raccourci === '' && touche)) {
     const r = analyserRaccourci(o.raccourci);
     if ('erreur' in r) erreurs.push(`${ou}.raccourci : ${r.erreur}`);
     else if (action !== null) erreurs.push(`${ou} : une action ou un raccourci, pas les deux`);
@@ -267,14 +285,12 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     note: texte(o.note) ? o.note : undefined,
     ...(maintien === undefined ? {} : { maintien_ms: maintien }),
     ...(raccourci === undefined ? {} : { raccourci }),
+    ...(touche === undefined ? {} : { touche }),
     ...(champ === undefined ? {} : { champ }),
     ...(vue === undefined ? {} : { vue }),
     ...(o.large === true ? { large: true } : {}),
   };
 }
-
-/** Un nom d'action raisonnable, comme le pont l'exige à l'envoi. */
-const NOM_ACTION = /^[A-Za-z0-9_.-]{1,128}$/;
 
 function validerGroupesActions(brut: unknown, ou: string, erreurs: string[], avert: string[]): GroupeActions[] {
   if (brut === undefined) return [];

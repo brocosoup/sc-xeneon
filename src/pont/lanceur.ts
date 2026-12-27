@@ -1,9 +1,10 @@
 // La fenêtre de lancement (#50) : choisir le rôle et régler l'adresse du pont sans éditer
 // config.local.json à la main. Ici, tout ce qui ne dépend pas d'Electron : lire et écrire
-// `reseau` et `distant`, retenir le dernier rôle, la page du formulaire et sa lecture.
+// `reseau`, `distant`, le dossier du jeu et la passphrase (#80), retenir le dernier rôle, la
+// page du formulaire et sa lecture.
 //
-// Le jeton n'est jamais rendu dans la page ni cité dans un message : la page dit seulement
-// s'il y en a un. La passphrase du jeu n'entre pas ici.
+// Ni un jeton ni la passphrase ne sont rendus dans la page ou cités dans un message : la page
+// dit seulement s'il y en a un, et d'où vient la passphrase.
 //
 // La page n'a ni JavaScript ni accès à Node : elle soumet un formulaire vers une adresse
 // qui n'existe pas, que la coquille intercepte avant toute requête (will-navigate).
@@ -11,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { estIPv4Privee, PORT_RESEAU, verifierJeton } from '../commun/reseau';
+import { ATTRIBUTS_LIVE, DOSSIER_LIVE, dossierDuJeu, lirePassphraseJeu, PASSPHRASE_MAX, trouverAttributs, verifierPassphrase } from './config';
 import { nouveauJeton } from './serveur-interface';
 
 export type Role = 'local' | 'pont' | 'distant';
@@ -103,7 +105,27 @@ export function retenirRole(dossier: string, role: Role): void {
   }
 }
 
-/** Ce que la page montre. Les jetons n'y sont que des booléens. */
+export type SourcePasscode = 'environnement' | 'enregistre' | 'jeu' | 'aucun';
+
+/** Le chemin enregistré, ou '' pour celui par défaut. */
+const attributsEnregistres = (local: Local): string => {
+  const a = objet(local.jeu).attributs;
+  return typeof a === 'string' ? a.trim() : '';
+};
+
+/** D'où viendra la passphrase, dans l'ordre de chargerConfig. */
+function sourcePasscode(local: Local, attributsDefaut: string, env: NodeJS.ProcessEnv): SourcePasscode {
+  if (env.SC_TELEMETRY_PASSPHRASE?.trim()) return 'environnement';
+  if (typeof local.passphrase === 'string' && local.passphrase.trim()) return 'enregistre';
+  return lirePassphraseJeu(attributsEnregistres(local) || attributsDefaut) ? 'jeu' : 'aucun';
+}
+
+/** Ce qui peut revenir dans « Game folder » après un refus : un chemin, jamais un passcode collé là par erreur. */
+export function dossierAffichable(dossier: string): string {
+  return /^[A-Za-z]:[\\/]/.test(dossier) ? dossier : '';
+}
+
+/** Ce que la page montre. Les jetons et la passphrase n'y sont que par leur présence. */
 export interface Vue {
   role: Role;
   /** Les adresses de LAN de cette machine, pour « Listen on ». */
@@ -112,15 +134,29 @@ export interface Vue {
   jetonPont: boolean;
   hote: string;
   jetonDistant: boolean;
+  /** Le dossier du jeu enregistré ; '' : celui par défaut. */
+  dossier: string;
+  passcode: SourcePasscode;
   message?: { texte: string; erreur: boolean };
+  /** Un test est en cours : le formulaire est figé, sa page va être remplacée. */
+  occupe?: boolean;
+}
+
+/** Ce que le joueur avait saisi, à remettre dans la page. */
+export interface Saisie {
+  ecoute?: string;
+  hote?: string;
+  dossier?: string;
 }
 
 export function construireVue(
   fichier: string,
   adresses: string[],
   role: Role,
-  saisie: { ecoute?: string; hote?: string } = {},
+  saisie: Saisie = {},
   message?: Vue['message'],
+  attributsDefaut = ATTRIBUTS_LIVE,
+  env: NodeJS.ProcessEnv = process.env,
 ): Vue {
   const lu = lireLocal(fichier);
   const local = 'local' in lu ? lu.local : {};
@@ -135,9 +171,20 @@ export function construireVue(
     jetonPont: jetonValide(reseau.jeton),
     hote: saisie.hote !== undefined ? saisieAffichable(saisie.hote) : typeof distant.hote === 'string' && estIPv4Privee(distant.hote) ? distant.hote : '',
     jetonDistant: jetonValide(distant.jeton),
+    // Une saisie qui ne se réaffiche pas laisse la place au dossier enregistré : un champ vide
+    // le retirerait au geste suivant.
+    dossier: dossierAffichable(saisie.dossier ?? '') || dossierDuJeu(attributsEnregistres(local)),
+    passcode: sourcePasscode(local, attributsDefaut, env),
     message: message ?? ('erreur' in lu ? { texte: lu.erreur, erreur: true } : undefined),
   };
 }
+
+const PASSCODE: Record<SourcePasscode, string> = {
+  environnement: 'set by SC_TELEMETRY_PASSPHRASE',
+  enregistre: 'saved here',
+  jeu: "found in the game's files",
+  aucun: 'not found: set the folder, or paste it',
+};
 
 const echapper = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -162,11 +209,18 @@ button{padding:6px 12px;background:#1c2027;color:#e8eaed;border:1px solid #2c313
 button:hover{border-color:#f08c20}
 button.principal{display:block;margin:18px auto 0;padding:9px 44px;background:#f08c20;border-color:#f08c20;color:#0b0d10;font-weight:700;letter-spacing:.06em}
 button.cache{position:absolute;left:-9999px}
+fieldset{margin:18px 0 0;padding:10px 0 0;border:0;border-top:1px solid #2c3138}
+fieldset .titre{font-weight:600}
+fieldset .champs{margin-left:0}
+.ligne input{flex:1;min-width:0}
+.ligne button{white-space:nowrap}
+form[inert] button,form[inert] input,form[inert] select{opacity:.5}
+.absent{color:#f0a060}
 .message{margin:14px 0 0;padding:8px 10px;border-radius:6px;background:#15181d;color:#9ad29a}
 .message.erreur{color:#f0a060}
 </style>
 <h1>sc-xeneon</h1>
-<form method="get" action="${ORIGINE_LANCEUR}/go">
+<form method="get" action="${ORIGINE_LANCEUR}/go"${v.occupe ? ' inert' : ''}>
 <button class="cache" name="geste" value="demarrer" tabindex="-1">Start</button>
 <label class="role"><input type="radio" name="role" value="local"${coche('local')}>This PC <small>game and screen here</small></label>
 <label class="role"><input type="radio" name="role" value="pont"${coche('pont')}>Game PC bridge <small>phone, OBS, other PC</small></label>
@@ -179,17 +233,31 @@ button.cache{position:absolute;left:-9999px}
 <span>Bridge IP</span><input type="text" name="hote" value="${echapper(v.hote)}" placeholder="192.168.1.61, or the copied URL" autocomplete="off" spellcheck="false">
 <span>Token</span><input type="password" name="jeton" placeholder="${v.jetonDistant ? 'saved — leave empty to keep it' : 'paste it, or paste the URL above'}" autocomplete="off">
 </div>
+<fieldset>
+<span class="titre">Game on this PC</span>
+<div class="champs">
+<span>Folder</span><span class="ligne"><input type="text" name="dossier" value="${echapper(v.dossier)}" placeholder="${echapper(DOSSIER_LIVE)}" autocomplete="off" spellcheck="false"><button name="geste" value="parcourir">Browse…</button></span>
+<span>Passcode</span><span class="ligne"><input type="password" name="passcode" maxlength="${PASSPHRASE_MAX}" placeholder="${v.passcode === 'aucun' ? 'paste it from the game options' : 'leave empty to keep it'}" autocomplete="off">${v.passcode === 'enregistre' ? '<button name="geste" value="oublier">Forget</button>' : ''}</span>
+<span></span><span class="ligne"><span class="${v.passcode === 'aucun' ? 'absent' : 'doux'}" style="flex:1">${PASSCODE[v.passcode]}</span><button name="geste" value="tester">Test connection</button></span>
+</div>
+</fieldset>
 ${message}
 <button class="principal" name="geste" value="demarrer">Start</button>
 </form>`;
 }
 
+const GESTES = ['demarrer', 'nouveau', 'copier', 'parcourir', 'oublier', 'tester'] as const;
+
 export interface Demande {
-  geste: 'demarrer' | 'nouveau' | 'copier';
+  geste: (typeof GESTES)[number];
   role: Role;
   ecoute: string;
   hote: string;
   jeton: string;
+  /** Le dossier du jeu tel que saisi ; '' : celui par défaut. */
+  dossier: string;
+  /** La passphrase saisie ; '' : garder celle qu'on a. */
+  passcode: string;
 }
 
 /** La soumission du formulaire, ou `undefined` pour toute autre adresse. */
@@ -202,15 +270,17 @@ export function lireDemande(url: string): Demande | undefined {
   }
   if (u.origin !== ORIGINE_LANCEUR) return undefined;
   const p = u.searchParams;
-  const geste = p.get('geste');
+  const geste = GESTES.find((g) => g === p.get('geste'));
   const role = p.get('role');
-  if (geste !== 'demarrer' && geste !== 'nouveau' && geste !== 'copier') return undefined;
+  if (!geste) return undefined;
   return {
     geste,
     role: ROLES.includes(role as Role) ? (role as Role) : 'local',
     ecoute: p.get('ecoute') ?? '',
     hote: (p.get('hote') ?? '').trim(),
     jeton: (p.get('jeton') ?? '').trim(),
+    dossier: (p.get('dossier') ?? '').trim().replace(/^"(.*)"$/, '$1'),
+    passcode: (p.get('passcode') ?? '').trim(),
   };
 }
 
@@ -229,18 +299,54 @@ export function lireCollage(texte: string): { hote: string; jeton?: string } {
 }
 
 export type Resultat =
-  | { ok: true; info: string; saisie: { ecoute?: string; hote?: string }; lancer?: Role; lien?: string }
+  | { ok: true; info: string; saisie: Saisie; lancer?: Role; lien?: string; tester?: true }
   | { ok: false; erreur: string };
 
+/** Un refus vide le champ de la passphrase, qui ne se réaffiche jamais : le dire. */
+const nonEnregistre = (d: Demande): string => (d.passcode ? ' The passcode was not saved: paste it again.' : '');
+
 /**
- * Applique une demande à config.local.json : seules les clés `reseau` et `distant` changent.
+ * Le dossier du jeu et la passphrase saisis, posés dans `jeu.attributs` et `passphrase` (#80).
+ * Un champ inchangé n'écrit rien. Les refus ne citent jamais la passphrase.
+ */
+function reglerJeu(d: Demande, local: Local): { local: Local; change: boolean } | { erreur: string } {
+  const suite: Local = { ...local };
+  let change = false;
+  if (d.geste !== 'oublier' && d.passcode && verifierPassphrase(d.passcode)) return { erreur: `Passcode: up to ${PASSPHRASE_MAX} characters, without accents.` };
+  const ancien = attributsEnregistres(local);
+  if (d.dossier !== dossierDuJeu(ancien)) {
+    const { attributs: _, ...jeu } = objet(local.jeu);
+    if (d.dossier) {
+      const attributs = trouverAttributs(d.dossier);
+      if (!attributs) return { erreur: 'Folder: no game settings there. Pick the LIVE folder of StarCitizen, and start the game once.' + nonEnregistre(d) };
+      suite.jeu = { ...jeu, attributs };
+    } else if (Object.keys(jeu).length) suite.jeu = jeu;
+    else delete suite.jeu;
+    change = true;
+  }
+  if (d.geste === 'oublier') {
+    delete suite.passphrase;
+    change = true;
+  } else if (d.passcode && d.passcode !== local.passphrase) {
+    suite.passphrase = d.passcode;
+    change = true;
+  }
+  return { local: suite, change };
+}
+
+/**
+ * Applique une demande à config.local.json : seules les clés `reseau`, `distant`, `passphrase`
+ * et `jeu.attributs` changent. « Remote screen » ne touche pas aux deux dernières : le jeu est ailleurs.
  * `lien` (Copy URL) porte le jeton : il va au presse-papiers, jamais dans la page ni au journal.
  */
 export function appliquer(d: Demande, fichier: string, adresses: readonly string[], tirer: () => string = nouveauJeton): Resultat {
-  if (d.geste === 'demarrer' && d.role === 'local') return { ok: true, info: '', saisie: {}, lancer: 'local' };
   const lu = lireLocal(fichier);
-  if ('erreur' in lu) return { ok: false, erreur: lu.erreur };
-  const local = lu.local;
+  if ('erreur' in lu) {
+    // Rien de saisi : ce PC se lance quand même, le fichier reste comme il est.
+    if (d.geste === 'demarrer' && d.role === 'local' && !d.dossier && !d.passcode) return { ok: true, info: '', saisie: {}, lancer: 'local' };
+    return { ok: false, erreur: lu.erreur };
+  }
+  let local = lu.local;
 
   if (d.geste === 'demarrer' && d.role === 'distant') {
     const colle = lireCollage(d.hote);
@@ -251,8 +357,22 @@ export function appliquer(d: Demande, fichier: string, adresses: readonly string
     return { ok: true, info: '', saisie: { hote: colle.hote }, lancer: 'distant' };
   }
 
+  // Le jeu est sur ce PC : son dossier et sa passphrase s'enregistrent avec tous les autres gestes.
+  const jeu = reglerJeu(d, local);
+  if ('erreur' in jeu) return { ok: false, erreur: jeu.erreur };
+  local = jeu.local;
+  const reglage = d.geste === 'parcourir' || d.geste === 'oublier' || d.geste === 'tester';
+  if (reglage || d.role === 'local') {
+    if (jeu.change && (reglage || d.geste === 'demarrer')) ecrireLocal(fichier, local);
+    const saisie = { ecoute: d.ecoute, hote: d.hote };
+    if (d.geste === 'demarrer') return { ok: true, info: '', saisie, lancer: 'local' };
+    if (d.geste === 'tester') return { ok: true, info: 'Testing the connection…', saisie, tester: true };
+    if (d.geste === 'oublier') return { ok: true, info: 'Saved passcode removed.', saisie };
+    if (d.geste === 'parcourir') return { ok: true, info: 'Game folder saved.', saisie };
+  }
+
   // Le pont : Start, New et Copy URL posent tous `reseau`, avec un jeton fixe.
-  if (!adresses.includes(d.ecoute) || !estIPv4Privee(d.ecoute)) return { ok: false, erreur: 'Listen on: pick the LAN address of this PC.' };
+  if (!adresses.includes(d.ecoute) || !estIPv4Privee(d.ecoute)) return { ok: false, erreur: 'Listen on: pick the LAN address of this PC.' + nonEnregistre(d) };
   const ancien = objet(local.reseau).jeton;
   const jeton = d.geste !== 'nouveau' && jetonValide(ancien) ? ancien : tirer();
   ecrireLocal(fichier, { ...local, reseau: { ecoute: d.ecoute, jeton } });

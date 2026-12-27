@@ -38,7 +38,8 @@ import { lireArguments } from '../pont/arguments';
 import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, screen, session, shell, Tray, type Display } from 'electron';
 import { lancerPont, type PontLance } from '../pont/lancement';
 import { adressesLan, chargerConfig, dossierLocal, fichierLocal, type ConfigPont } from '../pont/config';
-import { appliquer, argumentsRelance, construireVue, dernierRole, htmlLanceur, lireDemande, retenirRole, veutLanceur, type Role, type Vue } from '../pont/lanceur';
+import { appliquer, argumentsRelance, construireVue, dernierRole, dossierAffichable, htmlLanceur, lireDemande, retenirRole, veutLanceur, type Demande, type Role, type Vue } from '../pont/lanceur';
+import { essayerConnexion } from '../pont/essai';
 import { PORT_RESEAU } from '../commun/reseau';
 import { estDemandeQuitter } from '../commun/quitter';
 import { miseAJourDepuis, URL_DERNIERE_RELEASE } from '../commun/maj';
@@ -338,8 +339,8 @@ function ouvrirLanceur(): void {
   const dossier = dossierLocal();
   const fichier = fichierLocal();
   const f = new BrowserWindow({
-    width: 470,
-    height: 430,
+    width: 520,
+    height: 680,
     useContentSize: true,
     resizable: false,
     maximizable: false,
@@ -355,10 +356,16 @@ function ouvrirLanceur(): void {
   if (app.isPackaged || banc) f.webContents.once('did-finish-load', () => void prevenirMiseAJour(f, banc));
   const montrer = (vue: Vue) => void f.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlLanceur(vue))}`);
   f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  f.webContents.on('will-navigate', (e, url) => {
-    e.preventDefault();
-    const demande = lireDemande(url);
-    if (!demande) return;
+  const traiter = async (demande: Demande): Promise<void> => {
+    if (demande.geste === 'parcourir') {
+      const { canceled, filePaths } = await dialog.showOpenDialog(f, {
+        title: 'Star Citizen folder (LIVE)',
+        defaultPath: dossierAffichable(demande.dossier) || undefined,
+        properties: ['openDirectory'],
+      });
+      if (canceled || !filePaths[0] || f.isDestroyed()) return;
+      demande = { ...demande, dossier: filePaths[0] };
+    }
     const adresses = adressesLan();
     let r: ReturnType<typeof appliquer>;
     try {
@@ -366,14 +373,33 @@ function ouvrirLanceur(): void {
     } catch {
       r = { ok: false, erreur: 'The settings file cannot be written.' };
     }
-    if (!r.ok) return montrer(construireVue(fichier, adresses, demande.role, { ecoute: demande.ecoute, hote: demande.hote }, { texte: r.erreur, erreur: true }));
+    if (!r.ok) return montrer(construireVue(fichier, adresses, demande.role, { ecoute: demande.ecoute, hote: demande.hote, dossier: demande.dossier }, { texte: r.erreur, erreur: true }));
     if (r.lien) clipboard.writeText(r.lien);
     if (r.lancer) {
       retenirRole(dossier, r.lancer);
       console.log(`lanceur : rôle ${r.lancer}`);
       return relancer(r.lancer);
     }
-    montrer(construireVue(fichier, adresses, demande.role, r.saisie, { texte: r.info, erreur: false }));
+    const vue = construireVue(fichier, adresses, demande.role, r.saisie, { texte: r.info, erreur: false });
+    // Figé pendant le test : sa réponse recharge la page, et rien de saisi entre-temps ne se perd.
+    montrer({ ...vue, occupe: r.tester });
+    if (!r.tester) return;
+    let essai = { ok: false, texte: 'The settings file has an invalid value: fix it or delete it.' };
+    let config: ConfigPont | undefined;
+    try {
+      config = chargerConfig();
+    } catch {
+      // Le message de chargerConfig est pour la console ; il ne va pas à l'écran.
+    }
+    if (config) essai = await essayerConnexion(config).catch(() => ({ ok: false, texte: 'The test itself failed. Reinstall sc-xeneon if it happens again.' }));
+    console.log(`lanceur : test de connexion ${essai.ok ? 'réussi' : 'échoué'}`);
+    if (f.isDestroyed()) return;
+    montrer(construireVue(fichier, adresses, demande.role, r.saisie, { texte: essai.texte, erreur: !essai.ok }));
+  };
+  f.webContents.on('will-navigate', (e, url) => {
+    e.preventDefault();
+    const demande = lireDemande(url);
+    if (demande) void traiter(demande);
   });
   f.on('closed', () => (fenetreLanceur = undefined));
   montrer(construireVue(fichier, adressesLan(), dernierRole(dossier)));

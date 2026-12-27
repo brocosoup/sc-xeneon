@@ -123,12 +123,31 @@
       "titre": "Power",
       "couleur": "ambre",
       "boutons": [
-        { "libelle": "Power", "icone": "puissance", "large": true, "action": "v_power_toggle", "champ": "alimentation", "voyant": { "chemin": "vehicle.state.power.powerplants", "type": "booleen" } },
-        { "libelle": "Engines", "icone": "moteur", "large": true, "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" } },
-        { "libelle": "Shields", "icone": "bouclier", "large": true, "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" } },
-        { "libelle": "Weapons", "icone": "arme", "large": true, "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" } }
+        { "libelle": "Power", "icone": "puissance", "large": true, "action": "v_power_toggle", "champ": "alimentation", "voyant": { "chemin": "vehicle.state.power.powerplants", "type": "booleen" },
+          "plus": { "libelle": "More", "icone": "reglages", "action": null, "volet": "puissance" } },
+        { "libelle": "Engines", "icone": "moteur", "large": true, "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" },
+          "moins": { "libelle": "Engines −", "icone": "moins", "action": null, "raccourci": "lalt+f6", "touche": "v_engineering_assignment_engine_decrease" }, "plus": { "libelle": "Engines +", "icone": "plus", "action": null, "raccourci": "f6", "touche": "v_engineering_assignment_engine_increase" } },
+        { "libelle": "Shields", "icone": "bouclier", "large": true, "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" },
+          "moins": { "libelle": "Shields −", "icone": "moins", "action": null, "raccourci": "lalt+f7", "touche": "v_engineering_assignment_shields_decrease" }, "plus": { "libelle": "Shields +", "icone": "plus", "action": null, "raccourci": "f7", "touche": "v_engineering_assignment_shields_increase" } },
+        { "libelle": "Weapons", "icone": "arme", "large": true, "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" },
+          "moins": { "libelle": "Weapons −", "icone": "moins", "action": null, "raccourci": "lalt+f5", "touche": "v_engineering_assignment_weapons_decrease" }, "plus": { "libelle": "Weapons +", "icone": "plus", "action": null, "raccourci": "f5", "touche": "v_engineering_assignment_weapons_increase" } }
       ]
     }
+  },
+  "volets": {
+    "$lisezmoi": "Pages ouvertes en maintenant un bouton « volet » (#86). Touches par défaut de defaultProfile.xml : F5 à F8, F9 et F10 ; Coolers n'en a pas, le joueur la choisit dans « Keys ». Survie, radar et gravité : ni action ni touche dans le jeu, l'état seul.",
+    "puissance": { "titre": "Power systems", "couleur": "ambre", "boutons": [
+      { "libelle": "Power", "icone": "puissance", "large": true, "action": "v_power_toggle", "champ": "alimentation", "voyant": { "chemin": "vehicle.state.power.powerplants", "type": "booleen" }, "moins": { "libelle": "Power −", "icone": "moins", "action": null, "raccourci": "f9", "touche": "v_power_throttle_down" }, "plus": { "libelle": "Power +", "icone": "plus", "action": null, "raccourci": "f10", "touche": "v_power_throttle_up" } },
+      { "libelle": "Engines", "icone": "moteur", "large": true, "action": "v_power_toggle_thrusters", "voyant": { "chemin": "vehicle.state.power.engines", "type": "booleen" }, "moins": { "libelle": "Engines −", "icone": "moins", "action": null, "raccourci": "lalt+f6", "touche": "v_engineering_assignment_engine_decrease" }, "plus": { "libelle": "Engines +", "icone": "plus", "action": null, "raccourci": "f6", "touche": "v_engineering_assignment_engine_increase" } },
+      { "libelle": "Shields", "icone": "bouclier", "large": true, "action": "v_power_toggle_shields", "champ": "boucliers", "voyant": { "chemin": "vehicle.state.power.shield_generators", "type": "booleen" }, "moins": { "libelle": "Shields −", "icone": "moins", "action": null, "raccourci": "lalt+f7", "touche": "v_engineering_assignment_shields_decrease" }, "plus": { "libelle": "Shields +", "icone": "plus", "action": null, "raccourci": "f7", "touche": "v_engineering_assignment_shields_increase" } },
+      { "libelle": "Weapons", "icone": "arme", "large": true, "action": "v_power_toggle_weapons", "champ": "armes_pretes", "voyant": { "chemin": "vehicle.state.power.weapons", "type": "booleen" }, "moins": { "libelle": "Weapons −", "icone": "moins", "action": null, "raccourci": "lalt+f5", "touche": "v_engineering_assignment_weapons_decrease" }, "plus": { "libelle": "Weapons +", "icone": "plus", "action": null, "raccourci": "f5", "touche": "v_engineering_assignment_weapons_increase" } },
+      { "libelle": "Coolers", "icone": "puissance", "large": true, "action": null, "champ": "pwr_refroidissement", "moins": { "libelle": "Coolers −", "icone": "moins", "action": null, "raccourci": "", "touche": "v_cooler_throttle_down" }, "plus": { "libelle": "Coolers +", "icone": "plus", "action": null, "raccourci": "", "touche": "v_cooler_throttle_up" } },
+      { "libelle": "Reset", "icone": "rejouer", "action": null, "raccourci": "f8", "touche": "v_engineering_assignment_reset", "large": true },
+      { "libelle": "Powerplants", "icone": "puissance", "large": true, "action": null, "champ": "pwr_centrales" },
+      { "libelle": "Life support", "icone": "atmosphere", "large": true, "action": null, "champ": "pwr_vie" },
+      { "libelle": "Radar", "icone": "scan", "large": true, "action": null, "champ": "pwr_capteurs" },
+      { "libelle": "Gravity", "icone": "gravite", "large": true, "action": null, "champ": "pwr_gravite" }
+    ] }
   },
   "modes": {
     "a_pied": {

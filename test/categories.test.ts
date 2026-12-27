@@ -386,6 +386,7 @@ describe('config/boutons.json : tableau et catégories', () => {
 describe('actions du jeu rangées par page', () => {
   const config: ConfigBoutons = {
     categorieInconnue: 'vol',
+    volets: {},
     modes: Object.fromEntries(
       MODES.map((m) => [m, { titre: m, colonne: [], disposition: 'grille', infos: [], groupesActions: [], categories: m === 'vol' ? ['spaceship_power', 'spaceship_movement'] : m === 'minage' ? ['spaceship_weapons'] : [] }]),
     ) as unknown as ConfigBoutons['modes'],

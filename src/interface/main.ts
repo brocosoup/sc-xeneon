@@ -6,12 +6,14 @@
 import {
   ACTIONS_A_CONFIRMER,
   actionsDeLaPage,
+  avecCotes,
   CONFIRMATION_MS,
   MODES,
   tousLesBoutons,
   type Bouton,
   type ConfigBoutons,
   type Emplacement,
+  type Groupe,
   type Section,
   type Tuile,
   type PageMode,
@@ -21,7 +23,7 @@ import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, estLarge, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
 import { groupeMontre, type EtatVoyant } from '../commun/voyants';
-import { MAINTIEN_QUITTER_MS, MAINTIEN_REGLAGES_MS, urlDemande } from '../commun/quitter';
+import { MAINTIEN_QUITTER_MS, MAINTIEN_REGLAGES_MS, MAINTIEN_VOLET_MS, urlDemande } from '../commun/quitter';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
 import { choisirScene, grilleActions, type Scene } from './forme';
@@ -67,6 +69,8 @@ const etat = {
   /** Page « Keys » (#84) : la touche en cours de choix, null pour la liste. */
   saisie: null as SaisieTouche | null,
   touchesModifiables: false,
+  /** La page de `volets` ouverte par-dessus les boutons (#86). */
+  volet: null as string | null,
   /** Catégorie affichée par la liste « Actions », par page de mode, et sa page. */
   categorie: {} as Partial<Record<Mode, string>>,
   pageCategorie: 0,
@@ -151,6 +155,13 @@ function htmlBouton(id: string, b: Bouton, classes: string, style = ''): string 
   return `<button class="btn ${classes} avec-mesure${instrument ? ' instrument' : ''}" data-id="${id}" data-champ="${echapper(b.champ)}" style="${style}">${tete}${htmlMesure(b.champ)}<span class="legende"></span></button>`;
 }
 
+/** Une carte et ses côtés (#86) : « − », la carte, « + », sur la place de la carte. */
+function htmlCarte(id: string, b: Bouton): string {
+  if (!b.moins && !b.plus) return htmlBouton(id, b, b.large ? 'large' : '');
+  const cote = (c: 'moins' | 'plus') => (b[c] ? htmlBouton(`${id}/${c}`, b[c], `cote${b[c].volet ? ' ouvre' : ''}`) : '');
+  return `<div class="carte-reglee">${cote('moins')}${htmlBouton(id, b, 'reglee')}${cote('plus')}</div>`;
+}
+
 /** Écrit une lecture dans un bloc de htmlMesure : texte, unité, niveau, jauge pleine ou repère. */
 function majMesure(el: HTMLElement, a: { texte: string; unite: string; niveau: string; barre?: number; repere?: boolean; clignote?: boolean; detail?: string }): void {
   const b = el.querySelector('.mesure .valeur b');
@@ -188,6 +199,8 @@ function construireRail(): void {
   ).join('');
   rail.querySelectorAll<HTMLButtonElement>('.mode').forEach((el) => {
     el.addEventListener('pointerdown', () => {
+      etat.volet = null;
+      construireCote();
       etat.force = basculerForcage(etat.force, el.dataset.mode as Mode);
       rendre();
     });
@@ -290,7 +303,7 @@ function construireGrille(page: PageMode, mode: Mode): string {
     .map(
       (g, i) =>
         `<section class="groupe" data-groupe="${i}"${g.couleur ? ` data-couleur="${g.couleur}"` : ''}><h2>${echapper(g.titre)}</h2><div class="grille">${g.boutons
-          .map((bt, j) => htmlBouton(`${mode}/g${i}/${j}`, bt, bt.large ? 'large' : ''))
+          .map((bt, j) => htmlCarte(`${mode}/g${i}/${j}`, bt))
           .join('')}</div></section>`,
     )
     .join('');
@@ -320,7 +333,7 @@ function construirePage(mode: Mode): void {
   const tous: Array<[string, Bouton]> = [
     ...page.colonne.map((b, i) => [`${mode}/colonne/${i}`, b] as [string, Bouton]),
     ...Object.entries(page.emplacements ?? {}).map(([k, b]) => [`${mode}/${k}`, b!] as [string, Bouton]),
-    ...(page.groupes ?? []).flatMap((g, i) => g.boutons.map((b, j) => [`${mode}/g${i}/${j}`, b] as [string, Bouton])),
+    ...(page.groupes ?? []).flatMap((g, i) => g.boutons.flatMap((b, j) => avecCotes(`${mode}/g${i}/${j}`, b).map((x) => [x.id, x.bouton] as [string, Bouton]))),
   ];
   for (const [id, bouton] of tous) {
     const elements = [...scene.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)];
@@ -364,6 +377,7 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
     ouvrirVue(bouton.vue);
     return;
   }
+  if (bouton.volet) return tenirVolet(id, bouton.volet, el, e);
   // Un raccourci clavier : une combinaison par appui, sans maintien ni confirmation. Le
   // pont lit les touches dans boutons.json d'après l'identifiant du bouton.
   if (bouton.raccourci && !centre) {
@@ -419,6 +433,32 @@ function appuyer(id: string, bouton: Bouton, el: Element, e: PointerEvent): void
   appuisEnCours.set(e.pointerId, detacher);
   window.addEventListener('pointerup', finir);
   window.addEventListener('pointercancel', finir);
+}
+
+/** Maintenu, un bouton « volet » ouvre sa page (#86) ; relâché avant, il dit quoi faire. */
+function tenirVolet(id: string, volet: string, el: Element, e: PointerEvent): void {
+  const fin = () => {
+    clearTimeout(minuterie);
+    window.removeEventListener('pointerup', relacher);
+    window.removeEventListener('pointercancel', relacher);
+    appuisEnCours.delete(e.pointerId);
+    el.classList.remove('maintien');
+  };
+  const relacher = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    fin();
+    signaler(id, 'Hold');
+  };
+  const minuterie = setTimeout(() => {
+    fin();
+    etat.vue = 'tableau';
+    etat.volet = volet;
+    construireCote();
+  }, MAINTIEN_VOLET_MS);
+  el.classList.add('maintien');
+  appuisEnCours.set(e.pointerId, fin);
+  window.addEventListener('pointerup', relacher);
+  window.addEventListener('pointercancel', relacher);
 }
 
 /** Appuis maintenus en cours, par pointeur : de quoi les abandonner sans rien envoyer. */
@@ -717,6 +757,7 @@ function construireCote(): void {
   const mode = modeAffiche_;
   oublier('tuile/');
   oublier('toutes/');
+  oublier('volet/');
   const journal = $<HTMLElement>('#journal');
   const infos = $<HTMLElement>('#infos');
   const toutes = $<HTMLElement>('#toutes');
@@ -724,11 +765,13 @@ function construireCote(): void {
   document.querySelectorAll<HTMLElement>('#vues .onglet').forEach((el) => el.classList.toggle('actif', el.dataset.vue === vue));
   journal.hidden = vue !== 'journal';
   infos.hidden = vue === 'journal';
+  const volet = etat.volet ? etat.boutons?.volets[etat.volet] : undefined;
   // Les actions prennent la place des boutons de la page seulement quand il y en a à montrer :
   // jeu fermé, la liste est inconnue, et masquer la page laissait l'écran vide (#32). Le calque
   // des actions reste alors caché : vide mais posé sur la page, il avalait ses appuis (#32).
-  const actionsMontrees = (vue === 'actions' && etat.actions.liste !== null) || (vue === 'touches' && etat.boutons !== null);
+  const actionsMontrees = (vue === 'actions' && etat.actions.liste !== null) || (vue === 'touches' && etat.boutons !== null) || (vue === 'tableau' && volet !== undefined);
   toutes.hidden = !actionsMontrees;
+  toutes.classList.toggle('volet', vue === 'tableau' && volet !== undefined);
   $<HTMLElement>('#centre').classList.toggle('masque', actionsMontrees);
 
   const sections = sectionsDe(mode);
@@ -746,6 +789,7 @@ function construireCote(): void {
   } else if (vue === 'touches') {
     construireTouches();
   } else if (vue === 'tableau') {
+    if (volet) construireVolet(etat.volet!, volet);
     infos.innerHTML = `<div class="tableau">${sections
       .map((s, i) => {
         // Une section vide (ses champs inconnus ignorés) ne compte pas dans la hauteur : elle ne se dessine pas.
@@ -789,6 +833,26 @@ function toucherTuile(champ: string, trace: boolean): void {
     etat.fenetres.set(champ, FENETRES_TRACE_S[(i + 1) % FENETRES_TRACE_S.length]!);
   }
   majInfos();
+}
+
+/** Une page de `volets` (#86), à la place des boutons ; le tableau reste à droite. */
+function construireVolet(nom: string, v: Groupe): void {
+  const toutes = $<HTMLElement>('#toutes');
+  toutes.innerHTML = `<section class="groupe"${v.couleur ? ` data-couleur="${v.couleur}"` : ''}><h2>${echapper(v.titre)}<span class="pages"><button class="retour">Back</button></span></h2><div class="grille">${v.boutons
+    .map((b, j) => htmlCarte(`volet/${nom}/${j}`, b))
+    .join('')}</div></section>`;
+  toutes.querySelector('.retour')!.addEventListener('pointerdown', () => {
+    etat.volet = null;
+    construireCote();
+  });
+  v.boutons.forEach((b, j) => {
+    for (const { id, bouton } of avecCotes(`volet/${nom}/${j}`, b)) {
+      const el = toutes.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (!el) continue;
+      affiches.set(id, { bouton, elements: [el] });
+      el.addEventListener('pointerdown', (e) => appuyer(id, bouton, el, e as PointerEvent));
+    }
+  });
 }
 
 /** La page « Keys » (#84) : la liste au centre, ou la grille des touches pour le bouton choisi. */
@@ -950,6 +1014,7 @@ $<HTMLElement>('#vues').addEventListener('pointerdown', (e) => {
 /** Un second appui sur la vue ouverte rend le tableau. */
 function ouvrirVue(vue: 'journal' | 'actions' | 'touches'): void {
   etat.saisie = null;
+  etat.volet = null;
   etat.vue = etat.vue === vue ? 'tableau' : vue;
   construireCote();
 }

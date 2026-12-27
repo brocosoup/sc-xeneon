@@ -17,6 +17,8 @@ export type Disponibilite =
   | 'sans-touche'
   /** Ouvre une vue de l'appli (#30) : rien ne part au jeu, jamais grisé. */
   | 'vue'
+  /** Maintenu, ouvre une page de l'appli (#86) : rien ne part au jeu. */
+  | 'volet'
   /** L'action n'est pas dans la liste que le jeu a rendue. */
   | 'absente'
   /** Liste inconnue : jeu fermé ou pas encore lue. Le bouton n'est pas grisé pour autant. */
@@ -25,6 +27,7 @@ export type Disponibilite =
 export function disponibilite(b: Bouton, liste: ActionDisponible[] | null): Disponibilite {
   if (b.raccourci) return 'raccourci';
   if (b.touche) return 'sans-touche';
+  if (b.volet) return 'volet';
   if (b.vue) return 'vue';
   if (!b.action) return b.champ ? 'affichage' : 'sans-action';
   if (liste === null) return 'hors-ligne';
@@ -38,6 +41,7 @@ export const LEGENDES: Record<Disponibilite, string> = {
   raccourci: '',
   'sans-touche': 'set a key',
   vue: 'in app',
+  volet: 'hold',
   absente: 'unavailable',
   'hors-ligne': '',
 };

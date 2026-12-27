@@ -63,6 +63,11 @@ export interface Bouton {
    * l'appli, comme ses boutons Log et Actions, et n'envoie rien au jeu (#30).
    */
   vue?: VueBouton;
+  /** De part et d'autre d'une carte large (#86) : un cran de moins, un cran de plus. */
+  moins?: Bouton;
+  plus?: Bouton;
+  /** À la place d'une action : maintenu, ouvre cette page de `volets` (#86). Rien ne part au jeu. */
+  volet?: string;
   /** Dans un groupe : la carte prend les deux colonnes (#54), pour une commande qui doit se trouver sans chercher. */
   large?: boolean;
 }
@@ -188,6 +193,8 @@ export interface GroupeActions {
 export const PREFIXE_GROUPE = 'groupe:';
 
 export interface ConfigBoutons {
+  /** Des pages qu'un bouton maintenu ouvre par-dessus les autres (#86). */
+  volets: Record<string, Groupe>;
   modes: Record<Mode, PageMode>;
   /** La page qui reçoit une catégorie qu'aucune page ne nomme (version future du jeu). */
   categorieInconnue: Mode;
@@ -276,6 +283,19 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     else if (action !== null || raccourci !== undefined) erreurs.push(`${ou} : une vue de l'appli n'envoie rien au jeu, ni action ni raccourci`);
     else vue = o.vue as VueBouton;
   }
+  let volet: string | undefined;
+  if (o.volet !== undefined) {
+    if (!texte(o.volet)) erreurs.push(`${ou}.volet : nom d'une page de « volets » attendu`);
+    else if (action !== null || raccourci !== undefined || touche !== undefined || vue !== undefined) erreurs.push(`${ou} : un bouton qui ouvre un volet n'envoie rien au jeu`);
+    else volet = o.volet;
+  }
+  const cotes: { moins?: Bouton; plus?: Bouton } = {};
+  for (const c of ['moins', 'plus'] as const) {
+    if (o[c] === undefined) continue;
+    if (o.large !== true) erreurs.push(`${ou}.${c} : une carte « large » seulement`);
+    cotes[c] = validerBouton(o[c], `${ou}.${c}`, erreurs, avert);
+    if (cotes[c]?.moins || cotes[c]?.plus) erreurs.push(`${ou}.${c} : pas de bouton de côté sur un bouton de côté`);
+  }
   return {
     libelle: texte(o.libelle) ? o.libelle : '?',
     icone: texte(o.icone) ? o.icone : undefined,
@@ -288,6 +308,9 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     ...(touche === undefined ? {} : { touche }),
     ...(champ === undefined ? {} : { champ }),
     ...(vue === undefined ? {} : { vue }),
+    ...(volet === undefined ? {} : { volet }),
+    ...(cotes.moins ? { moins: cotes.moins } : {}),
+    ...(cotes.plus ? { plus: cotes.plus } : {}),
     ...(o.large === true ? { large: true } : {}),
   };
 }
@@ -460,8 +483,26 @@ export function validerBoutons(brut: unknown): ResultatValidation {
     if ((MODES as readonly unknown[]).includes(inconnue)) categorieInconnue = inconnue as Mode;
     else erreurs.push(`categorie_inconnue : un mode attendu (${MODES.join(', ')})`);
   }
+  const volets: Record<string, Groupe> = {};
+  for (const [nom, brutVolet] of Object.entries((racine as { volets?: Record<string, unknown> }).volets ?? {})) {
+    if (nom.startsWith('$')) continue;
+    const o = (typeof brutVolet === 'object' && brutVolet !== null ? brutVolet : {}) as Record<string, unknown>;
+    if (o.couleur !== undefined && !(COULEURS_GROUPE as readonly unknown[]).includes(o.couleur)) erreurs.push(`volets.${nom}.couleur : ${COULEURS_GROUPE.join(', ')} attendu`);
+    volets[nom] = {
+      titre: texte(o.titre) ? o.titre : nom,
+      ...((COULEURS_GROUPE as readonly unknown[]).includes(o.couleur) ? { couleur: o.couleur as CouleurGroupe } : {}),
+      boutons: (Array.isArray(o.boutons) ? o.boutons : [])
+        .map((b, j) => validerBouton(b, `volets.${nom}.boutons[${j}]`, erreurs, avert))
+        .filter((b): b is Bouton => !!b),
+    };
+  }
+  const config: ConfigBoutons = { modes, volets, categorieInconnue };
   if (erreurs.length) return { ok: false, erreurs };
-  return { ok: true, config: { modes, categorieInconnue }, avertissements: avert };
+  for (const { id, bouton } of tousLesBoutons(config)) {
+    if (bouton.volet && !Object.hasOwn(volets, bouton.volet)) erreurs.push(`${id}.volet : « ${bouton.volet} » absent de « volets »`);
+  }
+  if (erreurs.length) return { ok: false, erreurs };
+  return { ok: true, config, avertissements: avert };
 }
 
 /**
@@ -504,6 +545,15 @@ export function actionsDeGroupeAbsentes(c: ConfigBoutons, liste: readonly { acti
   return [...new Set(MODES.flatMap((m) => c.modes[m].groupesActions.flatMap((g) => g.actions)))].filter((n) => !connues.has(n));
 }
 
+/** Un bouton et ses côtés (#86), chacun avec son identifiant. */
+export function avecCotes(id: string, bouton: Bouton): Array<{ id: string; bouton: Bouton }> {
+  return [
+    { id, bouton },
+    ...(bouton.moins ? [{ id: `${id}/moins`, bouton: bouton.moins }] : []),
+    ...(bouton.plus ? [{ id: `${id}/plus`, bouton: bouton.plus }] : []),
+  ];
+}
+
 /** Tous les boutons d'une configuration, avec un identifiant stable pour les voyants. */
 export function tousLesBoutons(c: ConfigBoutons): Array<{ id: string; bouton: Bouton }> {
   const sortie: Array<{ id: string; bouton: Bouton }> = [];
@@ -511,7 +561,8 @@ export function tousLesBoutons(c: ConfigBoutons): Array<{ id: string; bouton: Bo
     const p = c.modes[m];
     p.colonne.forEach((b, i) => sortie.push({ id: `${m}/colonne/${i}`, bouton: b }));
     for (const [cle, b] of Object.entries(p.emplacements ?? {})) if (b) sortie.push({ id: `${m}/${cle}`, bouton: b });
-    p.groupes?.forEach((g, i) => g.boutons.forEach((b, j) => sortie.push({ id: `${m}/g${i}/${j}`, bouton: b })));
+    p.groupes?.forEach((g, i) => g.boutons.forEach((b, j) => sortie.push(...avecCotes(`${m}/g${i}/${j}`, b))));
   }
+  for (const [nom, v] of Object.entries(c.volets)) v.boutons.forEach((b, j) => sortie.push(...avecCotes(`volet/${nom}/${j}`, b)));
   return sortie;
 }

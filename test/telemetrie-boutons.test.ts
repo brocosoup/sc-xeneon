@@ -68,11 +68,13 @@ describe('instrument : un champ sans action', () => {
     if (!r.ok) throw new Error(r.erreurs.join('\n'));
     const instruments = tousLesBoutons(r.config).filter(({ bouton }) => disponibilite(bouton, []) === 'affichage');
     // Les pages livrées n'en ont plus : le cockpit dessiné les remplace, sur le vol (#52) puis
-    // sur le minage et la récupération (#58). Le format reste, pour un boutons.json modifié.
-    expect(instruments).toEqual([]);
+    // sur le minage et la récupération (#58). Restent les systèmes que le jeu ne laisse pas
+    // commander, dans la page « Power systems » (#86).
+    expect(instruments.filter(({ id }) => !id.startsWith('volet/'))).toEqual([]);
+    expect(instruments.map(({ bouton }) => bouton.champ)).toEqual(['pwr_refroidissement', 'pwr_centrales', 'pwr_vie', 'pwr_capteurs', 'pwr_gravite']);
     const avec = charger((b) => (b.modes.minage!.groupes = [{ boutons: [{ libelle: 'Hull', action: null, champ: 'coque' }] }]));
     if (!avec.ok) throw new Error(avec.erreurs.join('\n'));
-    const un = tousLesBoutons(avec.config).filter(({ bouton }) => disponibilite(bouton, []) === 'affichage');
+    const un = tousLesBoutons(avec.config).filter(({ id, bouton }) => !id.startsWith('volet/') && disponibilite(bouton, []) === 'affichage');
     expect(un.map(({ bouton }) => bouton.champ)).toEqual(['coque']);
   });
 });

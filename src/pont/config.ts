@@ -28,7 +28,38 @@ export function fichierLocal(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** Là où Star Citizen LIVE garde ses réglages, passphrase de télémétrie comprise (#36). */
-export const ATTRIBUTS_LIVE = 'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\user\\client\\0\\Profiles\\default\\attributes.xml';
+export const DOSSIER_LIVE = 'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE';
+/** Le fichier de réglages, sous le dossier d'une version du jeu (LIVE, PTU…). */
+const ATTRIBUTS_RELATIF = 'user\\client\\0\\Profiles\\default\\attributes.xml';
+export const ATTRIBUTS_LIVE = `${DOSSIER_LIVE}\\${ATTRIBUTS_RELATIF}`;
+
+/**
+ * Le fichier de réglages d'un dossier choisi au lanceur (#80) : celui de LIVE ou de PTU,
+ * celui de StarCitizen ou de Roberts Space Industries (LIVE y est pris), ou le fichier
+ * lui-même. `undefined` : il n'y est pas. Seuls les chemins à lettre de lecteur : un chemin
+ * réseau ferait présenter la session Windows à une autre machine.
+ */
+export function trouverAttributs(choisi: string): string | undefined {
+  if (!/^[A-Za-z]:[\\/]/.test(choisi)) return undefined;
+  const base = path.normalize(choisi);
+  const candidats = [
+    ...(path.basename(base).toLowerCase() === 'attributes.xml' ? [base] : []),
+    ...['', 'LIVE', 'StarCitizen\\LIVE'].map((d) => path.join(base, d, ATTRIBUTS_RELATIF)),
+  ];
+  return candidats.find((f) => {
+    try {
+      return fs.statSync(f).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** L'inverse, pour l'affichage : le dossier de la version, ou le chemin tel quel. */
+export function dossierDuJeu(attributs: string): string {
+  const fin = `\\${ATTRIBUTS_RELATIF}`;
+  return attributs.toLowerCase().endsWith(fin.toLowerCase()) ? attributs.slice(0, -fin.length) : attributs;
+}
 
 /** Limite de la doc du SDK : 128 caractères ASCII imprimables, sans espace aux bouts. */
 export const PASSPHRASE_MAX = 128;

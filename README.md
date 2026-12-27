@@ -52,7 +52,7 @@ Ne pas choisir **External** : le service n'est pas chiffré, et n'importe qui su
 
 ## Configurer la passphrase
 
-Rien à faire, le plus souvent : le pont la lit dans le jeu (#36). La passphrase n'est jamais envoyée à l'interface ni écrite dans un journal. Trois sources, la première trouvée l'emporte :
+Rien à faire, le plus souvent : le pont la lit dans le jeu (#36). Sinon, la fenêtre de lancement prend le dossier du jeu ou la passphrase, et teste la connexion (#80) : voir « L'installeur ». La passphrase n'est jamais envoyée à l'interface ni écrite dans un journal. Trois sources, la première trouvée l'emporte :
 
 1. Variable d'environnement (elle prime) :
    ```powershell
@@ -348,9 +348,15 @@ Rien ne démarre seul : on clique. L'exe n'embarque ni Node ni le dépôt.
 - **Game PC bridge** : « Listen on » liste les adresses de LAN de la machine. Le jeton est fixe, tiré au premier Start, jamais affiché : « Copy URL » met l'adresse complète de la page dans le presse-papiers, pour une source navigateur d'OBS ou pour l'autre PC ; « New » en tire un autre, et les anciennes adresses ne valent plus une fois le pont relancé.
 - **Remote screen** : l'adresse du pont et le jeton. Coller dans « Bridge IP » l'adresse copiée sur le PC du jeu remplit les deux. Un champ de jeton vide garde celui qui est enregistré.
 
-Elle n'écrit que `reseau` et `distant` dans `config.local.json`, garde le reste, refuse d'écraser un fichier illisible, et retient le dernier rôle dans `lanceur.json`, à côté. Start relance l'appli avec l'argument du rôle : les trois rôles démarrent comme en ligne de commande. Pendant qu'un rôle tourne, « Launcher… » dans le menu de l'icône de notification, ou le raccourci « sc-xeneon », rouvre la fenêtre ; Start arrête alors le rôle en cours pour lancer le nouveau. Hors de l'exe : `npm run app '--' --lanceur`.
+**Game on this PC** (#80), dans la même fenêtre, pour un jeu installé ailleurs ou une passphrase non trouvée :
 
-La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un formulaire que la coquille intercepte avant toute requête. Les règles du mode réseau y valent telles quelles : IPv4 privées seulement, jamais `0.0.0.0`, aucun jeton affiché ni journalisé. La passphrase du jeu n'y entre pas.
+- **Folder** : le dossier de `LIVE` (ou `PTU`), celui de `StarCitizen`, ou `attributes.xml` lui-même. Il est refusé si les réglages du jeu ne s'y trouvent pas. Vide : le chemin par défaut.
+- **Passcode** : la passphrase du jeu, à coller. Enregistrée, elle l'emporte sur celle des fichiers du jeu : après une régénération, coller la nouvelle, ou « Forget » pour revenir à celle du jeu. La ligne dessous dit si une passphrase est trouvée et d'où elle vient, jamais laquelle.
+- **Test connection** : enregistre les deux champs, appelle le jeu une fois et dit ce qui a répondu : connecté, passphrase refusée, rien n'écoute, aucune passphrase.
+
+Elle n'écrit que `reseau`, `distant`, `passphrase` et `jeu.attributs` dans `config.local.json`, garde le reste, refuse d'écraser un fichier illisible, et retient le dernier rôle dans `lanceur.json`, à côté. Start relance l'appli avec l'argument du rôle : les trois rôles démarrent comme en ligne de commande. Pendant qu'un rôle tourne, « Launcher… » dans le menu de l'icône de notification, ou le raccourci « sc-xeneon », rouvre la fenêtre ; Start arrête alors le rôle en cours pour lancer le nouveau. Hors de l'exe : `npm run app '--' --lanceur`.
+
+La page de cette fenêtre n'a ni JavaScript ni accès à Node : elle soumet un formulaire que la coquille intercepte avant toute requête. Les règles du mode réseau y valent telles quelles : IPv4 privées seulement, jamais `0.0.0.0`, aucun jeton affiché ni journalisé, la passphrase non plus.
 
 - **Configuration** : dans l'exe, `config.local.json` vit dans `%APPDATA%\sc-xeneon`. L'exe est en lecture seule. La passphrase se lit dans le jeu, comme ailleurs. `boutons.json` est embarqué : le modifier reste un travail de dépôt, suivi d'un `npm run dist`.
 - **Journal** : `%APPDATA%\sc-xeneon\sc-xeneon.log`, réécrit à chaque lancement, puisque l'exe n'a pas de console. Il ne porte ni passphrase ni jeton. Un second lancement pendant que l'appli tourne quitte aussitôt sans y toucher : une seule instance, donc un seul rôle à la fois. S'il demandait la fenêtre de lancement (le raccourci « sc-xeneon », ou `--lanceur`), c'est l'instance qui tourne qui l'ouvre (#50).

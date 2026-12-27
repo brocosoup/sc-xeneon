@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dossier, { recursive: true, force: true }));
 
 const lire = () => JSON.parse(fs.readFileSync(fichier, 'utf8')) as Record<string, any>;
-const demande = (d: Partial<Demande>): Demande => ({ geste: 'demarrer', role: 'local', ecoute: '', hote: '', jeton: '', ...d });
+const demande = (d: Partial<Demande>): Demande => ({ geste: 'demarrer', role: 'local', ecoute: '', hote: '', jeton: '', dossier: '', passcode: '', ...d });
 
 describe('qui ouvre le lanceur', () => {
   it("l'exe installé sans rôle, ou --lanceur partout ; jamais une capture ni une simulation de banc", () => {
@@ -192,7 +192,7 @@ describe('la page', () => {
 
   it('sa soumission se lit ; toute autre adresse est ignorée', () => {
     const d = lireDemande(`${ORIGINE_LANCEUR}/go?role=distant&ecoute=192.168.1.61&hote=+192.168.1.70+&jeton=${JETON}&geste=demarrer`);
-    expect(d).toEqual({ geste: 'demarrer', role: 'distant', ecoute: '192.168.1.61', hote: '192.168.1.70', jeton: JETON });
+    expect(d).toEqual({ geste: 'demarrer', role: 'distant', ecoute: '192.168.1.61', hote: '192.168.1.70', jeton: JETON, dossier: '', passcode: '' });
     expect(lireDemande(`${ORIGINE_LANCEUR}/go?geste=copier`)).toMatchObject({ geste: 'copier', role: 'local' });
     expect(lireDemande(`${ORIGINE_LANCEUR}/go?geste=autre`)).toBeUndefined();
     expect(lireDemande('https://example.com/go?geste=demarrer')).toBeUndefined();

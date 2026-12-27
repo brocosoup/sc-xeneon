@@ -359,7 +359,9 @@ export class Pont {
     if (!fichier || !this.touchesModifiables) return repondre('TOUCHE_REFUSEE', 'Change keys on the game PC');
     const bouton = this.boutons.config ? boutonsReglables(this.boutons.config).find((b) => b.touche === m.touche) : undefined;
     if (!bouton) return repondre('TOUCHE_REFUSEE', 'Unknown button');
-    const touches = lireTouches(fichier);
+    const lu = lireTouches(fichier);
+    if ('erreur' in lu) return repondre('ERREUR', lu.erreur);
+    const { touches } = lu;
     if (m.raccourci === null) delete touches[m.touche];
     else {
       const r = verifierTouche(m.raccourci, bouton);

@@ -28,7 +28,11 @@ export function chargerBoutons(fichier = FICHIER_BOUTONS, touches?: string): Bou
     return { config: null, erreurs: [absent ? `${path.basename(fichier)} introuvable` : `${path.basename(fichier)} : JSON invalide`], avertissements: [] };
   }
   const r = validerBoutons(brut);
-  if (r.ok && touches) appliquerTouches(r.config, lireTouches(touches));
+  if (r.ok && touches) {
+    const lu = lireTouches(touches);
+    if ('erreur' in lu) r.avertissements.push(`touches du joueur ignorées, ${lu.erreur}`);
+    else r.avertissements.push(...appliquerTouches(r.config, lu.touches));
+  }
   return r.ok
     ? { config: r.config, erreurs: [], avertissements: r.avertissements }
     : { config: null, erreurs: r.erreurs, avertissements: [] };

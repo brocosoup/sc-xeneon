@@ -22,7 +22,7 @@ import { chaineLieux, CHAMPS_PAR_ID, formater, lireChamp } from '../commun/champ
 import type { EvenementJeu, Mode, Synthese } from '../commun/messages';
 import type { Donnees, EtatActions, MessageInterface, MessagePont } from '../commun/protocole';
 import { cheminTrace, estLarge, FENETRES_TRACE_S, GEOMETRIE, largeurTuile, libelleAction, libelleCategorie, niveauSection, pageActions, Traces } from './infos';
-import { groupeMontre, type EtatVoyant } from '../commun/voyants';
+import { etatVoyant, groupeMontre, type EtatVoyant } from '../commun/voyants';
 import { MAINTIEN_QUITTER_MS, MAINTIEN_REGLAGES_MS, MAINTIEN_VOLET_MS, urlDemande } from '../commun/quitter';
 import { lienAccepte, PORT_RESEAU } from '../commun/reseau';
 import { icone, iconeChamp } from './icones';
@@ -326,6 +326,7 @@ function construirePage(mode: Mode): void {
     construireTableau(mode);
     return;
   }
+  colonne.dataset.boutons = String(page.colonne.length);
   colonne.innerHTML = page.colonne
     .map((b, i) => htmlBouton(`${mode}/colonne/${i}`, b, i === 0 ? 'grand' : ''))
     .join('');
@@ -540,6 +541,16 @@ function abandonnerAttentes(): void {
 
 // --- mises à jour ---
 
+/** La condition `alerte` d'un bouton (#92) : sans donnée, `etatVoyant` rend null, et rien ne s'allume. */
+const enAlerte = (b: Bouton) => b.alerte !== undefined && etatVoyant(etat.donnees, b.alerte) === true;
+
+/** À chaque trame : les boutons ne se redessinent que si une alerte apparaît ou disparaît. */
+function majAlertes(): void {
+  for (const { bouton, elements } of affiches.values()) {
+    if (bouton.alerte && elements[0] && elements[0].classList.contains('alerte') !== enAlerte(bouton)) return majBoutons();
+  }
+}
+
 function majBoutons(): void {
   for (const [id, { bouton, elements }] of affiches) {
     const d = disponibilite(bouton, etat.actions.liste);
@@ -550,7 +561,9 @@ function majBoutons(): void {
       el.classList.toggle('envoi', verrouilles.has(id));
       const legende = el.querySelector('.legende');
       const r = refus.get(id);
-      if (legende) legende.textContent = r && r.jusqua > Date.now() ? r.texte : d === 'raccourci' ? legendeRaccourci(bouton.raccourci!) : LEGENDES[d];
+      const alerte = enAlerte(bouton) && LEGENDES[d] === '';
+      el.classList.toggle('alerte', alerte);
+      if (legende) legende.textContent = r && r.jusqua > Date.now() ? r.texte : alerte ? bouton.alerte!.texte : d === 'raccourci' ? legendeRaccourci(bouton.raccourci!) : LEGENDES[d];
     }
   }
   for (const [id, { elements, voyantDe }] of affiches) {
@@ -1146,6 +1159,7 @@ function recevoir(msg: MessagePont): void {
       // Jeu fermé : une courbe d'avant ne doit pas se raccorder à celle d'après.
       if (!msg.donnees) traces.vider();
       majGroupes();
+      majAlertes();
       majInfos();
       return;
     case 'voyants':

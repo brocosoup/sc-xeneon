@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { etatVoyant } from '../src/commun/voyants';
 import { tousLesBoutons, validerBoutons, type Bouton } from '../src/commun/boutons';
 import { CHAMPS_PAR_ID, formater, lireChamp } from '../src/commun/champs';
 import { iconeChamp } from '../src/interface/icones';
@@ -32,9 +33,10 @@ describe('boutons.json : le champ d’un bouton', () => {
     const avecChamp = tousLesBoutons(r.config).filter(({ bouton }) => bouton.champ);
     expect(avecChamp.length).toBeGreaterThan(10);
     for (const { id, bouton } of avecChamp) expect(CHAMPS_PAR_ID.has(bouton.champ!), id).toBe(true);
-    // Le casque porte l'oxygène du sang ; Quantum, l'état du voyage quantique (#46).
+    // Quantum porte l'état du voyage quantique (#46) ; le casque, plus rien : une jauge d'oxygène
+    // sur « Helmet » se lisait comme l'état du casque (#92).
     const libelle = (l: string, champ: string) => avecChamp.some(({ bouton }) => bouton.libelle === l && bouton.champ === champ);
-    expect(libelle('Helmet', 'oxygene')).toBe(true);
+    expect(avecChamp.some(({ bouton }) => bouton.libelle.startsWith('Helmet'))).toBe(false);
     expect(libelle('Quantum', 'qt_voyage')).toBe(true);
   });
 
@@ -174,5 +176,36 @@ describe('valeur sentinelle du jeu', () => {
     expect(radar(3.4028234663852886e38)).toMatchObject({ texte: '—', niveau: 'absent' });
     expect(radar(-3.4028234663852886e38).texte).toBe('—');
     expect(radar(483)).toMatchObject({ texte: '483', unite: 'm' });
+  });
+});
+
+describe('le casque (#92)', () => {
+  const colonne = () => {
+    const r = charger();
+    if (!r.ok) throw new Error(r.erreurs.join(' '));
+    return r.config.modes.a_pied.colonne;
+  };
+  const air = (environment: unknown) => ({ actor: { environment } });
+
+  it('deux boutons : la ceinture par la touche du jeu, réglable, et la main par l’API', () => {
+    expect(colonne()).toHaveLength(4);
+    expect(colonne()[1]).toMatchObject({ libelle: 'Helmet hip', action: null, raccourci: 'lalt+h', touche: 'toggleAttachHelmet' });
+    expect(colonne()[2]).toMatchObject({ libelle: 'Helmet hand', action: 'toggleEquipHelmet' });
+  });
+
+  it('alerte quand l’air n’est pas respirable, jamais sans donnée', () => {
+    for (const b of colonne().slice(1, 3)) {
+      expect(b.alerte?.texte).toBe('No air');
+      // Un booléen faux n'arrive pas sur le fil : l'environnement est là, le champ manque.
+      expect(etatVoyant(air({ external_temperature: -50 }), b.alerte!)).toBe(true);
+      expect(etatVoyant(air({ breathable_atmosphere: true }), b.alerte!)).toBe(false);
+      expect(etatVoyant(air(undefined), b.alerte!)).not.toBe(true);
+      expect(etatVoyant(null, b.alerte!)).not.toBe(true);
+    }
+  });
+
+  it('une alerte sans texte est refusée', () => {
+    const r = charger((b) => ((b.modes.a_pied!.colonne[1] as Record<string, unknown>).alerte = { chemin: 'a.b', type: 'booleen' }));
+    expect(r.ok).toBe(false);
   });
 });

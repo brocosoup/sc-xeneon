@@ -24,6 +24,11 @@ export interface Voyant {
   inverse?: boolean;
 }
 
+/** Une condition qui met un bouton en alerte, et le mot court qui dit pourquoi. */
+export interface AlerteBouton extends Voyant {
+  texte: string;
+}
+
 export interface Bouton {
   libelle: string;
   /** Nom d'icône de src/interface/icones.ts ; sans icône, le libellé seul. */
@@ -31,6 +36,11 @@ export interface Bouton {
   /** Nom d'action du jeu ; `null` : aucun correspondant connu, bouton grisé. */
   action: string | null;
   voyant?: Voyant;
+  /**
+   * Vraie, cette condition (écrite comme un voyant) passe le bouton en alerte et met `texte` à la
+   * place de sa légende (#92). Sans donnée, pas d'alerte. Affichage seulement : rien ne part au jeu.
+   */
+  alerte?: AlerteBouton;
   /** Le rapprochement entre le libellé et l'action est une supposition à confirmer. */
   a_verifier?: boolean;
   note?: string;
@@ -166,7 +176,7 @@ export interface Groupe {
 
 export interface PageMode {
   titre: string;
-  /** Sous la pastille du rail : jusqu'à trois boutons, le premier en grand. */
+  /** Sous la pastille du rail : jusqu'à quatre boutons, le premier en grand ; à quatre, les deux premiers en largeur. */
   colonne: Bouton[];
   disposition: 'maquette' | 'grille';
   /** Pour `maquette` : un bouton par emplacement (un emplacement absent reste vide). */
@@ -248,6 +258,13 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
   if (o.icone !== undefined && !texte(o.icone)) erreurs.push(`${ou}.icone : texte attendu`);
   const action = (o.action as string | null) ?? null;
   const voyant = o.voyant === undefined ? undefined : validerVoyant(o.voyant, `${ou}.voyant`, erreurs);
+  let alerte: AlerteBouton | undefined;
+  if (o.alerte !== undefined) {
+    const v = validerVoyant(o.alerte, `${ou}.alerte`, erreurs);
+    const mot = (o.alerte as Record<string, unknown> | null)?.texte;
+    if (!texte(mot) || !mot) erreurs.push(`${ou}.alerte.texte : texte attendu`);
+    else if (v) alerte = { ...v, texte: mot };
+  }
   let maintien: number | undefined;
   if (o.maintien_ms !== undefined) {
     if (typeof o.maintien_ms !== 'number' || !Number.isFinite(o.maintien_ms) || o.maintien_ms < 1) erreurs.push(`${ou}.maintien_ms : nombre de ms attendu`);
@@ -301,6 +318,7 @@ function validerBouton(b: unknown, ou: string, erreurs: string[], avert: string[
     icone: texte(o.icone) ? o.icone : undefined,
     action,
     voyant,
+    ...(alerte ? { alerte } : {}),
     a_verifier: o.a_verifier === true,
     note: texte(o.note) ? o.note : undefined,
     ...(maintien === undefined ? {} : { maintien_ms: maintien }),
@@ -423,11 +441,11 @@ export function validerBoutons(brut: unknown): ResultatValidation {
       continue;
     }
     const colonne = Array.isArray(p.colonne) ? p.colonne : [];
-    if (colonne.length > 3) avert.push(`modes.${m}.colonne : seuls les trois premiers boutons s'affichent`);
+    if (colonne.length > 4) avert.push(`modes.${m}.colonne : seuls les quatre premiers boutons s'affichent`);
     const page: PageMode = {
       titre: texte(p.titre) ? p.titre : m,
       colonne: colonne
-        .slice(0, 3)
+        .slice(0, 4)
         .map((b, i) => validerBouton(b, `modes.${m}.colonne[${i}]`, erreurs, avert))
         .filter((b): b is Bouton => !!b),
       disposition: p.disposition === 'maquette' ? 'maquette' : 'grille',

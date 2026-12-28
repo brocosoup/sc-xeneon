@@ -153,6 +153,7 @@ L'association bouton → nom d'action vit dans [config/boutons.json](config/bout
 - Quantum, en vol, montre l'état du moteur quantique (`qt_voyage`, #46) : `READY`, `OFF` ou `COOLDOWN` avec le carburant quantique dessous ; `ALIGNING` avec une barre qui suit le calibrage ; en voyage, le temps restant, la distance et la destination. L'appui engage toujours le moteur ;
 - Jump point, en vol, tape `ralt+j`. Le jeu n'a aucune touche de clavier pour activer un point de saut (souris et joystick seulement) : il faut lier « Jump request » à Alt droit + J dans les réglages du jeu, sans quoi le bouton ne fait rien (#44) ;
 - `raccourci`, avec `"action": null` : une combinaison de touches tapée à l'appui, par exemple `"lalt+n"`. Voir « Les raccourcis clavier » ;
+- `alerte` (facultatif) : une condition écrite comme un `voyant`, plus `texte` : vraie, le bouton passe en orange et `texte` remplace sa légende (#92). Sans donnée, rien ;
 - `champ` : un identifiant de [src/commun/champs.ts](src/commun/champs.ts) dont le bouton affiche la valeur et la jauge, par exemple `"qt_voyage"` sur Quantum. Avec `"action": null` et sans raccourci, le bouton devient un instrument : il affiche et n'envoie rien, et il n'est pas grisé ;
 - `vue`, avec `"action": null` : `"actions"` ou `"journal"`. Le bouton ouvre cette vue du panneau de droite, comme Log et Actions, et n'envoie rien au jeu.
 
@@ -256,11 +257,12 @@ Ce qui n'y est pas, et pourquoi :
 ### La page à pied
 
 Chaque bouton fait quelque chose (#30) :
-- **par l'API** : MobiGlas, Helmet, Wipe, la roue d'emotes (Hello, Cheer, Call, Taunt, Laugh, et Salute au centre), Yes, No, Forward, Stop, Attention, At ease, Flashlight (`toggle_flashlight`), Starmap ;
+- **par l'API** : MobiGlas, Helmet hand (`toggleEquipHelmet` : enlève le casque et le garde en main), Wipe, la roue d'emotes (Hello, Cheer, Call, Taunt, Laugh, et Salute au centre), Yes, No, Forward, Stop, Attention, At ease, Flashlight (`toggle_flashlight`), Starmap ;
 - **par la touche par défaut du jeu** :
 
   | Bouton | Touche | Action du jeu |
   |---|---|---|
+  | Helmet hip | `lalt+h` | `toggleAttachHelmet` : à la ceinture, puis de la ceinture à la tête |
   | Chat | `f12` | `toggle_chat` |
   | Accept / Decline | `lbracket` / `rbracket` | `notification_accept` / `notification_decline` |
   | Repool | `lalt+1` | `ammoRepool` |
@@ -272,6 +274,8 @@ Chaque bouton fait quelque chose (#30) :
   | Customise | `j` | `customize` |
   | Camera | `f4` | `thirdperson` |
   | Fire mode | `b` | `weapon_change_firemode` |
+
+**Le casque** (#92) : la télémétrie ne dit pas s'il est porté, et aucun bouton ne le prétend. Les deux boutons casque passent en orange, « No air », quand l'air n'est pas respirable (`actor.environment.breathable_atmosphere`). Pas vérifié dans le jeu : `lalt+h`, et la valeur envoyée à bord d'un vaisseau.
 
 Pit menu, qui ouvrait la liste Actions de l'appli, est retiré (#32) : l'onglet **Actions** y mène déjà, et Chat, Accept et Decline se partagent sa colonne.
 

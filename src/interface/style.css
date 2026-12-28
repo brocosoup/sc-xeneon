@@ -245,6 +245,8 @@ html, body {
 }
 .btn.allume .icone { color: var(--allume); }
 .btn.eteint .icone { opacity: 0.75; }
+.btn.alerte { border-color: var(--alerte); box-shadow: inset 0 0 22px color-mix(in srgb, var(--alerte) 25%, transparent); }
+.btn.alerte .icone, .btn.alerte .legende { color: var(--alerte); }
 
 .btn .legende {
   font-size: 11px;
@@ -331,6 +333,12 @@ html, body {
 #colonne .btn:nth-child(1) { left: 0; top: 0; width: 270px; height: 305px; }
 #colonne .btn:nth-child(2) { left: 0; top: 325px; width: 126px; height: 142px; }
 #colonne .btn:nth-child(3) { left: 144px; top: 325px; width: 126px; height: 142px; }
+
+/* À quatre (à pied, #92), les deux premiers prennent la largeur. */
+#colonne[data-boutons='4'] .btn:nth-child(1) { height: 143px; flex-direction: row; gap: 18px; }
+#colonne[data-boutons='4'] .btn:nth-child(2) { top: 163px; width: 270px; height: 142px; font-size: 20px; }
+#colonne[data-boutons='4'] .btn:nth-child(3) { left: 0; top: 325px; width: 126px; height: 142px; font-size: 14px; }
+#colonne[data-boutons='4'] .btn:nth-child(4) { left: 144px; top: 325px; width: 126px; height: 142px; }
 
 #contrat {
   position: absolute;
@@ -892,6 +900,8 @@ html, body {
    le même poids que la règle du liseré, sans quoi le haut du bouton garderait sa teinte. */
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).allume { border-color: var(--allume); }
 .btn[data-id^='a_pied/'].allume .icone { color: var(--allume); }
+.btn[data-id^='a_pied/']:not(.plus):not(.moins).alerte { border-color: var(--alerte); }
+.btn[data-id^='a_pied/'].alerte .icone { color: var(--alerte); }
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).appuye { border-color: #fff; }
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).maintien { border-color: var(--allume); }
 .btn[data-id^='a_pied/']:not(.plus):not(.moins).reussi { border-color: var(--allume); }
@@ -967,5 +977,8 @@ html, body {
 /* Les trois boutons de la colonne : le premier sur toute la largeur. */
 #scene:not([data-forme='bande']) #colonne .btn { position: relative; left: 0; top: 0; width: auto; height: auto; min-width: 0; min-height: 0; }
 #scene:not([data-forme='bande']) #colonne .btn:nth-child(1) { grid-column: span 2; }
+#scene:not([data-forme='bande']) #colonne[data-boutons='4'] { grid-template: 1fr 1fr 1fr / 1fr 1fr; }
+#scene:not([data-forme='bande']) #colonne[data-boutons='4'] .btn { left: 0; top: 0; width: auto; height: auto; }
+#scene:not([data-forme='bande']) #colonne[data-boutons='4'] .btn:nth-child(2) { grid-column: span 2; }
 #scene:not([data-forme='bande']) #colonne .btn:not(:nth-child(1)) { gap: 4px; padding: 6px 12px; }
 #scene:not([data-forme='bande']) #colonne .btn.avec-mesure:not(:nth-child(1)) .icone { width: 28px; height: 28px; }

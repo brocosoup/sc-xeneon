@@ -190,7 +190,8 @@
       "categories": ["player", "player_choice", "player_emotes", "player_input_optical_tracking"],
       "colonne": [
         { "libelle": "MobiGlas", "icone": "mobiglas", "action": "mobiglas" },
-        { "libelle": "Helmet", "icone": "casque", "action": "toggleEquipHelmet", "champ": "oxygene" },
+        { "libelle": "Helmet hip", "icone": "casque", "action": null, "raccourci": "lalt+h", "touche": "toggleAttachHelmet", "alerte": { "chemin": "actor.environment.breathable_atmosphere", "type": "booleen", "inverse": true, "texte": "No air" }, "note": "toggleAttachHelmet, touche par défaut du jeu : à la ceinture, ou de la ceinture à la tête" },
+        { "libelle": "Helmet hand", "icone": "casque", "action": "toggleEquipHelmet", "alerte": { "chemin": "actor.environment.breathable_atmosphere", "type": "booleen", "inverse": true, "texte": "No air" }, "note": "enlève le casque et le garde en main" },
         { "libelle": "Wipe", "icone": "visiere", "action": "visor_wipe" }
       ],
       "emplacements": {
